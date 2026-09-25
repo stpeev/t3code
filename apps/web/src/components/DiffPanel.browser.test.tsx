@@ -11,7 +11,11 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationGetTurnDiffResult } from "@t3tools/contracts/checkpointDiff";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { VcsListRefsResult, VcsStatusResult } from "@t3tools/contracts/git";
+import type {
+  VcsListCommitsResult,
+  VcsListRefsResult,
+  VcsStatusResult,
+} from "@t3tools/contracts/git";
 import type {
   ReviewBranchCommitsResult,
   ReviewDiffPreviewResult,
@@ -51,6 +55,7 @@ const state = vi.hoisted(() => ({
   localRefs: null as unknown as ResultAtom<VcsListRefsResult>,
   remoteRefs: null as unknown as ResultAtom<VcsListRefsResult>,
   commits: null as unknown as ResultAtom<ReviewBranchCommitsResult>,
+  workspaceCommits: null as unknown as ResultAtom<VcsListCommitsResult>,
   checkpoints: [] as unknown[],
   checkpointDiff: null as Partial<OrchestrationGetTurnDiffResult> | null,
   checkpointDiffReads: 0,
@@ -60,6 +65,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("~/state/server", () => ({
   serverEnvironment: { configValueAtom: () => state.config },
+  primaryServerKeybindingsAtom: Atom.make([]),
 }));
 vi.mock("~/state/review", () => ({
   reviewEnvironment: {
@@ -77,6 +83,7 @@ vi.mock("~/state/vcs", () => ({
       state.statusByCwd.get(input.cwd) ?? state.status,
     listRefs: ({ input }: { input: { refKind: "local" | "remote" } }) =>
       input.refKind === "local" ? state.localRefs : state.remoteRefs,
+    listCommits: () => state.workspaceCommits,
   },
 }));
 vi.mock("~/state/entities", () => ({

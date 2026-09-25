@@ -17,8 +17,10 @@ import styledDiffCodeViewCss from "./styledDiffCodeView.css?inline";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { isScopedSelectAllEvent } from "~/lib/selectAll";
 import { isEditableOrSearchTarget } from "../files/sourceSelection";
+import { DIFF_SEARCH_UNSAFE_CSS } from "./diffSearchHighlights.fork";
 
-export const DIFF_VIEW_UNSAFE_CSS = diffThemeCss + "\n" + styledDiffCodeViewCss;
+export const DIFF_VIEW_UNSAFE_CSS =
+  diffThemeCss + "\n" + styledDiffCodeViewCss + "\n" + DIFF_SEARCH_UNSAFE_CSS;
 
 const codeViewCss = DIFF_VIEW_UNSAFE_CSS + "\n" + diffLineLabelsCss;
 
@@ -107,10 +109,10 @@ export function StyledDiffCodeView<LAnnotation = undefined>({
           }
           options={{
             ...options,
-            onPostRender: (container, instance, phase) => {
+            onPostRender: (container, instance, phase, context) => {
               noteLongLines(container);
               if ("fileDiff" in instance) selection.onPostRender(container, instance, phase);
-              return onPostRender?.(container, instance, phase);
+              return onPostRender?.(container, instance, phase, context);
             },
             unsafeCSS: unsafeCSSExtra ? codeViewCss + "\n" + unsafeCSSExtra : codeViewCss,
             itemMetrics: {

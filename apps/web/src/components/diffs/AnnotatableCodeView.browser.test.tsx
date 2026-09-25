@@ -97,7 +97,7 @@ function view(
         options={{}}
         renderHeaderFilenameSuffix={() => null}
         renderHeaderPrefix={() => null}
-        onFileCollapsedChange={() => {}}
+        onItemCollapsedChange={() => {}}
       />
     </StrictMode>
   );

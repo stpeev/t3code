@@ -5,8 +5,10 @@ import {
   type ResolvedKeybindingRule,
   type ResolvedKeybindingsConfig,
   type ModelPickerJumpKeybindingCommand,
+  type SidebarEnvironmentKeybindingCommand,
   type ThreadJumpKeybindingCommand,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
+  SIDEBAR_ENVIRONMENT_KEYBINDING_COMMANDS,
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts/keybindings";
 import {
@@ -14,6 +16,7 @@ import {
   duplicateSymbolLetterKey,
   EVENT_CODE_SHORTCUT_KEYS,
   isMacPlatform,
+  matchesKeybindingShortcut,
   matchesKeybindingShortcutModifiers,
   normalizeEventKey,
   resolveEventKeys,
@@ -450,6 +453,19 @@ export function threadJumpIndexFromCommand(command: string): number | null {
   return index === -1 ? null : index;
 }
 
+export function sidebarEnvironmentCommandForIndex(
+  index: number,
+): SidebarEnvironmentKeybindingCommand | null {
+  return SIDEBAR_ENVIRONMENT_KEYBINDING_COMMANDS[index] ?? null;
+}
+
+export function sidebarEnvironmentIndexFromCommand(command: string): number | null {
+  const index = SIDEBAR_ENVIRONMENT_KEYBINDING_COMMANDS.indexOf(
+    command as SidebarEnvironmentKeybindingCommand,
+  );
+  return index === -1 ? null : index;
+}
+
 export function threadTraversalDirectionFromCommand(
   command: string | null,
 ): "previous" | "next" | null {
@@ -573,6 +589,22 @@ export function isSidebarToggleShortcut(
   return !(
     event.ctrlKey &&
     (options?.readContext?.().terminalFocus ?? options?.context?.terminalFocus)
+  );
+}
+
+/** Any matching `diff.find` binding counts: startup backfill can append same-key `thread.find` after it. */
+export function isDiffFindShortcut(
+  event: ShortcutEventLike,
+  keybindings: ResolvedKeybindingsConfig,
+  options?: ShortcutMatchOptions,
+): boolean {
+  const platform = resolvePlatform(options);
+  const context = resolveContext(options);
+  return keybindings.some(
+    (binding) =>
+      binding.command === "diff.find" &&
+      matchesWhenClause(binding.whenAst, context) &&
+      matchesKeybindingShortcut(event, binding.shortcut, platform),
   );
 }
 
