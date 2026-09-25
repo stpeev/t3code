@@ -81,6 +81,7 @@ export function DiffPanelSearchToggle({
     <SharedTooltipTrigger
       render={
         <Toggle
+          className="@max-[30rem]/diff-header:hidden"
           aria-label={search.open ? gt`Close find in diff` : gt`Find in diff`}
           variant="ghost"
           size="sm"
@@ -110,6 +111,8 @@ export function DiffPanelSearchOverlay({
       <DiffSearchBar
         query={search.query}
         onQueryChange={search.setQuery}
+        history={search.history}
+        onClearHistory={search.clearHistory}
         focusToken={search.focusToken}
         matchCount={search.matchCount}
         activeIndex={search.activeIndex}
