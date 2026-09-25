@@ -20,6 +20,7 @@ import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
+import { SETTINGS_SEARCH_ITEMS_FORK } from "./settingsSearch.fork";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -957,6 +958,7 @@ const SETTINGS_ROWS = [
       ...languageSearchTerms(SUPPORTED_LOCALES),
     ],
   },
+  ...SETTINGS_SEARCH_ITEMS_FORK,
   {
     id: "usage-limits-show-used",
     title: msg("Show usage consumed"),

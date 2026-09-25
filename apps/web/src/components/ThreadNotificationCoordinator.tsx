@@ -76,7 +76,6 @@ interface NotificationState extends ThreadNotificationObservation {
   readonly status: ThreadListStatus;
 }
 
-type ToastId = ReturnType<typeof toastManager.add>;
 /** A shown notification; on Windows desktop it lives in the main process and has no events here. */
 type PendingNotification = Pick<Notification, "close"> &
   Partial<Pick<Notification, "addEventListener">> & { nativeId?: string };
@@ -151,6 +150,22 @@ export function startThreadNotifications(
   ) =>
     !excludedEnvironmentIds.has(environmentId) &&
     (scopedProjectKeys === null || scopedProjectKeys.has(`${environmentId}:${thread.projectId}`));
+  // Keyed by thread key because closeToasts predicates parse the key with parseThreadKey.
+  const openToasts = new Map<string, { kind: ThreadNotificationKind; toastId: string }>();
+  const closeThreadToast = (environmentId: EnvironmentId, threadId: ThreadId) => {
+    const key = threadKey({ environmentId, threadId });
+    const open = openToasts.get(key);
+    if (open === undefined) return;
+    openToasts.delete(key);
+    toastManager.close(open.toastId);
+  };
+  const closeToasts = (shouldClose: (key: string) => boolean) => {
+    for (const [key, open] of openToasts) {
+      if (!shouldClose(key)) continue;
+      toastManager.close(open.toastId);
+      openToasts.delete(key);
+    }
+  };
 
   const activeThread = () =>
     (router.state.matches.at(-1)?.params ?? {}) as {
@@ -217,20 +232,6 @@ export function startThreadNotifications(
     }
     entry.notification.close();
     forgetNotification(tag, entry.notification);
-  };
-  // Toast ids by thread key, so hiding or opening a thread, or removing its environment, closes them.
-  const openToasts = new Map<string, Array<ToastId>>();
-  const forgetToast = (key: string, toastId: ToastId) => {
-    const remaining = (openToasts.get(key) ?? []).filter((id) => id !== toastId);
-    if (remaining.length === 0) openToasts.delete(key);
-    else openToasts.set(key, remaining);
-  };
-  const closeToasts = (shouldClose: (key: string) => boolean) => {
-    for (const [key, toastIds] of openToasts) {
-      if (!shouldClose(key)) continue;
-      for (const toastId of toastIds) toastManager.close(toastId);
-      openToasts.delete(key);
-    }
   };
   const closeMatchingNotifications = (shouldClose: (key: string) => boolean) => {
     closeToasts(shouldClose);
@@ -402,8 +403,12 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
-    const { notificationMode, inAppNotificationsEnabled, notificationsOnlyWhenNeeded } =
-      getClientSettings();
+    const {
+      notificationMode,
+      inAppNotificationsEnabled,
+      notificationsOnlyWhenNeeded,
+      inAppNotificationsPersistent,
+    } = getClientSettings();
     // Only when needed quiets sounds and system notifications for finished turns; toasts are their own setting.
     const mode =
       kind === "completion" &&
@@ -442,9 +447,15 @@ export function startThreadNotifications(
       // The main window has only a placeholder for a popped-out thread.
       (!isOnScreen(environmentId, thread) || isThreadPoppedOut(threadRef))
     ) {
-      const toastKey = threadKey({ environmentId, threadId: thread.id });
-      const toastId: ToastId = toastManager.add({
-        onRemove: (): void => forgetToast(toastKey, toastId),
+      const toastId = threadToastId(environmentId, thread.id);
+      const toastKey = threadKey(threadRef);
+      openToasts.set(toastKey, { kind, toastId });
+      toastManager.add({
+        id: toastId,
+        onRemove: (): void => {
+          openToasts.delete(toastKey);
+        },
+        ...(inAppNotificationsPersistent ? { timeout: 0 } : {}),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
         description: thread.title,
@@ -466,13 +477,12 @@ export function startThreadNotifications(
         actionProps: {
           children: m(msg("Open thread")),
           onClick: () => {
-            toastManager.close(toastId);
+            closeThreadToast(environmentId, thread.id);
             if (revealThreadPopout(threadRef)) return;
             openThread();
           },
         },
       });
-      openToasts.set(toastKey, [...(openToasts.get(toastKey) ?? []), toastId]);
       return;
     }
     if (
@@ -620,6 +630,13 @@ export function startThreadNotifications(
     entry.gate.retain(new Set(next.keys()));
     const now = Date.now();
     for (const [prior, state] of changed) {
+      if (
+        state.thread.archivedAt !== null ||
+        (state.attention === null &&
+          openToasts.get(threadKey({ environmentId, threadId: state.thread.id }))?.kind === "input")
+      ) {
+        closeThreadToast(environmentId, state.thread.id);
+      }
       entry.gate.observe(state.thread.id, prior, state, {
         archived: state.thread.archivedAt !== null,
         quiet:
@@ -690,6 +707,7 @@ export function startThreadNotifications(
       unsubscribeRequests();
       unsubscribeDelegated();
       entry.gate.clear();
+      for (const threadId of entry.previous.keys()) closeThreadToast(environmentId, threadId);
     };
     return entry;
   };
@@ -841,4 +859,8 @@ export function startThreadNotifications(
     stopModeListeners();
     closeToasts(() => true);
   };
+}
+
+function threadToastId(environmentId: EnvironmentId, threadId: string) {
+  return `thread-notification:${environmentId}:${threadId}`;
 }
