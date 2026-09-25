@@ -16,6 +16,7 @@ import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
+import { SETTINGS_SEARCH_ITEMS_FORK } from "./settingsSearch.fork";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -846,6 +847,7 @@ const SETTINGS_SEARCH_ITEMS = [
       ),
     ],
   },
+  ...SETTINGS_SEARCH_ITEMS_FORK,
   {
     id: "usage-limits-show-used",
     title: msg("Show usage consumed"),
