@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import { ForwardCompatibleArray, TrimmedString } from "./baseSchemas.ts";
+import { FORK_STATIC_KEYBINDING_COMMANDS } from "./keybindings.fork.ts";
 
 const MAX_KEYBINDING_VALUE_LENGTH = 64;
 const MAX_KEYBINDING_WHEN_LENGTH = 256;
@@ -76,6 +77,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "view.reopenClosed",
   "pullRequest.copyNumber",
   "diff.toggle",
+  ...FORK_STATIC_KEYBINDING_COMMANDS,
   "preview.toggle",
   "preview.refresh",
   "preview.focusUrl",
@@ -233,3 +235,5 @@ export class KeybindingsConfigError extends Schema.TaggedError<KeybindingsConfig
     return `Unable to parse keybindings config at ${this.configPath}: ${this.detail}`;
   }
 }
+
+export * from "./keybindings.fork.ts";
