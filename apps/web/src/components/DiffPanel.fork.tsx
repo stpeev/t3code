@@ -110,6 +110,8 @@ export function DiffPanelSearchOverlay({
       <DiffSearchBar
         query={search.query}
         onQueryChange={search.setQuery}
+        history={search.history}
+        onClearHistory={search.clearHistory}
         focusToken={search.focusToken}
         matchCount={search.matchCount}
         activeIndex={search.activeIndex}
