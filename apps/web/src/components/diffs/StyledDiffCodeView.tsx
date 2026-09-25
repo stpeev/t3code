@@ -14,8 +14,10 @@ import diffThemeCss from "~/lib/diffTheme.css?inline";
 import diffLineLabelsCss from "./diffLineLabels.css?inline";
 import styledDiffCodeViewCss from "./styledDiffCodeView.css?inline";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
+import { DIFF_SEARCH_UNSAFE_CSS } from "./diffSearchHighlights.fork";
 
-export const DIFF_VIEW_UNSAFE_CSS = diffThemeCss + "\n" + styledDiffCodeViewCss;
+export const DIFF_VIEW_UNSAFE_CSS =
+  diffThemeCss + "\n" + styledDiffCodeViewCss + "\n" + DIFF_SEARCH_UNSAFE_CSS;
 
 const codeViewCss = DIFF_VIEW_UNSAFE_CSS + "\n" + diffLineLabelsCss;
 

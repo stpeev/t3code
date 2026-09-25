@@ -101,6 +101,11 @@ import { DiffStatLabel } from "./chat/DiffStatLabel";
 import { AnnotatableCodeView, type AnnotatableCodeViewHandle } from "./diffs/AnnotatableCodeView";
 import { DiffFileTree } from "./diffs/DiffFileTree";
 import { FileExplorerPane } from "./files/FileExplorerPane";
+import {
+  DiffPanelSearchOverlay,
+  DiffPanelSearchToggle,
+  useDiffPanelForkSearch,
+} from "./DiffPanel.fork";
 import { diffFileTreeEntries } from "./diffs/diffFileTree.logic";
 import { getDiffHeaderClickAction } from "./diffs/diffHeaderClick";
 import { Button, InlineButton } from "./ui/button";
@@ -1269,6 +1274,16 @@ export default function DiffPanel({
     });
   });
 
+  const diffPanelFork = useDiffPanelForkSearch({
+    files: codeViewFiles,
+    expandFile: unfoldDiffFile,
+    attachCodeView,
+    flushCodeView,
+    codeViewMountKey,
+    lazySource,
+    filePatchScope,
+  });
+
   const toggleDiffFileCollapse = () => {
     codeViewScroll.discard();
     updateCollapsedDiffFiles((current) => toggleAllDiffFiles(shownFileKeys, current));
@@ -1869,6 +1884,7 @@ export default function DiffPanel({
             </Toggle>
           </ToggleGroup>
         </span>
+        {diffFileKeys.length > 0 && <DiffPanelSearchToggle search={diffPanelFork.diffSearch} />}
         <SharedTooltipTrigger
           render={
             <Toggle
@@ -2054,7 +2070,11 @@ export default function DiffPanel({
                   onWheelCapture={codeViewReveal.cancel}
                   onTouchStartCapture={codeViewReveal.cancel}
                   onPointerDownCapture={codeViewReveal.cancel}
-                  onKeyDownCapture={codeViewReveal.cancel}
+                  {...diffPanelFork.codeViewContainerProps}
+                  onKeyDownCapture={(event) => {
+                    codeViewReveal.cancel();
+                    diffPanelFork.diffSearch.onKeyDownCapture(event);
+                  }}
                   onClickCapture={(event) => {
                     const action = getDiffHeaderClickAction(event.nativeEvent);
                     if (action?.type === "open") openDiffFile(action.filePath);
@@ -2087,13 +2107,14 @@ export default function DiffPanel({
                     );
                   }}
                 >
+                  <DiffPanelSearchOverlay search={diffPanelFork.diffSearch} />
                   <AnnotatableCodeView
                     key={collapseScopeKey ?? reviewSectionId}
                     environmentId={activeThread?.environmentId}
                     projectId={activeThread?.projectId}
-                    viewerRef={attachCodeView}
+                    viewerRef={diffPanelFork.attachCodeView}
                     onScroll={codeViewScroll.onScroll}
-                    codeViewKey={codeViewMountKey}
+                    codeViewKey={diffPanelFork.codeViewKey}
                     className="h-full min-h-0 overflow-auto"
                     files={codeViewFiles}
                     pendingFiles={pendingFiles}
@@ -2159,7 +2180,7 @@ export default function DiffPanel({
                       preferredHighlighter: PREFERRED_HIGHLIGHTER,
                       themeType: resolvedTheme as DiffThemeType,
                       stickyHeaders: true,
-                      onPostRender: flushCodeView,
+                      onPostRender: diffPanelFork.onCodeViewPostRender,
                       ...(currentLoadDiffFiles ? { loadDiffFiles } : {}),
                     }}
                   />
