@@ -71,6 +71,8 @@ import { useBranchPullRequestLinkedElsewhere } from "../state/threads";
 import { vcsEnvironment } from "../state/vcs";
 import { useUiStateStore } from "../uiStateStore";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { useClientSettings } from "../hooks/useSettings";
+import { attentionHighlightClass } from "./Sidebar.logic.fork";
 import {
   pullRequestMatchesSearchQuery,
   resolveThreadLastVisitedAt,
@@ -669,7 +671,7 @@ function PullRequestBadge({
 
 type ThreadLinkBadgeSide = "top" | "right";
 
-function ThreadLinkBadge({
+export function ThreadLinkBadge({
   control,
   Icon,
   toneClassName,
@@ -713,9 +715,9 @@ function ThreadLinkBadge({
 
 // Hover previews stay short: rendering hundreds of rows froze the page and
 // filled the screen. The full list lives in the Linked items tab.
-const LINKED_ITEMS_PREVIEW_LIMIT = 8;
+export const LINKED_ITEMS_PREVIEW_LIMIT = 8;
 
-function LinkedItemsOverflow({
+export function LinkedItemsOverflow({
   hidden,
   onShowAll,
 }: {
@@ -1210,6 +1212,12 @@ function ThreadStatusLabel({
 }) {
   const m = useMessages();
   const label = m(status.label);
+  const unseenAnimationClass = useClientSettings((settings) =>
+    status.label === "Completed" ? attentionHighlightClass(settings.attentionHighlight, "dot") : "",
+  );
+  const dotAnimationClass = status.pulse
+    ? "motion-safe:animate-status-pulse"
+    : unseenAnimationClass;
   if (compact) {
     return (
       <SharedTooltipTrigger
@@ -1222,11 +1230,7 @@ function ThreadStatusLabel({
         }
         label={label}
       >
-        <span
-          className={`size-[9px] rounded-full ${status.dotClass} ${
-            status.pulse ? "motion-safe:animate-status-pulse" : ""
-          }`}
-        />
+        <span className={`size-[9px] rounded-full ${status.dotClass} ${dotAnimationClass}`} />
       </SharedTooltipTrigger>
     );
   }
@@ -1242,11 +1246,7 @@ function ThreadStatusLabel({
       }
       label={label}
     >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${status.dotClass} ${
-          status.pulse ? "motion-safe:animate-status-pulse" : ""
-        }`}
-      />
+      <span className={`h-1.5 w-1.5 rounded-full ${status.dotClass} ${dotAnimationClass}`} />
       <span className="hidden md:inline">{label}</span>
     </SharedTooltipTrigger>
   );

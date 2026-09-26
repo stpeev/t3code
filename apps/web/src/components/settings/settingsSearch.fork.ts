@@ -13,4 +13,12 @@ export const SETTINGS_SEARCH_ITEMS_FORK = [
     targetId: "in-app-notifications",
     searchTerms: ["notification toast popup persistent sticky dismiss timeout hide"],
   },
+  {
+    id: "attention-highlight",
+    title: "Attention highlight",
+    to: "/settings/appearance",
+    searchTerms: [
+      "unseen unread done finished completed input failed sidebar bold title blink slide shimmer animation",
+    ],
+  },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
