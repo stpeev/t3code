@@ -16,13 +16,19 @@ export function useSettingsPanelsFork({
   settings: UnifiedSettings;
   updateSettings: ReturnType<typeof useUpdateScopedSettings>;
 }) {
-  const changedSettingLabels =
-    settings.inAppNotificationsPersistent !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsPersistent
+  const changedSettingLabels = [
+    ...(settings.inAppNotificationsPersistent !==
+    DEFAULT_UNIFIED_SETTINGS.inAppNotificationsPersistent
       ? ["Keep until dismissed"]
-      : [];
+      : []),
+    ...(settings.attentionHighlight !== DEFAULT_UNIFIED_SETTINGS.attentionHighlight
+      ? ["Attention highlight"]
+      : []),
+  ];
 
   const restoreDefaults = {
     inAppNotificationsPersistent: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsPersistent,
+    attentionHighlight: DEFAULT_UNIFIED_SETTINGS.attentionHighlight,
   };
 
   const keepUntilDismissedRow = settings.inAppNotificationsEnabled ? (

@@ -122,6 +122,7 @@ import {
   useSidebarRowSubscriptionLease,
   setFileDragActive,
 } from "../Sidebar.logic";
+import { useSidebarThreadRowFork } from "./SidebarThreadRow.fork";
 import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
 import {
   ThreadLinkedIssueBadgeControl,
@@ -1168,6 +1169,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isActive: props.isActive,
     isSelected,
   });
+  const sidebarThreadRowFork = useSidebarThreadRowFork({
+    props,
+    shouldRecede,
+    isSelected,
+    isRegeneratingTitle,
+  });
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
@@ -1457,6 +1464,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
         // A wrapped title keeps one weight: a heavier selected one can take a second line.
         shouldRecede || titleWraps ? "font-normal" : "font-medium",
+        sidebarThreadRowFork.attentionClassName,
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
           : variant !== "slim"
@@ -1482,6 +1490,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       ? "text-muted-foreground"
                       : "text-secondary-label/70",
               ),
+        sidebarThreadRowFork.regeneratingTitleClassName,
       )}
       dir={textDirection(thread.title)}
     >
