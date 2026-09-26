@@ -403,6 +403,11 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
+    const shell = registry.get(environmentShell.stateValueAtom(environmentId));
+    const projectTitle = Option.isSome(shell.snapshot)
+      ? shell.snapshot.value.projects.find((project) => project.id === thread.projectId)?.title
+      : undefined;
+    const body = projectTitle ? `${projectTitle} · ${thread.title}` : thread.title;
     const {
       notificationMode,
       inAppNotificationsEnabled,
@@ -458,7 +463,7 @@ export function startThreadNotifications(
         ...(inAppNotificationsPersistent ? { timeout: 0 } : {}),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: thread.title,
+        description: body,
         data: {
           hideCopyButton: true,
           leadingIcon:
@@ -496,7 +501,7 @@ export function startThreadNotifications(
       threadId: thread.id,
       sideChatParentId: thread.lineage.sideChat ? thread.lineage.parentThreadId : null,
       title,
-      body: thread.title,
+      body,
       visitedAtMs: thread.lastVisitedAt ? visitedAtMs(thread) : null,
       completion: kind === "completion",
     };
