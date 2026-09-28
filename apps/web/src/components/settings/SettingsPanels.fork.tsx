@@ -21,6 +21,14 @@ export function useSettingsPanelsFork({
     DEFAULT_UNIFIED_SETTINGS.inAppNotificationsPersistent
       ? ["Keep until dismissed"]
       : []),
+    ...(settings.inAppNotificationsInBackground !==
+    DEFAULT_UNIFIED_SETTINGS.inAppNotificationsInBackground
+      ? ["Show while in background"]
+      : []),
+    ...(settings.inAppNotificationsForActiveThread !==
+    DEFAULT_UNIFIED_SETTINGS.inAppNotificationsForActiveThread
+      ? ["Include the open thread"]
+      : []),
     ...(settings.attentionHighlight !== DEFAULT_UNIFIED_SETTINGS.attentionHighlight
       ? ["Attention highlight"]
       : []),
@@ -28,6 +36,8 @@ export function useSettingsPanelsFork({
 
   const restoreDefaults = {
     inAppNotificationsPersistent: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsPersistent,
+    inAppNotificationsInBackground: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsInBackground,
+    inAppNotificationsForActiveThread: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsForActiveThread,
     attentionHighlight: DEFAULT_UNIFIED_SETTINGS.attentionHighlight,
   };
 
@@ -45,5 +55,40 @@ export function useSettingsPanelsFork({
     />
   ) : null;
 
-  return { changedSettingLabels, restoreDefaults, keepUntilDismissedRow };
+  const threadToastOptInRows = (
+    <>
+      {settings.inAppNotificationsEnabled ? (
+        <SettingsRow
+          title={searchableSetting("in-app-notifications-in-background").title}
+          description="Also show toasts while this app is in the background, alongside any desktop notification."
+          control={
+            <Switch
+              checked={settings.inAppNotificationsInBackground}
+              onCheckedChange={(checked) =>
+                updateSettings({ inAppNotificationsInBackground: checked })
+              }
+              aria-label="Show in-app notifications while in background"
+            />
+          }
+        />
+      ) : null}
+      {settings.inAppNotificationsEnabled ? (
+        <SettingsRow
+          title={searchableSetting("in-app-notifications-active-thread").title}
+          description="Also show toasts for the thread you currently have open."
+          control={
+            <Switch
+              checked={settings.inAppNotificationsForActiveThread}
+              onCheckedChange={(checked) =>
+                updateSettings({ inAppNotificationsForActiveThread: checked })
+              }
+              aria-label="Include the open thread in in-app notifications"
+            />
+          }
+        />
+      ) : null}
+    </>
+  );
+
+  return { changedSettingLabels, restoreDefaults, keepUntilDismissedRow, threadToastOptInRows };
 }
