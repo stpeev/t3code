@@ -11,11 +11,8 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationGetTurnDiffResult } from "@t3tools/contracts/checkpointDiff";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type {
-  VcsListCommitsResult,
-  VcsListRefsResult,
-  VcsStatusResult,
-} from "@t3tools/contracts/git";
+import type { VcsListRefsResult, VcsStatusResult } from "@t3tools/contracts/git";
+import type { VcsListCommitsResult } from "@t3tools/contracts/git.fork";
 import type {
   ReviewBranchCommitsResult,
   ReviewDiffPreviewResult,
@@ -1072,6 +1069,8 @@ it("hides Latest turn in the diff scope menu until a turn completes", async () =
     <RegistryContext.Provider value={context.registry}>
       <DiffPanel
         threadRef={context.threadRef}
+        projectId={null}
+        worktreePath={null}
         composerDraftTarget={context.threadRef}
         workspaceMutationId={null}
         visible
@@ -1104,6 +1103,8 @@ it("hides Latest turn in the diff scope menu until a turn completes", async () =
     <RegistryContext.Provider value={context.registry}>
       <DiffPanel
         threadRef={context.threadRef}
+        projectId={null}
+        worktreePath={null}
         composerDraftTarget={context.threadRef}
         workspaceMutationId={null}
         visible
@@ -1157,6 +1158,8 @@ it("reopens a sheet at the line it was left on in a file past the first batch", 
         <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
           <DiffPanel
             threadRef={context.threadRef}
+            projectId={null}
+            worktreePath={null}
             composerDraftTarget={context.threadRef}
             workspaceMutationId={null}
             visible

@@ -54,6 +54,16 @@ Use **Git actions** to commit, push and open a PR. In **Pull requests**, draft c
 - Enable **Settings → Source control & issues → Review guides**, then **Guide → Write guide** for a Claude or Codex walkthrough. Use **Rewrite guide** after pushes.
 - To route PRs through another machine signed into the same account, enable **Settings → Environments → Pull request sharing** (**Pull request routing** on mobile) on both. Grant **Read and act** only to machines you control.
 
+## Review your branch's commits
+
+In a thread's **Diff** panel, turn on the changes list from the toolbar. It shows the working tree,
+then your branch's own commits, then a few commits from the branch it started from. Select any row to
+see its diff; select **Branched from** to see all of the branch's changes together. Commits that are
+not on any remote yet are marked **Not pushed**. Use the branch picker in the list to compare against
+a different parent branch. By default the parent is the branch's recorded base (`gh-merge-base`) or
+the remote's default branch; turn on **Guess the parent branch** in **Settings → Source Control** to
+use the closest other branch instead.
+
 ## Linked pull requests and watching
 
 Manage PRs in **Linked items**. Ask the parent agent to watch a PR or toggle the eye in thread details. Required checks passing, failures, approval requests, reviews, comments, conflicts and merge or closure can wake the agent. Toggle off to stop watching without stopping the thread.

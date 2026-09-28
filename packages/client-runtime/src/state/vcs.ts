@@ -6,6 +6,7 @@ import type {
   VcsStatusResult,
   VcsStatusSubscriptionInput,
 } from "@t3tools/contracts/git";
+import type { VcsListCommitsInput } from "@t3tools/contracts/git.fork";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import * as Cause from "effect/Cause";
@@ -21,7 +22,11 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
-import { createEnvironmentRpcCommand, createEnvironmentSubscriptionAtomFamily } from "./runtime.ts";
+import {
+  createEnvironmentQueryAtomFamily,
+  createEnvironmentRpcCommand,
+  createEnvironmentSubscriptionAtomFamily,
+} from "./runtime.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
@@ -426,6 +431,13 @@ export function createVcsEnvironmentAtoms<R, E>(
       execute: refreshVcsBranch,
       scheduler: vcsCommandScheduler,
       concurrency: vcsCommandConcurrency,
+    }),
+    // `revision` is not sent: it only keys the query, so a new HEAD or push refetches the list.
+    listCommits: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:vcs:list-commits",
+      staleTimeMs: 5_000,
+      execute: (input: { readonly request: VcsListCommitsInput; readonly revision: string }) =>
+        request(WS_METHODS.vcsListCommits, input.request),
     }),
     status: (target: {
       readonly environmentId: EnvironmentId;
