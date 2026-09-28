@@ -42,5 +42,10 @@ export const SETTINGS_SEARCH_ITEMS_FORK = [
     searchTerms: ["base branch merge base stacked fork closest compare diff commits"],
     environmentOnly: true,
     scope: "environment-defaults",
+    id: "toast-position",
+    title: "Notification position",
+    to: "/settings/general",
+    targetId: "in-app-notifications",
+    searchTerms: ["notification toast popup position corner top bottom left right placement"],
   },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
