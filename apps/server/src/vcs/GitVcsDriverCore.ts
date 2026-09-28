@@ -63,6 +63,7 @@ import { collapseBinaryFormatPatches, isBinaryFormat } from "./binaryFormatDiff.
 import { gitBool } from "./checkpointCaptureIndex.ts";
 import { branchNameFromHeadRef } from "./gitRefs.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
+import { pruneMissingWorktreeFolderFork } from "./GitVcsDriverCore.fork";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 import { CHECKPOINT_REFS_PREFIX } from "./VcsDriver.ts";
@@ -10821,6 +10822,14 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           },
         }
       : {};
+
+    yield* pruneMissingWorktreeFolderFork({
+      fileSystem,
+      worktreePath,
+      pruneWorktrees,
+      readConfigValue,
+      input,
+    });
 
     // Both reads leave the repository alone, so they share one round trip before the checkout.
     const [configuredCheckoutWorkers, base] = yield* Effect.all(
