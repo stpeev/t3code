@@ -946,6 +946,7 @@ export function GeneralSettingsPanel() {
           />
         ) : null}
         {settingsPanelsFork.keepUntilDismissedRow}
+        {settingsPanelsFork.threadToastOptInRows}
       </SettingsSection>
 
       <SettingsSection id="sidebar" title={gt`Sidebar`}>

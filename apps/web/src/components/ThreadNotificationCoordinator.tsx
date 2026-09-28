@@ -56,6 +56,9 @@ import { useUiStateStore } from "../uiStateStore";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 
+/** Base UI's default toast timeout, applied as focused time for toasts raised in the background. */
+const BACKGROUND_TOAST_VISIBLE_MS = 5_000;
+
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
   readonly subagentRequest: PendingSubagentRequest | null;
@@ -198,6 +201,8 @@ export function startThreadNotifications(
       inAppNotificationsEnabled,
       notificationsOnlyWhenNeeded,
       inAppNotificationsPersistent,
+      inAppNotificationsInBackground,
+      inAppNotificationsForActiveThread,
     } = getClientSettings();
     // Only when needed quiets sounds and system notifications for finished turns; toasts are their own setting.
     const mode =
@@ -226,10 +231,12 @@ export function startThreadNotifications(
     const threadRef = { environmentId, threadId: thread.id };
     // A thread watched in its own focused window needs no toast or OS notification.
     if (isThreadPopoutFocused(threadRef)) return;
+    const focused = document.visibilityState === "visible" && document.hasFocus();
+    const isActiveThread = active.environmentId === environmentId && active.threadId === thread.id;
     if (
       inAppNotificationsEnabled &&
-      document.visibilityState === "visible" &&
-      document.hasFocus() &&
+      (focused || inAppNotificationsInBackground) &&
+      (!isActiveThread || inAppNotificationsForActiveThread) &&
       // The main window has only a placeholder for a popped-out thread.
       (active.environmentId !== environmentId ||
         active.threadId !== thread.id ||
@@ -243,11 +250,15 @@ export function startThreadNotifications(
         onRemove: (): void => {
           openToasts.delete(toastKey);
         },
-        ...(inAppNotificationsPersistent ? { timeout: 0 } : {}),
+        // A background toast counts down only once the app is focused again.
+        ...(inAppNotificationsPersistent || !focused ? { timeout: 0 } : {}),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
         description: body,
         data: {
+          ...(!inAppNotificationsPersistent && !focused
+            ? { dismissAfterVisibleMs: BACKGROUND_TOAST_VISIBLE_MS }
+            : {}),
           hideCopyButton: true,
           leadingIcon:
             kind === "completion" ? (
@@ -274,11 +285,10 @@ export function startThreadNotifications(
           },
         },
       });
-      return;
     }
     if (
       !hasDesktopNotifications(mode) ||
-      (document.visibilityState === "visible" && document.hasFocus()) ||
+      focused ||
       typeof Notification === "undefined" ||
       Notification.permission !== "granted"
     )
@@ -298,6 +308,7 @@ export function startThreadNotifications(
       trackNotification(environmentId, thread, notification);
       notification.addEventListener("click", () => {
         notification.close();
+        closeThreadToast(environmentId, thread.id);
         if (revealThreadPopout(threadRef)) return;
         window.focus();
         void window.desktopBridge?.revealWindow().catch(() => undefined);
