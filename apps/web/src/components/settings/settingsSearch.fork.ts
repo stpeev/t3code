@@ -21,4 +21,18 @@ export const SETTINGS_SEARCH_ITEMS_FORK = [
       "unseen unread done finished completed input failed sidebar bold title blink slide shimmer animation",
     ],
   },
+  {
+    id: "in-app-notifications-in-background",
+    title: "Show while in background",
+    to: "/settings/general",
+    targetId: "in-app-notifications",
+    searchTerms: ["notification toast popup background unfocused desktop both alongside"],
+  },
+  {
+    id: "in-app-notifications-active-thread",
+    title: "Include the open thread",
+    to: "/settings/general",
+    targetId: "in-app-notifications",
+    searchTerms: ["notification toast popup active current open thread"],
+  },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
