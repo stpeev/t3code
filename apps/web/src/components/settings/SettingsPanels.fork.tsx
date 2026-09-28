@@ -29,6 +29,9 @@ export function useSettingsPanelsFork({
     DEFAULT_UNIFIED_SETTINGS.inAppNotificationsForActiveThread
       ? ["Include the open thread"]
       : []),
+    ...(settings.toastPosition !== DEFAULT_UNIFIED_SETTINGS.toastPosition
+      ? ["Notification position"]
+      : []),
     ...(settings.attentionHighlight !== DEFAULT_UNIFIED_SETTINGS.attentionHighlight
       ? ["Attention highlight"]
       : []),
@@ -38,6 +41,7 @@ export function useSettingsPanelsFork({
     inAppNotificationsPersistent: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsPersistent,
     inAppNotificationsInBackground: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsInBackground,
     inAppNotificationsForActiveThread: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsForActiveThread,
+    toastPosition: DEFAULT_UNIFIED_SETTINGS.toastPosition,
     attentionHighlight: DEFAULT_UNIFIED_SETTINGS.attentionHighlight,
   };
 
