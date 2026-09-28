@@ -35,4 +35,12 @@ export const SETTINGS_SEARCH_ITEMS_FORK = [
     targetId: "in-app-notifications",
     searchTerms: ["notification toast popup active current open thread"],
   },
+  {
+    id: "infer-parent-branch",
+    title: "Guess the parent branch",
+    to: "/settings/source-control",
+    searchTerms: ["base branch merge base stacked fork closest compare diff commits"],
+    environmentOnly: true,
+    scope: "environment-defaults",
+  },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
