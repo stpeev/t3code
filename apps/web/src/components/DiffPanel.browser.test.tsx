@@ -889,6 +889,8 @@ it("hides Latest turn in the diff scope menu until a turn completes", async () =
     <RegistryContext.Provider value={context.registry}>
       <DiffPanel
         threadRef={context.threadRef}
+        projectId={null}
+        worktreePath={null}
         composerDraftTarget={context.threadRef}
         workspaceMutationId={null}
         visible
@@ -921,6 +923,8 @@ it("hides Latest turn in the diff scope menu until a turn completes", async () =
     <RegistryContext.Provider value={context.registry}>
       <DiffPanel
         threadRef={context.threadRef}
+        projectId={null}
+        worktreePath={null}
         composerDraftTarget={context.threadRef}
         workspaceMutationId={null}
         visible
