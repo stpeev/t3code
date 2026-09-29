@@ -47,6 +47,7 @@ import {
   unlockNotificationAudio,
 } from "../threadNotifications";
 import { resolveBackgroundThreadRequest } from "./backgroundThreadAnnouncement";
+import { ProjectFavicon } from "./ProjectFavicon";
 import {
   resolveThreadListStatus,
   type ThreadListStatus,
@@ -58,6 +59,7 @@ import {
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
 import { isThreadPoppedOut, isThreadPopoutFocused, revealThreadPopout } from "../threadPopoutStore";
+import { Badge } from "./ui/badge";
 import { toastManager } from "./ui/toast";
 import { hasUnseenPermissionDenial } from "@t3tools/client-runtime/state/thread-settled";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
@@ -408,10 +410,11 @@ export function startThreadNotifications(
     )
       return;
     const shell = registry.get(environmentShell.stateValueAtom(environmentId));
-    const projectTitle = Option.isSome(shell.snapshot)
-      ? shell.snapshot.value.projects.find((project) => project.id === thread.projectId)?.title
+    const projectShell = Option.isSome(shell.snapshot)
+      ? shell.snapshot.value.projects.find((candidate) => candidate.id === thread.projectId)
       : undefined;
-    const body = projectTitle ? `${projectTitle} · ${thread.title}` : thread.title;
+    const project = projectShell ? { ...projectShell, environmentId } : undefined;
+    const body = project ? `${project.title} · ${thread.title}` : thread.title;
     const {
       notificationMode,
       inAppNotificationsEnabled,
@@ -473,7 +476,17 @@ export function startThreadNotifications(
         ...(inAppNotificationsPersistent || !focused ? { timeout: 0 } : {}),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: body,
+        description: project ? (
+          <>
+            <Badge variant="outline" className="me-1 align-text-bottom">
+              <ProjectFavicon project={project} className="size-3" />
+              {project.title}
+            </Badge>
+            {thread.title}
+          </>
+        ) : (
+          thread.title
+        ),
         data: {
           ...(!inAppNotificationsPersistent && !focused
             ? { dismissAfterVisibleMs: BACKGROUND_TOAST_VISIBLE_MS }
