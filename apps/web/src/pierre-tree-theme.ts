@@ -1,6 +1,12 @@
 import type { CSSProperties, PointerEvent } from "react";
 
-export { default as PIERRE_TREE_UNSAFE_CSS } from "./pierre-tree-theme.css?inline";
+import pierreTreeThemeCss from "./pierre-tree-theme.css?inline";
+import pierreTreeThemeForkCss from "./pierre-tree-theme.fork.css?inline";
+
+/** Widest row width seen so far, written by `useFileTreeScrollWidth`. */
+export const FILE_TREE_CONTENT_WIDTH_PROPERTY = "--t3-tree-content-width";
+
+export const PIERRE_TREE_UNSAFE_CSS = pierreTreeThemeCss + "\n" + pierreTreeThemeForkCss;
 
 export function pierreTreeStyle(colorScheme: "light" | "dark"): CSSProperties {
   return {
