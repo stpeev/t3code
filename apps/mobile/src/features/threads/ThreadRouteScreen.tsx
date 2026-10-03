@@ -724,7 +724,7 @@ function ThreadRouteContent(
   );
   const selectedThreadDetailState = props.selectedThreadDetailState;
   const selectedThreadDetail = Option.getOrNull(selectedThreadDetailState.data);
-  const contextWindow = useThreadRouteScreenFork(selectedThreadDetail);
+  const { contextWindow, contextWindowLastTurn } = useThreadRouteScreenFork(selectedThreadDetail);
   const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
   const missingWorkspace = useMissingWorkspace(selectedThread);
@@ -1482,6 +1482,7 @@ function ThreadRouteContent(
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
+
   return (
     <>
       {inspectorHeader}

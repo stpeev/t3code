@@ -3001,6 +3001,7 @@ export default function ChatView(props: ChatViewProps) {
   const chatViewFork = useChatViewFork({
     routeThreadKey,
     activeContextWindow,
+    serverProjection,
     selectedProvider,
     manualCompactionProviderAvailable,
     compactDisabled,

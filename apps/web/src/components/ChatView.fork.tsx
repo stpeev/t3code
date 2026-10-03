@@ -1,5 +1,6 @@
 import type { ProviderDriverKind } from "@t3tools/contracts";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
+import { deriveLastTurnUsage } from "@t3tools/client-runtime/state/context-window";
 import { useState } from "react";
 
 import { useStableCallback } from "../hooks/useStableCallback";
@@ -16,6 +17,7 @@ import { contextUsageBannerItem } from "./chat/ComposerContextUsage.fork";
 export function useChatViewFork({
   routeThreadKey,
   activeContextWindow,
+  serverProjection,
   selectedProvider,
   manualCompactionProviderAvailable,
   compactDisabled,
@@ -24,6 +26,7 @@ export function useChatViewFork({
 }: {
   routeThreadKey: string;
   activeContextWindow: ContextWindowSnapshot | null;
+  serverProjection: Parameters<typeof deriveLastTurnUsage>[0] | null;
   selectedProvider: ProviderDriverKind;
   manualCompactionProviderAvailable: boolean;
   compactDisabled: boolean;
@@ -79,6 +82,7 @@ export function useChatViewFork({
         contextUsageBannerItem(
           `context-usage:${contextUsagePanel.threadKey}:${contextUsagePanel.openedAt}`,
           activeContextWindow,
+          serverProjection ? deriveLastTurnUsage(serverProjection) : null,
           selectedProvider,
           manualCompactionProviderAvailable ? compactBannerAction : null,
           () => setContextUsagePanel(null),
