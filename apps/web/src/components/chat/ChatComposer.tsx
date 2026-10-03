@@ -305,6 +305,7 @@ import {
   type ComposerDispatchMode,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
+import { handleSlashCommandFork, useChatComposerFork } from "./ChatComposer.fork";
 import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
@@ -767,6 +768,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canMoveEditingQueuedMessageToStash,
     onMoveEditingQueuedMessageToStash,
   } = props;
+  const chatComposerFork = useChatComposerFork(props);
   const {
     activePendingProgress: incomingPendingProgress,
     activePendingResolvedAnswers,
@@ -1423,6 +1425,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     sideChatDisabledReason: props.sideChatDisabledReason ?? null,
     freshSessionAvailable: props.onFreshSession !== undefined,
     compactSlashCommandAvailable,
+    contextUsageCommandAvailable: chatComposerFork.contextUsageCommandAvailable,
     selectedProvider,
     selectedProviderSkills,
     selectedProviderSlashCommands,
@@ -2411,6 +2414,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (applied) setComposerHighlightedItemId(null);
         return;
       }
+      handleSlashCommandFork({
+        item,
+        trigger,
+        snapshot,
+        applyPromptReplacement,
+        setComposerHighlightedItemId,
+        onContextUsageCommand: chatComposerFork.onContextUsageCommand,
+        planModeUiEnabled,
+        handleInteractionModeChange,
+      });
       return;
     }
     if (item.type === "provider-slash-command") {

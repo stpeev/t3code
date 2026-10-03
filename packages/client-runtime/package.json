@@ -208,6 +208,10 @@
       "types": "./src/mediaActions.ts",
       "default": "./src/mediaActions.ts"
     },
+    "./context-window": {
+      "types": "./src/contextWindow.fork.ts",
+      "default": "./src/contextWindow.fork.ts"
+    },
     "./errors": {
       "types": "./src/errors/index.ts",
       "default": "./src/errors/index.ts"
