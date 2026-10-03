@@ -7,7 +7,10 @@ import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTu
 import { useWorktreeSetup } from "./use-worktree-setup";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import { AppBar } from "../../components/ui/AppBar";
-import { deriveLatestContextWindowSnapshot } from "@t3tools/client-runtime/context-window";
+import {
+  deriveLastTurnUsage,
+  deriveLatestContextWindowSnapshot,
+} from "@t3tools/client-runtime/context-window";
 import {
   StackActions,
   useIsFocused,
@@ -629,6 +632,10 @@ function ThreadRouteContent(
       ),
     );
   }, [selectedThreadDetail, selectedVisibleTurnItems]);
+  const contextWindowLastTurn = useMemo(
+    () => (selectedThreadDetail ? deriveLastTurnUsage(selectedThreadDetail) : null),
+    [selectedThreadDetail],
+  );
   const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
   const missingWorkspace = useMissingWorkspace(selectedThread);
@@ -1331,6 +1338,7 @@ function ThreadRouteContent(
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
+
 
   return (
     <>
