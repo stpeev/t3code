@@ -7,6 +7,7 @@ import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTu
 import { useWorktreeSetup } from "./use-worktree-setup";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import { AppBar } from "../../components/ui/AppBar";
+import { deriveLatestContextWindowSnapshot } from "@t3tools/client-runtime/context-window";
 import {
   StackActions,
   useIsFocused,
@@ -79,7 +80,10 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
-import { useSelectedThreadDetailState } from "../../state/use-thread-detail";
+import {
+  useSelectedThreadDetailState,
+  useSelectedThreadVisibleTurnItems,
+} from "../../state/use-thread-detail";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { GitActionProgressOverlay } from "./GitActionProgressOverlay";
 import {
@@ -612,6 +616,19 @@ function ThreadRouteContent(
   );
   const selectedThreadDetailState = props.selectedThreadDetailState;
   const selectedThreadDetail = Option.getOrNull(selectedThreadDetailState.data);
+  const selectedVisibleTurnItems = useSelectedThreadVisibleTurnItems();
+  // Same inputs as the web composer meter: live provider usage, then the provider thread, then compactions.
+  const contextWindow = useMemo(() => {
+    const providerTurns = selectedThreadDetail?.providerTurns ?? [];
+    const liveUsage = providerTurns.findLast((turn) => turn.tokenUsage !== undefined)?.tokenUsage;
+    return deriveLatestContextWindowSnapshot(
+      selectedVisibleTurnItems,
+      liveUsage ?? null,
+      selectedThreadDetail?.providerThreads.find(
+        (thread) => thread.id === selectedThreadDetail.thread.activeProviderThreadId,
+      ),
+    );
+  }, [selectedThreadDetail, selectedVisibleTurnItems]);
   const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
   const missingWorkspace = useMissingWorkspace(selectedThread);
@@ -1314,6 +1331,7 @@ function ThreadRouteContent(
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
+
   return (
     <>
       {inspectorHeader}

@@ -8,6 +8,7 @@ import {
   matchComposerProjectItems,
   matchComposerThreadItems,
 } from "@t3tools/client-runtime/composerThreadItems";
+import { CONTEXT_USAGE_COMMAND } from "@t3tools/client-runtime/context-window";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import type {
@@ -77,6 +78,7 @@ export function useComposerMenuItems({
   sideChatDisabledReason,
   freshSessionAvailable,
   compactSlashCommandAvailable,
+  contextUsageCommandAvailable,
   selectedProvider,
   selectedProviderSkills,
   selectedProviderSlashCommands,
@@ -97,6 +99,7 @@ export function useComposerMenuItems({
   readonly sideChatDisabledReason: string | null;
   readonly freshSessionAvailable: boolean;
   readonly compactSlashCommandAvailable: boolean;
+  readonly contextUsageCommandAvailable: boolean;
   readonly selectedProvider: ProviderDriverKind;
   readonly selectedProviderSkills: ServerProvider["skills"];
   readonly selectedProviderSlashCommands: ServerProvider["slashCommands"];
@@ -299,6 +302,17 @@ export function useComposerMenuItems({
                 command: "clear",
                 label: "/clear",
                 description: gt`Start a fresh session; earlier messages stay visible`,
+              },
+            ] as const)
+          : []),
+        ...(contextUsageCommandAvailable
+          ? ([
+              {
+                id: "slash:context-usage",
+                type: "slash-command",
+                command: "context-usage",
+                label: `/${CONTEXT_USAGE_COMMAND.name}`,
+                description: CONTEXT_USAGE_COMMAND.description,
               },
             ] as const)
           : []),
