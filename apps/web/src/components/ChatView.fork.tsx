@@ -1,9 +1,11 @@
 import type { ProviderDriverKind } from "@t3tools/contracts";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { deriveLastTurnUsage } from "@t3tools/client-runtime/state/context-window";
+import { msg, T } from "gt-react";
 import { useState } from "react";
 
 import { useStableCallback } from "../hooks/useStableCallback";
+import { m } from "~/i18n/messages";
 import { Button } from "./ui/button";
 import { toastManager } from "./ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
@@ -44,7 +46,7 @@ export function useChatViewFork({
           composerRef.current?.compactContext();
         }}
       >
-        Compact
+        <T>Compact</T>
       </Button>
     );
     return compactDisabledReason ? (
@@ -67,7 +69,10 @@ export function useChatViewFork({
   }
   const openContextUsage = () => {
     if (!activeContextWindow) {
-      toastManager.add({ type: "info", title: "No context usage reported for this thread yet" });
+      toastManager.add({
+        type: "info",
+        title: m(msg("No context usage reported for this thread yet")),
+      });
       return false;
     }
     setContextUsagePanel({ threadKey: routeThreadKey, openedAt: Date.now() });
