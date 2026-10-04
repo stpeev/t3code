@@ -273,6 +273,9 @@ export function SettingsSection({
           ) : null}
         </div>
       )}
+      {description === undefined || hideTitle ? null : (
+        <p className="px-3 text-xs text-muted-foreground sm:px-4">{description}</p>
+      )}
       <SettingsGroup data-settings-scroll-target={hideTitle ? "" : undefined} variant={variant}>
         {children}
       </SettingsGroup>
@@ -349,6 +352,8 @@ export function SettingsRow({
   description?: ReactNode;
   status?: ReactNode;
   resetAction?: ReactNode;
+  /** Names the setting in the override reset's accessible label when the title alone is ambiguous. */
+  resetLabel?: string;
   onResetOverride?: () => void;
   control?: ReactNode;
   serverScoped?: boolean;
