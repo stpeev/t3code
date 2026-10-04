@@ -125,7 +125,9 @@ import {
 import { useSidebarThreadRowFork } from "./SidebarThreadRow.fork";
 import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
 import {
-  ThreadLinkedIssueBadgeControl,
+  LINKED_ITEMS_PREVIEW_LIMIT,
+  LinkedItemsOverflow,
+  ThreadLinkBadge,
   ThreadPullRequestBadgeControl,
   ThreadPullRequestsMiniList,
   ThreadWorktreeIndicator,
@@ -135,6 +137,7 @@ import {
   useLinkedThreadPullRequestWithSupport,
   ThreadSearchPullRequestNumber,
 } from "../ThreadStatusIndicators";
+import { preloadThreadPullRequestsPanel } from "../chat/rightPanelSurfacePreload";
 import {
   pickSnoozePreset,
   resolveSnoozePresets,
@@ -1539,11 +1542,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         }
         environmentId={thread.environmentId}
         threadRef={threadRef}
-        issues={thread.issues ?? []}
-        liveStatus={leaseLiveStatus}
-        onOpenList={openLinkedItems}
-        side="right"
-        onActivate={() => {
+        compact={false}
+        mountScope="sidebar-tooltip"
+        onOpen={() => {
           if (!props.isRouteThread) onThreadActivate(threadRef);
         }}
       />

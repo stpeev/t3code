@@ -397,7 +397,7 @@ import {
   useEnvironmentScope,
   usePreparedConnection,
 } from "../../state/session";
-import type { ReviewCommentContext } from "../../reviewCommentContext";
+import { reviewCommentFileLine, type ReviewCommentContext } from "../../reviewCommentContext";
 import { useComposerRestingTransition } from "./useComposerRestingTransition";
 import {
   ComposerCommandMenuLayer,
@@ -1144,6 +1144,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     openPullRequest: (event: React.MouseEvent<HTMLElement>, url: string) => {
       openPrLink(event, url);
     },
+    openReviewComment: (comment: ReviewCommentContext) =>
+      useRightPanelStore
+        .getState()
+        .openFile(routeThreadRef, comment.filePath, reviewCommentFileLine(comment) ?? undefined),
+    updateReviewComment: (comment: ReviewCommentContext) =>
+      useComposerDraftStore
+        .getState()
+        .addReviewComment(composerDraftTarget, comment, { appendReference: false }),
   };
   const composerContextRecords = composerContextRecordsFromDraft({
     terminalContexts: composerTerminalContexts,
