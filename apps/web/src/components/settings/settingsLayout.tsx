@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg, useGT } from "gt-react";
 import { SettingsGroup } from "./SettingsGroup";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
@@ -5,7 +7,6 @@ import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/sessi
 import { useServerConfigs } from "../../state/entities";
 import { InfoIcon, Undo2Icon } from "lucide-react";
 import { isManagedSettingPath, type ServerSettings } from "@t3tools/contracts";
-import { useGT } from "gt-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { createContext, type ComponentPropsWithoutRef, type ReactNode, useContext } from "react";
 
@@ -190,7 +191,6 @@ export const SETTINGS_PICKER_TRIGGER_CLASSNAME =
   "min-w-0 max-w-none shrink-0 border-input bg-background font-normal text-foreground shadow-xs/5 hover:bg-accent/50 dark:bg-input/32 [&_svg[data-composer-control-chevron]]:stroke-[1.75] [&_svg[data-composer-control-chevron]]:opacity-70";
 
 export function PolicyTooltip({ children }: { readonly children: string }) {
-  const gt = useGT();
   return (
     <Tooltip>
       <TooltipTrigger
@@ -199,7 +199,7 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
           <Button
             size="icon-micro"
             variant="ghost-muted"
-            aria-label={gt`Background policy details`}
+            aria-label={m(msg("Background policy details"))}
           >
             <InfoIcon className="size-3.5" />
           </Button>
@@ -262,6 +262,9 @@ export function SettingsSection({
             <p className="w-full text-xs text-muted-foreground">{description}</p>
           ) : null}
         </div>
+      )}
+      {description === undefined || hideTitle ? null : (
+        <p className="px-3 text-xs text-muted-foreground sm:px-4">{description}</p>
       )}
       <SettingsGroup data-settings-scroll-target={hideTitle ? "" : undefined} variant={variant}>
         {children}
@@ -339,6 +342,8 @@ export function SettingsRow({
   description?: ReactNode;
   status?: ReactNode;
   resetAction?: ReactNode;
+  /** Names the setting in the override reset's accessible label when the title alone is ambiguous. */
+  resetLabel?: string;
   onResetOverride?: () => void;
   control?: ReactNode;
   serverScoped?: boolean;
@@ -445,8 +450,8 @@ export function SettingsRow({
         <SettingResetButton
           ariaLabel={
             typeof title === "string"
-              ? gt`Reset ${{ title }} to default`
-              : gt`Reset override to default`
+              ? m(msg("Reset ${{ title }} to default"))
+              : m(msg("Reset override to default"))
           }
           tooltip={gt`Reset to inherited value`}
           onClick={() =>
@@ -475,36 +480,30 @@ export function SettingsRow({
       </div>
     </SharedTooltipTrigger>
   );
-  const lackingPermissionMessage = () => {
-    const environments = context
-      ? context.connectedEnvironments
-          .filter((target) => !writableIds.has(target.environmentId))
-          .map((target) => target.label)
-          .join(", ")
-      : primaryEnvironment?.label;
-    return environments
-      ? gt`This connection lacks permission to change settings on ${{ environments }}.`
-      : context
-        ? gt`This connection lacks permission to change settings on the selected environment.`
-        : gt`This connection lacks permission to change settings on the primary environment.`;
-  };
   const renderedControl =
     managed !== undefined && control
       ? inertControl(managed)
       : managedBy !== undefined && control
-        ? inertControl(gt`Managed by ${{ organization: managedBy }}.`)
+        ? inertControl(m(msg("Managed by ${{ organization: managedBy }}.")))
         : unavailable && control
           ? inertControl(
               !canWriteSettings
-                ? lackingPermissionMessage()
+                ? `This connection lacks permission to change settings on ${
+                    context
+                      ? context.connectedEnvironments
+                          .filter((target) => !writableIds.has(target.environmentId))
+                          .map((target) => target.label)
+                          .join(", ") || "the selected environment"
+                      : (primaryEnvironment?.label ?? "the primary environment")
+                  }.`
                 : context
-                  ? gt`Reconnect the selected environment to change this setting.`
+                  ? m(msg("Reconnect the selected environment to change this setting."))
                   : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
             )
           : environmentWide && control
-            ? inertControl(gt`Environment-wide setting. Select an environment to change it.`)
+            ? inertControl(m(msg("Environment-wide setting. Select an environment to change it.")))
             : deviceReadOnly && control
-              ? inertControl(gt`Saved on this device. Select All projects to change it.`)
+              ? inertControl(m(msg("Saved on this device. Select All projects to change it.")))
               : control;
   const customized =
     context !== null &&
@@ -518,22 +517,22 @@ export function SettingsRow({
       }),
     );
   const inheritance: { state: SettingInheritanceState; summary: string } = mixed
-    ? { state: "mixed", summary: gt`Mixed across selected environments` }
+    ? { state: "mixed", summary: m(msg("Mixed across selected environments")) }
     : source === "project"
-      ? { state: "overridden", summary: gt`Overridden for this project` }
+      ? { state: "overridden", summary: m(msg("Overridden for this project")) }
       : source === "t3.json"
-        ? { state: "inherited", summary: gt`Inherited from the repository's t3.json` }
+        ? { state: "inherited", summary: m(msg("Inherited from the repository's t3.json")) }
         : source === "environment" && scopedKeys.length > 0
           ? {
               state: "inherited",
               summary:
                 inheritedFrom === null
-                  ? gt`Inherited from environment`
-                  : gt`Inherited from ${{ environment: inheritedFrom }}`,
+                  ? m(msg("Inherited from environment"))
+                  : m(msg("Inherited from ${{ environment: inheritedFrom }}")),
             }
           : customized
-            ? { state: "environment", summary: gt`Set on the environment` }
-            : { state: "default", summary: gt`Built-in default` };
+            ? { state: "environment", summary: m(msg("Set on the environment")) }
+            : { state: "default", summary: m(msg("Built-in default")) };
   const renderedInheritance =
     context && serverScoped && settingKeys.length > 0 ? (
       <SettingInheritance
@@ -617,7 +616,7 @@ export function SettingsRow({
 
 export function SettingResetButton({
   ariaLabel,
-  tooltip,
+  tooltip = m(msg("Reset to default")),
   disabled = false,
   onClick,
 }: {
@@ -626,7 +625,6 @@ export function SettingResetButton({
   disabled?: boolean;
   onClick: () => void;
 }) {
-  const gt = useGT();
   return (
     <Tooltip>
       <TooltipTrigger
@@ -650,7 +648,7 @@ export function SettingResetButton({
           </Button>
         }
       />
-      <TooltipPopup side="top">{tooltip ?? gt`Reset to default`}</TooltipPopup>
+      <TooltipPopup side="top">{tooltip ?? m(msg("Reset to default"))}</TooltipPopup>
     </Tooltip>
   );
 }

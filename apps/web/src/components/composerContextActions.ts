@@ -1,4 +1,5 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { createContext, type MouseEvent } from "react";
 
 export interface ComposerContextActions {
@@ -10,6 +11,8 @@ export interface ComposerContextActions {
   openFile: (fileId: string) => void;
   openMention: (path: string) => void;
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
+  openReviewComment: (comment: ReviewCommentContext) => void;
+  updateReviewComment: (comment: ReviewCommentContext) => void;
 }
 
 export const ComposerContextActionsContext = createContext<ComposerContextActions>({
@@ -19,4 +22,6 @@ export const ComposerContextActionsContext = createContext<ComposerContextAction
   openFile: () => {},
   openMention: () => {},
   openPullRequest: () => {},
+  openReviewComment: () => {},
+  updateReviewComment: () => {},
 });
