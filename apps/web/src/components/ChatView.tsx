@@ -4587,7 +4587,6 @@ export default function ChatView(props: ChatViewProps) {
                   }}
                   taskList={findLatestTaskList(serverProjection)}
                 />
-
                 <PullRequestThreadDialogHost
                   threadKey={activeThreadKey}
                   environmentId={activeThread.environmentId}
