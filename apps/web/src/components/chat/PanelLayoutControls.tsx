@@ -1,11 +1,12 @@
 import {
   PanelBottomIcon,
   PanelRightIcon,
+  SquareArrowDownLeftIcon,
+  SquareArrowOutUpRightIcon,
   SquareMenuIcon,
   Maximize2Icon,
   Minimize2Icon,
 } from "lucide-react";
-import { useGT } from "gt-react";
 import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { cn } from "~/lib/utils";
@@ -18,6 +19,7 @@ import { useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { Toggle } from "../ui/toggle";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { preloadThreadTerminalDrawer } from "../PersistentThreadTerminals";
+import { useGT } from "gt-react";
 
 /** Matches the right inset of `ThreadPanelHeaderControl`. */
 const THREAD_PANEL_HEADER_INSET_PX = 12;
@@ -37,6 +39,8 @@ export interface PanelLayoutControlsProps {
   rightPanelOpen: boolean;
   rightPanelShortcutLabel: string | null;
   rightPanelUnavailableLabel?: string;
+  /** The panel lives in its own window, so an open toggle brings that window forward. */
+  rightPanelPoppedOut?: boolean;
   onToggleTerminal: () => void;
   onToggleThreadPanel: () => void;
   onToggleRightPanel: () => void;
@@ -57,6 +61,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   rightPanelOpen,
   rightPanelShortcutLabel,
   rightPanelUnavailableLabel,
+  rightPanelPoppedOut = false,
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
@@ -132,9 +137,13 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           render={<span className="flex shrink-0" />}
           label={
             rightPanelAvailable
-              ? rightPanelShortcutLabel
-                ? gt`Toggle right panel (${{ shortcut: rightPanelShortcutLabel }})`
-                : gt`Toggle right panel`
+              ? rightPanelPoppedOut && rightPanelOpen
+                ? rightPanelShortcutLabel
+                  ? gt`Show panel window (${{ shortcut: rightPanelShortcutLabel }})`
+                  : gt`Show panel window`
+                : rightPanelShortcutLabel
+                  ? gt`Toggle right panel (${{ shortcut: rightPanelShortcutLabel }})`
+                  : gt`Toggle right panel`
               : (rightPanelUnavailableLabel ?? gt`Right panel is unavailable`)
           }
           side="bottom"
@@ -231,6 +240,7 @@ export function WorkspaceTitlebarControls(props: {
   readonly maximized: boolean;
   readonly onToggleMaximized: () => void;
   readonly maximizeShortcutLabel: string | null;
+  readonly onTogglePopout: () => void;
   readonly children: ReactNode;
 }) {
   const { rightPanelOpen, maximized } = props;
@@ -270,7 +280,7 @@ export function WorkspaceTitlebarControls(props: {
           aria-hidden={!props.rightPanelOpen}
           // Fading out on close would show it beside the thread details toggle that replaces it.
           className={cn(
-            "flex shrink-0",
+            "flex shrink-0 gap-1",
             props.rightPanelOpen &&
               props.animationsActive &&
               "motion-safe:transition-opacity motion-safe:duration-(--panel-animation-duration) motion-safe:ease-out",
@@ -280,6 +290,7 @@ export function WorkspaceTitlebarControls(props: {
           )}
           inert={!props.rightPanelOpen}
         >
+          <RightPanelPopoutControl poppedOut={false} onToggle={props.onTogglePopout} />
           <RightPanelMaximizeControl
             maximized={props.maximized}
             onToggle={props.onToggleMaximized}
@@ -291,3 +302,32 @@ export function WorkspaceTitlebarControls(props: {
     </div>
   );
 }
+
+/** Moves the right panel between the main window and its own window. */
+export const RightPanelPopoutControl = memo(function RightPanelPopoutControl({
+  poppedOut,
+  onToggle,
+}: {
+  poppedOut: boolean;
+  onToggle: () => void;
+}) {
+  const label = poppedOut ? "Dock panel in main window" : "Open panel in separate window";
+  return (
+    <SharedTooltipTrigger render={<span className="flex shrink-0" />} label={label} side="bottom">
+      <Toggle
+        className="shrink-0 [-webkit-app-region:no-drag]"
+        pressed={poppedOut}
+        onPressedChange={onToggle}
+        aria-label={label}
+        variant="ghost"
+        size="sm"
+      >
+        {poppedOut ? (
+          <SquareArrowDownLeftIcon className="size-4" />
+        ) : (
+          <SquareArrowOutUpRightIcon className="size-4" />
+        )}
+      </Toggle>
+    </SharedTooltipTrigger>
+  );
+});
