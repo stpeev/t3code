@@ -25,6 +25,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopPrimaryPaste from "../app/DesktopPrimaryPaste.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as DesktopState from "../app/DesktopState.ts";
+import * as ElectronDisplay from "../electron/ElectronDisplay.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import { getDesktopOrigin, getDesktopUrl } from "../electron/ElectronProtocol.ts";
@@ -128,12 +129,13 @@ type DesktopWindowRuntimeServices =
   | DesktopAppSettings.DesktopAppSettings
   | DesktopClientSettings.DesktopClientSettings
   | ElectronApp.ElectronApp
+  | ElectronDisplay.ElectronDisplay
   | ElectronMenu.ElectronMenu
   | ElectronShell.ElectronShell
   | ElectronTheme.ElectronTheme
   | ElectronWindow.ElectronWindow
   | DesktopRendererHistory.DesktopRendererHistory
-  | PreviewManager.PreviewManager;
+  | DesktopWindowPreviewManager;
 
 export type DesktopWindowError =
   | ElectronWindow.ElectronWindowCreateError
@@ -173,6 +175,14 @@ export class DesktopWindow extends Context.Service<
     readonly syncAppearance: Effect.Effect<void>;
   }
 >()("@t3tools/desktop/window/DesktopWindow") {}
+
+export class DesktopWindowPreviewManager extends Context.Service<
+  DesktopWindowPreviewManager,
+  Pick<
+    PreviewManager.PreviewManager["Service"],
+    "getBrowserSession" | "isBrowserPartition" | "prepareWebview" | "reapplyZoom" | "setMainWindow"
+  >
+>()("@t3tools/desktop/window/DesktopWindow/DesktopWindowPreviewManager") {}
 
 const { logInfo: logWindowInfo, logWarning: logWindowWarning } =
   makeComponentLogger("desktop-window");
@@ -255,9 +265,11 @@ function normalBoundsOnWindowDisplay(
   };
 }
 
-function readDisplayBoundsOrEmpty(): readonly DisplayBounds[] {
+function readDisplayBoundsOrEmpty(
+  getAllDisplays: () => readonly Electron.Display[],
+): readonly DisplayBounds[] {
   try {
-    return Electron.screen.getAllDisplays().map((display) => display.bounds);
+    return getAllDisplays().map((display) => display.bounds);
   } catch {
     return [];
   }
@@ -310,6 +322,7 @@ function restoredOnAnotherDisplay(
 function makeWindowStateReader(
   window: Electron.BrowserWindow,
   initialState: WindowState | null,
+  getAllDisplays: () => readonly Electron.Display[],
 ): () => WindowState | null {
   let lastState = initialState;
   return () => {
@@ -327,7 +340,7 @@ function makeWindowStateReader(
         ? normalBoundsOnWindowDisplay(
             window.getNormalBounds(),
             window.getBounds(),
-            readDisplayBoundsOrEmpty(),
+            readDisplayBoundsOrEmpty(getAllDisplays),
           )
         : window.getBounds();
     const normalizedBounds = DesktopAppSettings.normalizeMainWindowBounds({
@@ -346,6 +359,7 @@ function makeWindowStateReader(
 function returnToDisplayAfterRestore(
   window: Electron.BrowserWindow,
   readState: () => WindowState | null,
+  getAllDisplays: () => readonly Electron.Display[],
 ): void {
   let minimizedState: WindowState | null = null;
   const returnToDisplay = () => {
@@ -356,7 +370,11 @@ function returnToDisplayAfterRestore(
       window.isDestroyed() ||
       window.isMinimized() ||
       window.isFullScreen() ||
-      !restoredOnAnotherDisplay(previous.bounds, window.getBounds(), readDisplayBoundsOrEmpty())
+      !restoredOnAnotherDisplay(
+        previous.bounds,
+        window.getBounds(),
+        readDisplayBoundsOrEmpty(getAllDisplays),
+      )
     ) {
       return;
     }
@@ -371,6 +389,39 @@ function returnToDisplayAfterRestore(
     // Electron drops setBounds on a maximized window while it is still emitting restore.
     setImmediate(returnToDisplay);
   });
+}
+
+/** Must match `RIGHT_PANEL_POPOUT_WINDOW_NAME` in apps/web/src/rightPanelPopoutWindow.ts. */
+const RIGHT_PANEL_POPOUT_FRAME_NAME = "t3code-right-panel";
+
+const RIGHT_PANEL_POPOUT_DEFAULT_SIZE = { width: 720, height: 900 };
+
+// Bounds for the right-panel popout from its `window.open` features. Bounds that don't fit a connected
+// display are centered on the main window's display instead.
+export function resolveRightPanelPopoutBounds(
+  features: string,
+  displays: readonly DisplayBounds[],
+  mainDisplay: DisplayBounds,
+): DesktopAppSettings.DesktopWindowBounds {
+  const values = new Map(
+    features.split(",").flatMap((entry) => {
+      const [key, raw] = entry.split("=");
+      const value = Number(raw);
+      return key && Number.isFinite(value) ? [[key.trim(), Math.round(value)] as const] : [];
+    }),
+  );
+  const width = values.get("width") ?? RIGHT_PANEL_POPOUT_DEFAULT_SIZE.width;
+  const height = values.get("height") ?? RIGHT_PANEL_POPOUT_DEFAULT_SIZE.height;
+  const requested = { x: values.get("left") ?? NaN, y: values.get("top") ?? NaN, width, height };
+  if (displays.some((display) => windowFitsWithinDisplay(requested, display))) return requested;
+  const fittedWidth = Math.min(width, mainDisplay.width);
+  const fittedHeight = Math.min(height, mainDisplay.height);
+  return {
+    x: Math.round(mainDisplay.x + (mainDisplay.width - fittedWidth) / 2),
+    y: Math.round(mainDisplay.y + (mainDisplay.height - fittedHeight) / 2),
+    width: fittedWidth,
+    height: fittedHeight,
+  };
 }
 
 function buildConnectingSplashDataUrl(
@@ -503,11 +554,12 @@ export const make = Effect.gen(function* () {
   const isWsl = environment.platform === "linux" && (env.WSL_DISTRO_NAME || env.WSL_INTEROP);
   const desktopState = yield* DesktopState.DesktopState;
   const assets = yield* DesktopAssets.DesktopAssets;
+  const electronDisplay = yield* ElectronDisplay.ElectronDisplay;
   const electronMenu = yield* ElectronMenu.ElectronMenu;
   const electronShell = yield* ElectronShell.ElectronShell;
   const electronTheme = yield* ElectronTheme.ElectronTheme;
   const electronWindow = yield* ElectronWindow.ElectronWindow;
-  const previewManager = yield* PreviewManager.PreviewManager;
+  const previewManager = yield* DesktopWindowPreviewManager;
   const previewPasskeys = yield* PreviewPasskeys.PreviewPasskeys;
   const primaryPaste = yield* DesktopPrimaryPaste.DesktopPrimaryPaste;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
@@ -587,7 +639,7 @@ export const make = Effect.gen(function* () {
       try {
         return {
           _tag: "Success" as const,
-          bounds: Electron.screen.getAllDisplays().map((display) => display.bounds),
+          bounds: electronDisplay.getAllDisplays().map((display) => display.bounds),
         };
       } catch (cause) {
         return { _tag: "Failure" as const, cause };
@@ -649,6 +701,7 @@ export const make = Effect.gen(function* () {
       restoredPersistedBounds
         ? { bounds: persistedBounds, isMaximized: persistedSettings.mainWindowMaximized }
         : null,
+      electronDisplay.getAllDisplays,
     );
     const fallbackWindowBounds = boundsPersistenceEnabled
       ? null
@@ -885,8 +938,14 @@ export const make = Effect.gen(function* () {
       void runPromise(previewManager.prepareWebview(contents));
     });
 
+    const openSafeExternalUrl = (url: string) => {
+      if (Option.isSome(ElectronShell.parseSafeExternalUrl(url))) {
+        void runPromise(electronShell.openExternal(url));
+      }
+    };
     // Popups from every frame in this window arrive here without a caller, so only web links
-    // pass. The app opens editors and other applications over IPC.
+    // pass. The app opens editors and other applications over IPC. The renderer's right-panel
+    // popout is the exception: a blank same-origin document it fills itself.
     const openWebLink = ({ url }: { readonly url: string }) => {
       if (Option.isSome(ElectronShell.parseWebExternalUrl(url))) {
         void runPromise(electronShell.openExternal(url));
@@ -894,10 +953,27 @@ export const make = Effect.gen(function* () {
       return { action: "deny" } as const;
     };
     window.webContents.setWindowOpenHandler((details) => {
+      if (details.frameName === RIGHT_PANEL_POPOUT_FRAME_NAME && details.url === "about:blank") {
+        const displays = electronDisplay.getAllDisplays().map((display) => display.workArea);
+        const mainDisplay = electronDisplay.getDisplayMatching(window.getBounds()).workArea;
+        return {
+          action: "allow",
+          overrideBrowserWindowOptions: {
+            ...resolveRightPanelPopoutBounds(details.features, displays, mainDisplay),
+            minWidth: 360,
+            minHeight: 320,
+            autoHideMenuBar: true,
+            backgroundColor: getInitialWindowBackgroundColor(
+              Electron.nativeTheme.shouldUseDarkColors,
+            ),
+            ...iconOption,
+          },
+        };
+      }
       if (details.url !== "about:blank" || !allowedThreadPopoutNames.delete(details.frameName)) {
         return openWebLink(details);
       }
-      const { workAreaSize } = Electron.screen.getDisplayMatching(window.getBounds());
+      const { workAreaSize } = electronDisplay.getDisplayMatching(window.getBounds());
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
@@ -928,6 +1004,17 @@ export const make = Effect.gen(function* () {
       );
       if (spellCheckerLanguages) session.setSpellCheckerLanguages(spellCheckerLanguages);
     }
+    window.webContents.on("did-create-window", (popup) => {
+      popup.webContents.setWindowOpenHandler(({ url }) => {
+        openSafeExternalUrl(url);
+        return { action: "deny" };
+      });
+      // The popout is a blank document the main window renders into; a link must never navigate it away.
+      popup.webContents.on("will-navigate", (event, url) => {
+        event.preventDefault();
+        openSafeExternalUrl(url);
+      });
+    });
     window.webContents.on("will-navigate", (event, url) => {
       if (
         isSameOriginRendererNavigation({
@@ -1000,13 +1087,13 @@ export const make = Effect.gen(function* () {
         });
       }
       if (environment.platform === "win32") {
-        const readPopoutState = makeWindowStateReader(popout, null);
+        const readPopoutState = makeWindowStateReader(popout, null, electronDisplay.getAllDisplays);
         readPopoutState();
         popout.on("resize", readPopoutState);
         popout.on("move", readPopoutState);
         popout.on("maximize", readPopoutState);
         popout.on("unmaximize", readPopoutState);
-        returnToDisplayAfterRestore(popout, readPopoutState);
+        returnToDisplayAfterRestore(popout, readPopoutState, electronDisplay.getAllDisplays);
       }
       popout.webContents.setWindowOpenHandler(openWebLink);
       // A focused pop-out must not let the quit shortcut skip its confirmation.
@@ -1124,7 +1211,7 @@ export const make = Effect.gen(function* () {
     window.on("minimize", sendHiddenState);
     window.on("restore", sendHiddenState);
     if (environment.platform === "win32") {
-      returnToDisplayAfterRestore(window, readPersistableState);
+      returnToDisplayAfterRestore(window, readPersistableState, electronDisplay.getAllDisplays);
     }
     window.on("hide", sendHiddenState);
     window.on("show", sendHiddenState);
@@ -1582,4 +1669,28 @@ export const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(DesktopWindow, make);
+const livePreviewManagerLayer = Layer.effect(
+  DesktopWindowPreviewManager,
+  Effect.map(PreviewManager.PreviewManager, (previewManager) =>
+    DesktopWindowPreviewManager.of({
+      getBrowserSession: previewManager.getBrowserSession,
+      isBrowserPartition: previewManager.isBrowserPartition,
+      prepareWebview: previewManager.prepareWebview,
+      reapplyZoom: previewManager.reapplyZoom,
+      setMainWindow: previewManager.setMainWindow,
+    }),
+  ),
+);
+
+export const layerWithDependencySeams = <R>(input: {
+  readonly displayLayer: Layer.Layer<ElectronDisplay.ElectronDisplay>;
+  readonly previewLayer: Layer.Layer<DesktopWindowPreviewManager, never, R>;
+}) =>
+  Layer.effect(DesktopWindow, make).pipe(
+    Layer.provide(Layer.mergeAll(input.displayLayer, input.previewLayer)),
+  );
+
+export const layer = layerWithDependencySeams({
+  displayLayer: ElectronDisplay.layer,
+  previewLayer: livePreviewManagerLayer,
+});
