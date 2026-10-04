@@ -1,3 +1,5 @@
+import type { MessageResolver } from "~/i18n/messages";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import ChatMarkdown from "./ChatMarkdown";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import {
@@ -7,6 +9,7 @@ import {
   resolveReviewCommentSectionTitle,
 } from "@t3tools/shared/reviewCommentFormat";
 import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
+import { ComposerContextActionsContext } from "./composerContextActions";
 import type {
   ChatAttachment,
   ComposerContextId,
@@ -20,11 +23,8 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { videoMimeType } from "@t3tools/shared/video";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { InlineAudioPreview } from "./files/InlineAudioPreview";
-import { MessageCircleIcon, MousePointerClickIcon, QuoteIcon } from "lucide-react";
-import { createContext, type ReactElement, type ReactNode, use } from "react";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import type { MessageResolver } from "../i18n/messages";
-import { ComposerContextActionsContext } from "./composerContextActions";
+import { MessageCircleIcon, MousePointerClickIcon, PencilIcon, QuoteIcon } from "lucide-react";
+import { createContext, type ReactElement, type ReactNode, use, useState } from "react";
 
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import { composerFileNeedsReattach } from "~/composerDraftStore";
@@ -38,10 +38,10 @@ import {
   fileContextReference,
   imageContextReference,
   isPullRequestSummaryContext,
-  previewAnnotationContextId,
-  previewAnnotationContextLabel,
   pullRequestContextDisplayState,
   pullRequestContextKindLabel,
+  previewAnnotationContextId,
+  previewAnnotationContextLabel,
   reviewCommentContextId,
   reviewCommentContextLabel,
   reviewCommentRangeText,
@@ -61,6 +61,11 @@ import {
   type ContextPresentationCapability,
 } from "./contextPresentationRegistry";
 import type { ContextChipKind } from "./ContextChip";
+
+import { DiffCommentAnnotation } from "./diffs/DiffCommentAnnotation";
+import { Button } from "./ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+
 import {
   ContextChipPopover,
   ContextChipShell,
@@ -100,10 +105,8 @@ export type ComposerDraftContextRecord =
   | { kind: "thread"; record: ThreadContextRecord }
   | { kind: "environment"; record: EnvironmentContextRecord };
 
-export {
-  ComposerContextActionsContext,
-  type ComposerContextActions,
-} from "./composerContextActions";
+export { ComposerContextActionsContext } from "./composerContextActions";
+export type { ComposerContextActions } from "./composerContextActions";
 
 export type ComposerDraftContextRecords = ReadonlyMap<string, ComposerDraftContextRecord>;
 
@@ -473,6 +476,8 @@ const USER_MESSAGE_MARKDOWN: MarkdownExtensions = { userMessage: true, leadingWh
 
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
   const messages = useMessages();
+  const actions = use(ComposerContextActionsContext);
+  const [editText, setEditText] = useState<string | null>(null);
   const sectionTitle = resolveReviewCommentSectionTitle(comment);
   const previewName =
     isFileReviewSectionId(comment.sectionId) || (comment.fenceLanguage ?? "diff") !== "diff"
@@ -480,14 +485,55 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
       : "review.diff";
   return (
     <div className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3">
-      <div className="space-y-1">
-        <div className="truncate text-xs font-medium text-foreground">{comment.filePath}</div>
-        <div className="text-secondary-label text-2xs">
-          {reviewCommentSectionText(sectionTitle, messages)} ·{" "}
-          {reviewCommentRangeText(comment.rangeLabel, messages)}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  className="block max-w-full truncate text-left text-xs font-medium text-foreground underline-offset-2 hover:underline"
+                  onClick={() => actions.openReviewComment(comment)}
+                >
+                  {comment.filePath}
+                </button>
+              }
+            />
+            <TooltipPopup side="top">
+              <T>Open </T>
+              {comment.filePath}
+            </TooltipPopup>
+          </Tooltip>
+          <div className="text-secondary-label text-2xs">
+            {reviewCommentSectionText(sectionTitle, messages)} ·{" "}
+            {reviewCommentRangeText(comment.rangeLabel, messages)}
+          </div>
         </div>
+        {editText === null ? (
+          <Button
+            variant="ghost-muted"
+            size="icon-xs"
+            aria-label={messages(msg("Edit comment"))}
+            onClick={() => setEditText(comment.text)}
+          >
+            <PencilIcon />
+          </Button>
+        ) : null}
       </div>
-      {comment.text.trim() ? (
+      {editText !== null ? (
+        <DiffCommentAnnotation
+          kind="draft"
+          rangeLabel={comment.rangeLabel}
+          text={editText}
+          submitLabel={messages(msg("Save"))}
+          onTextChange={setEditText}
+          onCancel={() => setEditText(null)}
+          onComment={(text) => {
+            actions.updateReviewComment({ ...comment, text });
+            setEditText(null);
+          }}
+        />
+      ) : comment.text.trim() ? (
         <ChatMarkdown
           text={comment.text.trim()}
           cwd={undefined}
@@ -502,29 +548,6 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
         </div>
       ) : null}
     </div>
-  );
-}
-
-function PreviewAnnotationContextChip(props: {
-  annotation: PreviewAnnotationPayload;
-  screenshot: ComposerImageAttachment | undefined;
-  detailsMode: ContextPresentationCapability["details"];
-}) {
-  const m = useMessages();
-  return (
-    <ContextChip
-      icon={<MousePointerClickIcon />}
-      label={previewAnnotationContextLabel(props.annotation, m)}
-      kindLabel={msg("Preview annotation")}
-      details={
-        <ComposerPreviewAnnotationDetails
-          annotation={props.annotation}
-          screenshot={props.screenshot}
-        />
-      }
-      detailsMode={props.detailsMode}
-      kind="preview-annotation"
-    />
   );
 }
 
@@ -673,10 +696,18 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
       canRender: (entry) => entry.kind === "preview-annotation",
       render: (entry, context, definition) =>
         entry.kind === "preview-annotation" ? (
-          <PreviewAnnotationContextChip
-            annotation={entry.record}
-            screenshot={entry.screenshot}
+          <ContextChip
+            icon={<MousePointerClickIcon />}
+            label={previewAnnotationContextLabel(entry.record)}
+            kindLabel={msg("Preview annotation")}
+            details={
+              <ComposerPreviewAnnotationDetails
+                annotation={entry.record}
+                screenshot={entry.screenshot}
+              />
+            }
             detailsMode={definition.capabilities.details}
+            kind="preview-annotation"
           />
         ) : (
           <UnresolvedContextChip label={context.label} />
