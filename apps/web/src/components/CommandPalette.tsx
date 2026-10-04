@@ -84,6 +84,8 @@ import {
   PinIcon,
   PinOffIcon,
   PlugIcon,
+  SquareArrowDownLeftIcon,
+  SquareArrowOutUpRightIcon,
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
@@ -196,6 +198,7 @@ import {
   selectActiveRightPanel,
   useRightPanelStore,
 } from "../rightPanelStore";
+import { useRightPanelPopoutStore } from "../rightPanelPopoutStore.fork";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -1577,6 +1580,7 @@ function OpenCommandPaletteDialog(props: {
   };
 
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
+  const rightPanelPoppedOut = useRightPanelPopoutStore((state) => state.location === "popout");
 
   if (projects.length > 0) {
     const activeProjectTitle =
@@ -2006,6 +2010,37 @@ function OpenCommandPaletteDialog(props: {
       run: () => updateClientSettings({ boringSidebarEnabled: !boringSidebarEnabled }),
     });
   }
+  actionItems.push(
+    rightPanelPoppedOut
+      ? {
+          kind: "action",
+          value: "action:right-panel-dock",
+          searchTerms: ["dock", "panel", "window", "right panel", "main window", "attach"],
+          title: "Dock panel in main window",
+          icon: <SquareArrowDownLeftIcon className={ITEM_ICON_CLASS} />,
+          run: async () => {
+            useRightPanelPopoutStore.getState().dock();
+          },
+        }
+      : {
+          kind: "action",
+          value: "action:right-panel-pop-out",
+          searchTerms: [
+            "pop out",
+            "panel",
+            "window",
+            "right panel",
+            "monitor",
+            "detach",
+            "separate",
+          ],
+          title: "Open panel in separate window",
+          icon: <SquareArrowOutUpRightIcon className={ITEM_ICON_CLASS} />,
+          run: async () => {
+            useRightPanelPopoutStore.getState().popOut();
+          },
+        },
+  );
 
   if (environments.some((environment) => environment.serverConfig !== null)) {
     actionItems.push({

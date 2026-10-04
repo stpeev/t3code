@@ -9,8 +9,8 @@ type ChatRightPanelProps = Omit<
   RightPanelTabsProps,
   "mode" | "inlineSize" | "maximized" | "previewSessions" | "desktopByTabId" | "previewRuntimeTabId"
 > & {
+  readonly placement: "inline" | "sheet" | "window";
   readonly threadRef: ScopedThreadRef;
-  readonly sheet: boolean;
   readonly maximized: boolean;
   readonly workspaceLayoutElement: HTMLElement | null;
   readonly widthStorageKey: string;
@@ -18,15 +18,12 @@ type ChatRightPanelProps = Omit<
   readonly onCloseSheet: () => void;
 };
 
-/**
- * The right panel, inline beside the chat column or as a sheet on narrow
- * layouts. Resize drag width and browser preview session state live here rather
- * than in ChatView so frequent updates stay localized to the panel.
- */
+// The right panel inline, as a narrow-layout sheet, or in its popout window.
+// Its width follows a resize drag every frame, so the width state lives here rather than in ChatView.
 export function ChatRightPanel(props: ChatRightPanelProps) {
   const {
+    placement,
     threadRef,
-    sheet,
     workspaceLayoutElement,
     widthStorageKey,
     sheetAnimationDurationMs,
@@ -42,7 +39,19 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
   const previewState = useThreadPreviewState(threadRef);
   const resolvePreviewRuntimeTabId = (tabId: string) =>
     previewRuntimeTabId(threadRef, previewState.serverEpoch, tabId);
-  if (!sheet) {
+  if (placement === "window") {
+    return (
+      <RightPanelTabs
+        {...tabs}
+        mode="window"
+        layoutControls={layoutControls}
+        previewSessions={previewState.sessions}
+        desktopByTabId={previewState.desktopByTabId}
+        previewRuntimeTabId={resolvePreviewRuntimeTabId}
+      />
+    );
+  }
+  if (placement === "inline") {
     return (
       <RightPanelTabs
         {...tabs}
