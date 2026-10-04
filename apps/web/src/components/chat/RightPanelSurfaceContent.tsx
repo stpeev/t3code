@@ -84,6 +84,8 @@ export function RightPanelSurfaceContent(props: {
   /** Null for a new thread that has no server thread yet. */
   readonly serverThreadRef: ScopedThreadRef | null;
   readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | null;
+  readonly worktreePath: string | null;
   readonly visible: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly keybindings: ResolvedKeybindingsConfig;
@@ -140,6 +142,8 @@ export function RightPanelSurfaceContent(props: {
             key={scopedThreadKey(threadRef)}
             mode="embedded"
             threadRef={props.serverThreadRef}
+            projectId={props.projectId}
+            worktreePath={props.worktreePath}
             composerDraftTarget={props.composerDraftTarget}
             workspaceMutationId={props.workspaceRevision}
             visible={visible}
