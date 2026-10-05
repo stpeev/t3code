@@ -8,8 +8,15 @@ import {
 import { msg, type Msg } from "gt-react";
 
 import { m } from "../i18n/messages";
+import { getFocusedRightPanelPopout } from "../rightPanelPopoutWindow";
 import { useStableCallback } from "./useStableCallback";
 
+// The clipboard rejects writes from an unfocused document, which the main one is while the popout is used.
+function clipboardRealm(): typeof globalThis {
+  return (
+    (getFocusedRightPanelPopout()?.window as (Window & typeof globalThis) | undefined) ?? globalThis
+  );
+}
 /** `msg()` sentences, resolved when the error is shown, so users read whole ones. */
 export interface ClipboardTarget {
   /** An English noun for logs. */
@@ -32,10 +39,19 @@ export function namedClipboardTarget(name: string): ClipboardTarget {
 const DEFAULT_CLIPBOARD_TARGET = "text";
 
 function clipboardTargetFields(
-  target: ClipboardTarget | undefined,
+  target: ClipboardTarget | string | undefined,
   failure: "unavailable" | "failure",
 ) {
   if (target === undefined) return { target: DEFAULT_CLIPBOARD_TARGET };
+  if (typeof target === "string") {
+    return {
+      target,
+      displayMessage:
+        failure === "unavailable"
+          ? m(msg`Clipboard API is unavailable while copying ${{ target }}.`)
+          : m(msg`Failed to copy ${{ target }} to the clipboard.`),
+    };
+  }
   return {
     target: target.target,
     displayMessage: failure === "unavailable" ? target.unavailableMessage : target.failureMessage,
@@ -78,7 +94,7 @@ export class ClipboardReadUnavailableError extends Schema.TaggedError<ClipboardR
 ) {
   override get message(): string {
     if (this.displayMessage !== undefined) return m(this.displayMessage);
-    return m(msg("Clipboard API is unavailable while reading text."));
+    return "Clipboard API is unavailable while reading text.";
   }
 }
 
@@ -92,16 +108,17 @@ export class ClipboardReadError extends Schema.TaggedError<ClipboardReadError>()
 ) {
   override get message(): string {
     if (this.displayMessage !== undefined) return m(this.displayMessage);
-    return m(msg("Failed to read text from the clipboard."));
+    return "Failed to read text from the clipboard.";
   }
 }
 
 function writeTextWithExecCommand(
+  document: Document | undefined,
   value: string,
   extraFlavors?: Readonly<Record<string, string>>,
   requireHtml = false,
 ): boolean {
-  if (typeof document === "undefined" || typeof document.execCommand !== "function") return false;
+  if (document === undefined || typeof document.execCommand !== "function") return false;
 
   const textarea = document.createElement("textarea");
   textarea.value = value;
@@ -144,7 +161,7 @@ function writeTextWithExecCommand(
 
 export async function writeTextToClipboard(
   value: string,
-  target?: ClipboardTarget,
+  target?: ClipboardTarget | string,
   extraFlavors?: Readonly<Record<string, string>>,
   options?: { requireHtml?: boolean },
 ) {
@@ -169,8 +186,9 @@ export async function writeTextToClipboard(
       ),
     };
 
+  const { navigator, ClipboardItem, Blob, document } = clipboardRealm();
   if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
-    if (writeTextWithExecCommand(value, extraFlavors, options?.requireHtml)) return true;
+    if (writeTextWithExecCommand(document, value, extraFlavors, options?.requireHtml)) return true;
     throw new ClipboardApiUnavailableError(clipboardTargetFields(target, "unavailable"));
   }
 
@@ -206,7 +224,7 @@ export async function writeTextToClipboard(
       }
     }
     if (options?.requireHtml) {
-      if (writeTextWithExecCommand(value, extraFlavors, true)) return true;
+      if (writeTextWithExecCommand(document, value, extraFlavors, true)) return true;
       throw new Error("HTML clipboard writing is unavailable or was rejected");
     }
     await navigator.clipboard.writeText(value);
@@ -219,7 +237,7 @@ export async function writeTextToClipboard(
 /** Takes a factory so the write starts inside the click while the PNG is still being made. */
 export async function writePngToClipboard(
   png: () => Promise<Blob>,
-  target?: ClipboardTarget,
+  target?: ClipboardTarget | string,
 ): Promise<boolean> {
   if (
     typeof navigator === "undefined" ||
@@ -240,7 +258,7 @@ export async function writePngToClipboard(
   }
 }
 
-export async function readTextFromClipboard(target?: ClipboardTarget): Promise<string> {
+export async function readTextFromClipboard(target?: ClipboardTarget | string): Promise<string> {
   if (
     typeof window === "undefined" ||
     typeof navigator === "undefined" ||
@@ -264,7 +282,7 @@ export function useCopyToClipboard<TContext = void>({
   extraFlavors,
 }: {
   timeout?: number;
-  target?: ClipboardTarget;
+  target?: ClipboardTarget | string;
   onCopy?: (ctx: TContext) => void;
   onError?: (error: Error, ctx: TContext) => void;
   extraFlavors?: Readonly<Record<string, string>>;
