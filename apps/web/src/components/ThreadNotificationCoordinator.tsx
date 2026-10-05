@@ -25,6 +25,7 @@ import {
   MessageCircleQuestionIcon,
   ShieldQuestionIcon,
 } from "lucide-react";
+import { isAppFocused } from "../rightPanelPopoutWindow.fork";
 
 import {
   getClientSettings,
@@ -454,12 +455,14 @@ export function startThreadNotifications(
         to: "/$environmentId/$threadId",
         params: resolveThreadOpenRoute(threadRef, thread, false),
       });
-    const focused = document.visibilityState === "visible" && document.hasFocus();
+    // Working in the popout is still using the app, but the toast waits in the main window to be seen.
+    const appFocused = isAppFocused();
+    const mainWindowFocused = document.visibilityState === "visible" && document.hasFocus();
     const active = activeThread();
     const isActiveThread = active.environmentId === environmentId && active.threadId === thread.id;
     if (
       inAppNotificationsEnabled &&
-      (focused || inAppNotificationsInBackground) &&
+      (appFocused || inAppNotificationsInBackground) &&
       (!isActiveThread || inAppNotificationsForActiveThread) &&
       // The main window has only a placeholder for a popped-out thread.
       (!isOnScreen(environmentId, thread) || isThreadPoppedOut(threadRef))
@@ -473,7 +476,7 @@ export function startThreadNotifications(
           openToasts.delete(toastKey);
         },
         // A background toast counts down only once the app is focused again.
-        ...(inAppNotificationsPersistent || !focused ? { timeout: 0 } : {}),
+        ...(inAppNotificationsPersistent || !mainWindowFocused ? { timeout: 0 } : {}),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
         description: project ? (
@@ -488,10 +491,11 @@ export function startThreadNotifications(
           thread.title
         ),
         data: {
-          ...(!inAppNotificationsPersistent && !focused
+          ...(!inAppNotificationsPersistent && !mainWindowFocused
             ? { dismissAfterVisibleMs: BACKGROUND_TOAST_VISIBLE_MS }
             : {}),
           hideCopyButton: true,
+          mainWindowOnly: true,
           leadingIcon:
             kind === "completion" ? (
               <CircleCheckIcon aria-hidden className="size-4 text-success-foreground" />
@@ -515,7 +519,7 @@ export function startThreadNotifications(
         },
       });
     }
-    if (!hasDesktopNotifications(mode) || focused) return;
+    if (!hasDesktopNotifications(mode) || appFocused) return;
     const input = {
       tag: threadNotificationTag(environmentId, thread.id),
       environmentId,
