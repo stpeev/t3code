@@ -5,6 +5,7 @@ import { watchBack } from "./components/ui/open-popups";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 import { windowControlsOverlayHeight } from "./lib/windowControlsOverlay";
 import { lastInputThreadPopout, onInputWindowChange } from "./threadPopoutStore";
+import { getFocusedRightPanelPopout } from "./rightPanelPopoutWindow.fork";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -291,10 +292,10 @@ export function showContextMenuFallback<T extends string>(
 ): Promise<T | null> {
   dismissContextMenu();
   return new Promise<T | null>((resolve) => {
-    // A thread pop-out's chat runs in this page, so the globals name the main window.
-    const popout = lastInputThreadPopout();
-    const view = popout?.window ?? window;
-    const ownerDocument = popout?.window.document ?? document;
+    // Pop-outs (thread or right panel) run in their own document, so the menu opens there.
+    const popout = getFocusedRightPanelPopout()?.window ?? lastInputThreadPopout()?.window ?? null;
+    const view = popout ?? window;
+    const ownerDocument = popout?.document ?? document;
     let focusedElement = ownerDocument.activeElement;
     while (focusedElement?.shadowRoot?.activeElement) {
       focusedElement = focusedElement.shadowRoot.activeElement;
