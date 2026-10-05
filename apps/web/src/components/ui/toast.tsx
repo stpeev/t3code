@@ -4,7 +4,9 @@ import { Toast } from "@base-ui/react/toast";
 import { msg, useGT } from "gt-react";
 import {
   useEffect,
+  useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ComponentPropsWithoutRef,
   type KeyboardEvent,
@@ -51,6 +53,8 @@ export type ThreadToastData = {
   onClose?: (() => void) | undefined;
   dismissAfterVisibleMs?: number;
   hideCopyButton?: boolean;
+  /** Shows in the main window even when raised while the right-panel popout has focus. */
+  mainWindowOnly?: boolean;
   additionalActions?: ReadonlyArray<{
     id: string;
     props: ComponentPropsWithoutRef<"button">;
@@ -112,7 +116,35 @@ function createBufferedToastManager(): BaseToastManager {
   };
 }
 
-const toastManager = createBufferedToastManager();
+const mainToastManager = createBufferedToastManager();
+const popoutToastManager = createBufferedToastManager();
+// Re-adding a known id updates that toast in place instead of starting a copy in the other window.
+const toastManagerById = new Map<string, typeof mainToastManager>();
+const toastManagerFor = (data: ThreadToastData | undefined) =>
+  getFocusedRightPanelPopout() && !data?.mainWindowOnly ? popoutToastManager : mainToastManager;
+// A toast raised while the popout has focus is feedback for something done there, so it shows there.
+const toastManager = {
+  add: ((options) => {
+    const manager =
+      (options.id === undefined ? undefined : toastManagerById.get(options.id)) ??
+      toastManagerFor(options.data);
+    // Generated ids are never re-added, so only caller-chosen ones need remembering.
+    if (options.id !== undefined) toastManagerById.set(options.id, manager);
+    return manager.add(options);
+  }) as typeof mainToastManager.add,
+  close: (id?: string) => {
+    if (id === undefined) toastManagerById.clear();
+    else toastManagerById.delete(id);
+    mainToastManager.close(id);
+    popoutToastManager.close(id);
+  },
+  update: ((id, updates) => {
+    mainToastManager.update(id, updates);
+    popoutToastManager.update(id, updates);
+  }) as typeof mainToastManager.update,
+  promise: ((promise, options) =>
+    toastManagerFor(undefined).promise(promise, options)) as typeof mainToastManager.promise,
+};
 const anchoredToastManager = createBufferedToastManager();
 type ToastId = ReturnType<typeof toastManager.add>;
 const threadToastVisibleTimeoutRemainingMs = new Map<ToastId, number>();
@@ -496,9 +528,11 @@ function useActiveThreadRefFromRoute(): ScopedThreadRef | null {
 function ThreadToastVisibleAutoDismiss({
   toastId,
   dismissAfterVisibleMs,
+  view,
 }: {
   toastId: ToastId;
   dismissAfterVisibleMs: number | undefined;
+  view: Window;
 }) {
   // The window that shows the toast counts as visible time.
   const workingWindow = useWorkingThreadPopout()?.window;
@@ -550,6 +584,7 @@ function ThreadToastVisibleAutoDismiss({
       }, remainingMs);
     };
 
+    // Counts only while the window showing the toast is in use, so the toast is seen before it goes.
     const syncTimer = () => {
       const shouldRun = doc.visibilityState === "visible" && doc.hasFocus();
       if (shouldRun) {
@@ -595,9 +630,12 @@ function ToastProvider({
   ...props
 }: ToastProviderProps) {
   return (
-    <Toast.Provider toastManager={toastManager} limit={limit} {...props}>
+    <Toast.Provider toastManager={mainToastManager} limit={limit} {...props}>
       {children}
-      <Toasts position={position} />
+      <Toasts position={position} container={null} />
+      <Toast.Provider toastManager={popoutToastManager} limit={limit} {...props}>
+        <PopoutToasts position={position} />
+      </Toast.Provider>
     </Toast.Provider>
   );
 }
@@ -611,7 +649,7 @@ function ToastWindowPortal({
       <Toast.Portal container={container} {...props} />
     </PortalContainerContext>
   );
-// Toasts follow focus, so feedback for an action taken in the popout shows up there.
+}
 function useFocusedPopoutRoot(): HTMLElement | null {
   const [root, setRoot] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -640,13 +678,29 @@ function useFocusedPopoutRoot(): HTMLElement | null {
     };
   }, []);
   return root;
+
+// Falls back to the main window once the popout closes, so its toasts are not lost.
+function PopoutToasts({ position }: { position: ToastPosition }) {
+  const root = useSyncExternalStore(
+    subscribeRightPanelPopout,
+    () => getRightPanelPopout()?.root ?? null,
+    () => null,
+  );
+  return <Toasts position={position} container={root} />;
 }
 
-function Toasts({ position }: { position: ToastPosition }) {
+function Toasts({
+  position,
+  container,
+}: {
+  position: ToastPosition;
+  container: HTMLElement | null;
+}) {
   const { toasts } = Toast.useToastManager<ThreadToastData>();
   // Toasts show in the window the user is working in, for the thread that window shows.
   const workingPopout = useWorkingThreadPopout();
   const popoutRoot = useFocusedPopoutRoot();
+  const view = container?.ownerDocument.defaultView ?? window;
   const routeThreadRef = useActiveThreadRefFromRoute();
   const activeThreadRef = workingPopout?.threadRef ?? routeThreadRef;
   const gt = useGT();
@@ -656,18 +710,21 @@ function Toasts({ position }: { position: ToastPosition }) {
   );
   const visibleToastLayout = buildVisibleToastLayout(visibleToasts);
 
+  // Only this stack's own toasts: the other window's stack keeps its entries.
+  const seenToastIds = useRef(new Set<ToastId>());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- prunes the module-level remaining-time map of toasts the manager has dropped
   useEffect(() => {
     const activeToastIds = new Set(toasts.map((toast) => toast.id));
-    for (const toastId of threadToastVisibleTimeoutRemainingMs.keys()) {
-      if (!activeToastIds.has(toastId)) {
-        threadToastVisibleTimeoutRemainingMs.delete(toastId);
-      }
+    for (const toastId of seenToastIds.current) {
+      if (activeToastIds.has(toastId)) continue;
+      seenToastIds.current.delete(toastId);
+      threadToastVisibleTimeoutRemainingMs.delete(toastId);
     }
+    for (const toastId of activeToastIds) seenToastIds.current.add(toastId);
   }, [toasts]);
 
   return (
-    <ToastWindowPortal data-slot="toast-portal" container={workingPopout?.popups ?? popoutRoot}>
+    <ToastWindowPortal data-slot="toast-portal" container={container ?? workingPopout?.popups ?? popoutRoot}>
       <Toast.Viewport
         aria-label={gt({ context: "screen reader name of the toast area" })`Notifications`}
         className={cn(
@@ -758,6 +815,7 @@ function Toasts({ position }: { position: ToastPosition }) {
               <ThreadToastVisibleAutoDismiss
                 dismissAfterVisibleMs={toast.data?.dismissAfterVisibleMs}
                 toastId={toast.id}
+                view={view}
               />
               <div className={toastCornerDismissClass}>
                 <button
