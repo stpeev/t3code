@@ -2,6 +2,7 @@ import { useMessages, msg } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
@@ -9,6 +10,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import {
   type DeviceServiceState,
+  type RunId,
   type ScopedThreadRef,
   type PreviewSessionSnapshot,
   type ServerSettings,
@@ -51,6 +53,8 @@ import { openDeviceSetupDialog } from "./ChatOverlayHosts";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
+import { msg } from "gt-react";
+import { m } from "~/i18n/messages";
 interface RightPanelActionsInput {
   readonly activeThreadRef: ScopedThreadRef | null;
   readonly activeProject: EnvironmentProject | null;
@@ -76,6 +80,7 @@ interface RightPanelActionsInput {
   readonly subagentsSurfaceAvailable: boolean;
   readonly gitCwd: string | null;
   readonly activeProjectCwd: string | null;
+  readonly explicitDiffOpenRef: { current: ScopedThreadRef | null };
   readonly onDiffPanelOpen: (() => void) | undefined;
 }
 
@@ -117,6 +122,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     subagentsSurfaceAvailable,
     gitCwd,
     activeProjectCwd,
+    explicitDiffOpenRef,
     onDiffPanelOpen,
   } = input;
 
@@ -153,7 +159,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
           stackedThreadToast({
             type: "error",
             title: m(msg("Unable to open browser")),
-            description: errorDisplayMessage(error, m) ?? error.message,
+            description: error.message,
           }),
         );
       }
@@ -327,15 +333,24 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     const clipboardPath = formatFilePathForClipboard(
       cwd ? resolveWorkspaceFilePath(relativePath, cwd) : relativePath,
     );
-    void writeTextToClipboard(clipboardPath).then(undefined, (error) => {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: m(msg("Failed to copy path")),
-          description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
-        }),
-      );
-    });
+    void writeTextToClipboard(clipboardPath, "path").then(
+      () => {
+        toastManager.add({
+          type: "success",
+          title: m(msg("Path copied")),
+          description: clipboardPath,
+        });
+      },
+      (error) => {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: m(msg("Failed to copy path")),
+            description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
+          }),
+        );
+      },
+    );
   };
   const copyRightPanelFilePathStable = useStableCallback(copyRightPanelFilePath);
   const addPullRequestSurface = () => {
@@ -346,6 +361,16 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       .openPullRequest(activeThreadRef, withPullRequestUrlHost(pullRequestPanelTarget));
   };
   const addPullRequestSurfaceStable = useStableCallback(addPullRequestSurface);
+  const onOpenTurnDiff = (runId: RunId, filePath?: string) => {
+    if (!isServerThread || !activeThreadRef) return;
+    const diffSelected =
+      selectSelectedRightPanelSurface(useRightPanelStore.getState().byThreadKey, activeThreadRef)
+        ?.kind === "diff";
+    explicitDiffOpenRef.current = diffSelected ? null : activeThreadRef;
+    useDiffPanelStore.getState().selectTurn(activeThreadRef, runId, filePath);
+    useRightPanelStore.getState().open(activeThreadRef, "diff");
+    onDiffPanelOpen?.();
+  };
   const onOpenToolDiffStable = useStableCallback((target: ToolCallDiffTarget) => {
     if (!isServerThread || !activeThreadRef) return;
     useDiffPanelStore.getState().selectToolCall(activeThreadRef, target);

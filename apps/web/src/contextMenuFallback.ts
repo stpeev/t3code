@@ -4,6 +4,8 @@ import { type M, mSource, msg } from "gt-react";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 import { focusedThreadPopout } from "./threadPopoutStore";
 
+import { getFocusedRightPanelPopout } from "./rightPanelPopoutWindow";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<string, string> }>> = {
@@ -218,12 +220,11 @@ function createIconElement(name: string, tone: "neutral" | "destructive"): SVGSV
   return svg;
 }
 
-function clampMenuPosition(
-  menu: HTMLDivElement,
-  preferredLeft: number,
-  preferredTop: number,
-  view: Window,
-) {
+    // Pop-outs (thread or right panel) run in their own document, so the menu opens there.
+    const popout = getFocusedRightPanelPopout()?.window ?? focusedThreadPopout()?.window ?? null;
+    const view = popout ?? window;
+    const ownerDocument = popout?.document ?? document;
+    let focusedElement = ownerDocument.activeElement;
   const rect = menu.getBoundingClientRect();
   const left = Math.min(Math.max(4, preferredLeft), Math.max(4, view.innerWidth - rect.width - 4));
   const top = Math.min(Math.max(4, preferredTop), Math.max(4, view.innerHeight - rect.height - 4));
@@ -284,10 +285,10 @@ export function showContextMenuFallback<T extends string>(
 ): Promise<T | null> {
   dismissContextMenu();
   return new Promise<T | null>((resolve) => {
-    // A thread pop-out's chat runs in this page, so the globals name the main window.
-    const popout = focusedThreadPopout();
-    const view = popout?.window ?? window;
-    const ownerDocument = popout?.window.document ?? document;
+    // Pop-outs (thread or right panel) run in their own document, so the menu opens there.
+    const popout = getFocusedRightPanelPopout()?.window ?? focusedThreadPopout()?.window ?? null;
+    const view = popout ?? window;
+    const ownerDocument = popout?.document ?? document;
     let focusedElement = ownerDocument.activeElement;
     while (focusedElement?.shadowRoot?.activeElement) {
       focusedElement = focusedElement.shadowRoot.activeElement;
