@@ -28,6 +28,11 @@ import { Button, buttonVariants } from "~/components/ui/button";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import {
+  getFocusedRightPanelPopout,
+  getRightPanelPopout,
+  subscribeRightPanelPopout,
+} from "~/rightPanelPopoutWindow";
+import {
   buildVisibleToastLayout,
   hasVisibleToastAction,
   shouldHideCollapsedToastContent,
@@ -606,12 +611,42 @@ function ToastWindowPortal({
       <Toast.Portal container={container} {...props} />
     </PortalContainerContext>
   );
+// Toasts follow focus, so feedback for an action taken in the popout shows up there.
+function useFocusedPopoutRoot(): HTMLElement | null {
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const sync = () => setRoot(getFocusedRightPanelPopout()?.root ?? null);
+    let detachPopout = () => {};
+    const attachPopout = () => {
+      detachPopout();
+      const popout = getRightPanelPopout()?.window;
+      if (popout) {
+        popout.addEventListener("focus", sync);
+        popout.addEventListener("blur", sync);
+        detachPopout = () => {
+          popout.removeEventListener("focus", sync);
+          popout.removeEventListener("blur", sync);
+        };
+      }
+      sync();
+    };
+    attachPopout();
+    window.addEventListener("focus", sync);
+    const unsubscribe = subscribeRightPanelPopout(attachPopout);
+    return () => {
+      detachPopout();
+      window.removeEventListener("focus", sync);
+      unsubscribe();
+    };
+  }, []);
+  return root;
 }
 
 function Toasts({ position }: { position: ToastPosition }) {
   const { toasts } = Toast.useToastManager<ThreadToastData>();
   // Toasts show in the window the user is working in, for the thread that window shows.
   const workingPopout = useWorkingThreadPopout();
+  const popoutRoot = useFocusedPopoutRoot();
   const routeThreadRef = useActiveThreadRefFromRoute();
   const activeThreadRef = workingPopout?.threadRef ?? routeThreadRef;
   const gt = useGT();
@@ -632,7 +667,7 @@ function Toasts({ position }: { position: ToastPosition }) {
   }, [toasts]);
 
   return (
-    <ToastWindowPortal data-slot="toast-portal" container={workingPopout?.popups}>
+    <ToastWindowPortal data-slot="toast-portal" container={workingPopout?.popups ?? popoutRoot}>
       <Toast.Viewport
         aria-label={gt({ context: "screen reader name of the toast area" })`Notifications`}
         className={cn(

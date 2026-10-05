@@ -7,9 +7,17 @@ import {
 } from "@t3tools/shared/composerContextClipboard";
 import { msg, type Msg } from "gt-react";
 
+import { m } from "../i18n/messages";
+import { getFocusedRightPanelPopout } from "../rightPanelPopoutWindow";
 import { useStableCallback } from "./useStableCallback";
 import { focusedClipboard } from "../threadPopoutStore";
 
+// The clipboard rejects writes from an unfocused document, which the main one is while the popout is used.
+function clipboardRealm(): typeof globalThis {
+  return (
+    (getFocusedRightPanelPopout()?.window as (Window & typeof globalThis) | undefined) ?? globalThis
+  );
+}
 /** `msg()` sentences, resolved when the error is shown, so users read whole ones. */
 export interface ClipboardTarget {
   /** An English noun for logs. */
@@ -32,10 +40,11 @@ export function namedClipboardTarget(name: string): ClipboardTarget {
 const DEFAULT_CLIPBOARD_TARGET = "text";
 
 function clipboardTargetFields(
-  target: ClipboardTarget | undefined,
+  target: ClipboardTarget | string | undefined,
   failure: "unavailable" | "failure",
 ) {
   if (target === undefined) return { target: DEFAULT_CLIPBOARD_TARGET };
+  if (typeof target === "string") target = namedClipboardTarget(target);
   return {
     target: target.target,
     displayMessage: failure === "unavailable" ? target.unavailableMessage : target.failureMessage,
@@ -109,11 +118,12 @@ export class ClipboardReadError extends Schema.TaggedError<ClipboardReadError>()
 }
 
 function writeTextWithExecCommand(
+  document: Document | undefined,
   value: string,
   extraFlavors?: Readonly<Record<string, string>>,
   requireHtml = false,
 ): boolean {
-  if (typeof document === "undefined" || typeof document.execCommand !== "function") return false;
+  if (document === undefined || typeof document.execCommand !== "function") return false;
 
   const textarea = document.createElement("textarea");
   textarea.value = value;
@@ -156,7 +166,7 @@ function writeTextWithExecCommand(
 
 export async function writeTextToClipboard(
   value: string,
-  target?: ClipboardTarget,
+  target?: ClipboardTarget | string,
   extraFlavors?: Readonly<Record<string, string>>,
   options?: { requireHtml?: boolean },
 ) {
@@ -181,15 +191,19 @@ export async function writeTextToClipboard(
       ),
     };
 
-  if (typeof navigator === "undefined" || !focusedClipboard()?.writeText) {
-    if (writeTextWithExecCommand(value, extraFlavors, options?.requireHtml)) return true;
+  const realm = clipboardRealm();
+  const { navigator, ClipboardItem, Blob, document } = realm;
+  // A focused right-panel popout owns the clipboard; otherwise a focused thread popout's may.
+  const clipboard = getFocusedRightPanelPopout() === null ? focusedClipboard() : navigator.clipboard;
+  if (typeof navigator === "undefined" || !clipboard?.writeText) {
+    if (writeTextWithExecCommand(document, value, extraFlavors, options?.requireHtml)) return true;
     throw new ClipboardApiUnavailableError(clipboardTargetFields(target, "unavailable"));
   }
 
   try {
-    if (extraFlavors && typeof ClipboardItem !== "undefined" && focusedClipboard().write) {
+    if (extraFlavors && typeof ClipboardItem !== "undefined" && clipboard.write) {
       try {
-        await focusedClipboard().write([
+        await clipboard.write([
           new ClipboardItem({
             "text/plain": new Blob([value], { type: "text/plain" }),
             ...Object.fromEntries(
@@ -206,7 +220,7 @@ export async function writeTextToClipboard(
         const html = extraFlavors["text/html"];
         if (html) {
           try {
-            await focusedClipboard().write([
+            await clipboard.write([
               new ClipboardItem({
                 "text/plain": new Blob([value], { type: "text/plain" }),
                 "text/html": new Blob([html], { type: "text/html" }),
@@ -218,10 +232,10 @@ export async function writeTextToClipboard(
       }
     }
     if (options?.requireHtml) {
-      if (writeTextWithExecCommand(value, extraFlavors, true)) return true;
+      if (writeTextWithExecCommand(document, value, extraFlavors, true)) return true;
       throw new Error("HTML clipboard writing is unavailable or was rejected");
     }
-    await focusedClipboard().writeText(value);
+    await clipboard.writeText(value);
     return true;
   } catch (cause) {
     throw new ClipboardWriteError({ ...clipboardTargetFields(target, "failure"), cause });
@@ -231,7 +245,7 @@ export async function writeTextToClipboard(
 /** Takes a factory so the write starts inside the click while the PNG is still being made. */
 export async function writePngToClipboard(
   png: () => Promise<Blob>,
-  target?: ClipboardTarget,
+  target?: ClipboardTarget | string,
 ): Promise<boolean> {
   if (
     typeof navigator === "undefined" ||
@@ -252,7 +266,7 @@ export async function writePngToClipboard(
   }
 }
 
-export async function readTextFromClipboard(target?: ClipboardTarget): Promise<string> {
+export async function readTextFromClipboard(target?: ClipboardTarget | string): Promise<string> {
   if (
     typeof window === "undefined" ||
     typeof navigator === "undefined" ||
@@ -276,7 +290,7 @@ export function useCopyToClipboard<TContext = void>({
   extraFlavors,
 }: {
   timeout?: number;
-  target?: ClipboardTarget;
+  target?: ClipboardTarget | string;
   onCopy?: (ctx: TContext) => void;
   onError?: (error: Error, ctx: TContext) => void;
   extraFlavors?: Readonly<Record<string, string>>;
