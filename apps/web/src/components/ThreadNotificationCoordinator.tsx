@@ -19,6 +19,7 @@ import {
   MessageCircleQuestionIcon,
   ShieldQuestionIcon,
 } from "lucide-react";
+import { isAppFocused } from "../rightPanelPopoutWindow";
 
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { isWindowsPlatform } from "../lib/utils";
@@ -223,11 +224,13 @@ export function startThreadNotifications(
     const threadRef = { environmentId, threadId: thread.id };
     // A thread watched in its own focused window needs no toast or OS notification.
     if (isThreadPopoutFocused(threadRef)) return;
-    const focused = document.visibilityState === "visible" && document.hasFocus();
+    // Working in the popout is still using the app, but the toast waits in the main window to be seen.
+    const appFocused = isAppFocused();
+    const mainWindowFocused = document.visibilityState === "visible" && document.hasFocus();
     const isActiveThread = active.environmentId === environmentId && active.threadId === thread.id;
     if (
       inAppNotificationsEnabled &&
-      (focused || inAppNotificationsInBackground) &&
+      (appFocused || inAppNotificationsInBackground) &&
       (!isActiveThread || inAppNotificationsForActiveThread) &&
       // The main window has only a placeholder for a popped-out thread.
       (active.environmentId !== environmentId ||
@@ -242,7 +245,7 @@ export function startThreadNotifications(
           openToasts.delete(toastId);
         },
         // A background toast counts down only once the app is focused again.
-        ...(inAppNotificationsPersistent || !focused ? { timeout: 0 } : {}),
+        ...(inAppNotificationsPersistent || !mainWindowFocused ? { timeout: 0 } : {}),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
         description: project ? (
@@ -257,10 +260,11 @@ export function startThreadNotifications(
           thread.title
         ),
         data: {
-          ...(!inAppNotificationsPersistent && !focused
+          ...(!inAppNotificationsPersistent && !mainWindowFocused
             ? { dismissAfterVisibleMs: BACKGROUND_TOAST_VISIBLE_MS }
             : {}),
           hideCopyButton: true,
+          mainWindowOnly: true,
           leadingIcon:
             kind === "completion" ? (
               <CircleCheckIcon aria-hidden className="size-4 text-success-foreground" />
@@ -289,7 +293,7 @@ export function startThreadNotifications(
     }
     if (
       !hasDesktopNotifications(mode) ||
-      focused ||
+      appFocused ||
       typeof Notification === "undefined" ||
       Notification.permission !== "granted"
     )
