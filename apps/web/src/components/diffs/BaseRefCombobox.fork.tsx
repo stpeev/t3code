@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { sanitizeNewRefName } from "@t3tools/shared/git";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -14,6 +15,7 @@ import {
   ComboboxList,
   ComboboxPopup,
   ComboboxSearchInput,
+  ComboboxStatus,
   ComboboxTrigger,
 } from "../ui/combobox";
 import { Switch } from "../ui/switch";
@@ -46,12 +48,12 @@ export function BaseRefCombobox({
   const m = useMessages();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const trimmedQuery = query.trim();
+  const searchQuery = sanitizeNewRefName(query);
   const refsInput = (refKind: "local" | "remote") => ({
     cwd,
     includeMatchingRemoteRefs: true,
     refKind,
-    ...(trimmedQuery.length > 0 ? { query: trimmedQuery } : {}),
+    ...(searchQuery.length > 0 ? { query: searchQuery } : {}),
     limit: 100,
   });
   const localRefs = useEnvironmentQuery(
@@ -60,6 +62,10 @@ export function BaseRefCombobox({
   const remoteRefs = useEnvironmentQuery(
     open ? vcsEnvironment.listRefs({ environmentId, input: refsInput("remote") }) : null,
   );
+  const isLoadingRefs = [localRefs, remoteRefs].some(
+    (refs) => refs.isPending && refs.data === null,
+  );
+  const refsError = localRefs.error ?? remoteRefs.error;
   const choices = buildBaseRefChoices(
     localRefs.data?.refs.filter((ref) => ref.name !== headRef) ?? [],
     remoteRefs.data?.refs ?? [],
@@ -70,7 +76,7 @@ export function BaseRefCombobox({
       : (choice.local?.name ?? choice.remote?.name ?? choice.id);
   const items = [AUTOMATIC_BASE_REF, ...choices.map(valueForChoice)];
   const filteredItems = [
-    ...(trimmedQuery.length === 0 ? [AUTOMATIC_BASE_REF] : []),
+    ...(searchQuery.length === 0 ? [AUTOMATIC_BASE_REF] : []),
     ...filterBaseRefChoices(choices, query).map(valueForChoice),
   ];
 
@@ -87,27 +93,34 @@ export function BaseRefCombobox({
         if (!next) return;
         onChange(next === AUTOMATIC_BASE_REF ? null : next);
       }}
+      autoHighlight
     >
       <Tooltip>
         <TooltipTrigger
           render={
             <ComboboxTrigger
               render={<Button variant="ghost-muted" size="xs" />}
-              className="min-w-9 max-w-48 shrink-0"
+              className="min-w-9 max-w-48 @max-[20rem]/diff-refs:shrink"
               aria-label={m(msg`Change comparison target. Currently ${{ displayRef }}`)}
             />
           }
         >
-          <span className="min-w-0 truncate">{displayRef}</span>
+          <span dir="ltr" className="min-w-0 truncate">
+            {displayRef}
+          </span>
           <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
         </TooltipTrigger>
-        <TooltipPopup side="top">{displayRef}</TooltipPopup>
+        <TooltipPopup side="top" dir="ltr">
+          {displayRef}
+        </TooltipPopup>
       </Tooltip>
       <ComboboxPopup
         align="start"
         className="w-72 min-w-0 max-w-[calc(100vw-1rem)] overflow-hidden"
       >
         <ComboboxSearchInput
+          dir="ltr"
+          pending={isLoadingRefs}
           placeholder={msg("Search refs...")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -124,7 +137,9 @@ export function BaseRefCombobox({
           </div>
         </div>
         <ComboboxEmpty>
-          <T>No matching refs.</T>
+          {isLoadingRefs
+            ? m(msg("Loading refs..."))
+            : refsError === null && <T>No matching refs.</T>}
         </ComboboxEmpty>
         {/* The list is the scroller; one max-content wrapper keeps every row as wide as the longest name. */}
         <ComboboxList className="max-h-64 min-w-0 overflow-auto">
@@ -150,9 +165,15 @@ export function BaseRefCombobox({
                   <div className="grid w-full grid-cols-[1fr_auto] items-center">
                     <Tooltip>
                       <TooltipTrigger
-                        render={<span className="whitespace-nowrap pe-2">{choice.label}</span>}
+                        render={
+                          <span dir="ltr" className="whitespace-nowrap pe-2">
+                            {choice.label}
+                          </span>
+                        }
                       />
-                      <TooltipPopup side="top">{choice.label}</TooltipPopup>
+                      <TooltipPopup side="top" dir="ltr">
+                        {choice.label}
+                      </TooltipPopup>
                     </Tooltip>
                     {hasBoth || choice.remote ? (
                       // Pinned to the list's right edge; the opaque backing hides names scrolling beneath.
@@ -199,6 +220,7 @@ export function BaseRefCombobox({
             })}
           </div>
         </ComboboxList>
+        {refsError ? <ComboboxStatus>{refsError}</ComboboxStatus> : null}
       </ComboboxPopup>
     </Combobox>
   );

@@ -54,4 +54,29 @@ describe("diffPanelStore fork", () => {
     });
     expect(selectThreadBranchBaseRef(state, THREAD_REF)).toBe("origin/main");
   });
+  it("remembers the picked file until the selection changes", () => {
+    const store = useDiffPanelStore.getState();
+    store.selectCommit(THREAD_REF, "abc1234", null);
+    store.selectFile(THREAD_REF, "src/app.ts");
+
+    expect(
+      selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, THREAD_REF),
+    ).toEqual({ kind: "commit", sha: "abc1234", filePath: "src/app.ts" });
+
+    store.selectCommit(THREAD_REF, "def5678", null);
+    expect(
+      selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, THREAD_REF),
+    ).toEqual({ kind: "commit", sha: "def5678" });
+  });
+
+  it("keeps a turn's reveal request when recording its picked file", () => {
+    const turnId = RunId.make("turn-1");
+    const store = useDiffPanelStore.getState();
+    store.selectTurn(THREAD_REF, turnId);
+    store.selectFile(THREAD_REF, "src/app.ts");
+
+    expect(
+      selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, THREAD_REF),
+    ).toEqual({ kind: "turn", turnId, filePath: "src/app.ts", revealRequestId: 1 });
+  });
 });
