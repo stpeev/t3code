@@ -87,27 +87,33 @@ export function BaseRefCombobox({
         if (!next) return;
         onChange(next === AUTOMATIC_BASE_REF ? null : next);
       }}
+      autoHighlight
     >
       <Tooltip>
         <TooltipTrigger
           render={
             <ComboboxTrigger
               render={<Button variant="ghost-muted" size="xs" />}
-              className="min-w-9 max-w-48 shrink-0"
+              className="min-w-9 max-w-48 @max-[20rem]/diff-refs:shrink"
               aria-label={m(msg`Change comparison target. Currently ${{ displayRef }}`)}
             />
           }
         >
-          <span className="min-w-0 truncate">{displayRef}</span>
+          <span dir="ltr" className="min-w-0 truncate">
+            {displayRef}
+          </span>
           <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
         </TooltipTrigger>
-        <TooltipPopup side="top">{displayRef}</TooltipPopup>
+        <TooltipPopup side="top" dir="ltr">
+          {displayRef}
+        </TooltipPopup>
       </Tooltip>
       <ComboboxPopup
         align="start"
         className="w-72 min-w-0 max-w-[calc(100vw-1rem)] overflow-hidden"
       >
         <ComboboxSearchInput
+          dir="ltr"
           placeholder={msg("Search refs...")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -150,9 +156,15 @@ export function BaseRefCombobox({
                   <div className="grid w-full grid-cols-[1fr_auto] items-center">
                     <Tooltip>
                       <TooltipTrigger
-                        render={<span className="whitespace-nowrap pe-2">{choice.label}</span>}
+                        render={
+                          <span dir="ltr" className="whitespace-nowrap pe-2">
+                            {choice.label}
+                          </span>
+                        }
                       />
-                      <TooltipPopup side="top">{choice.label}</TooltipPopup>
+                      <TooltipPopup side="top" dir="ltr">
+                        {choice.label}
+                      </TooltipPopup>
                     </Tooltip>
                     {hasBoth || choice.remote ? (
                       // Pinned to the list's right edge; the opaque backing hides names scrolling beneath.
