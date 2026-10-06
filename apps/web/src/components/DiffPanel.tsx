@@ -1,4 +1,4 @@
-import { T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { T, Var, msg, useGT, useMessages, plural, part } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
@@ -39,12 +39,13 @@ import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { useFileContextMenuHandler } from "../fileContextMenu";
-import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { type DraftId } from "../composerDraftStore";
 import {
   joinDiffFilePath,
   openDiffFilePrimaryAction,
   resolveDiffPathForWorkspace,
 } from "../diffFileActions";
+import { asElement } from "~/lib/crossWindowElement.fork";
 import { toolCallDiff } from "../lib/toolCallDiff";
 import { useCheckpointDiff, useTurnItemDetail } from "~/state/queries";
 import {
@@ -357,8 +358,6 @@ export default function DiffPanel({
     Schema.Boolean,
   );
   const [hideTestFiles, setHideTestFiles] = useHideTestFiles();
-  const [baseRefQuery, setBaseRefQuery] = useState("");
-  const [baseRefPickerOpen, setBaseRefPickerOpen] = useState(false);
   // The open commit menu keeps the list it opened with, so rows do not move under the pointer.
   const [openCommitMenu, setOpenCommitMenu] = useState<ReviewBranchCommitsResult | null>(null);
   const [changesFilesFolded, setChangesFilesFolded] = useLocalStorage(
@@ -783,12 +782,6 @@ export default function DiffPanel({
     selectedCommitSha !== null && selectedGitSource?.headRef === selectedCommitSha
       ? selectedGitSource.commitSubject
       : listedCommit?.subject;
-  const selectedCommitLabel =
-    selectedCommitSha !== null
-      ? listedCommit
-        ? `${listedCommit.shortSha} · ${listedCommit.subject}`
-        : (selectedCommitSubject ?? `Commit ${selectedCommitSha.slice(0, 7)}`)
-      : null;
   const selectedGitScopeLabel =
     selectedCommitSha !== null
       ? (selectedCommitSubject ?? gt`Commit ${{ sha: selectedCommitSha.slice(0, 7) }}`)
@@ -959,57 +952,6 @@ export default function DiffPanel({
     }
     return loadDiffFilesOrToast(currentLoadDiffFiles, fileDiff);
   });
-  const canSelectBranchBase = canReadFiles && canRefreshGitDiff && selectedGitScope === "branch";
-  const branchRefsCwd = preview?.cwd ?? gitCwd;
-  const branchRefsTarget =
-    visible && baseRefPickerOpen && canSelectBranchBase && activeThread && branchRefsCwd
-      ? { environmentId: activeThread.environmentId, cwd: branchRefsCwd }
-      : null;
-  const localBranchRefs = useEnvironmentQuery(
-    branchRefsTarget
-      ? vcsEnvironment.listRefs({
-          environmentId: branchRefsTarget.environmentId,
-          input: {
-            cwd: branchRefsTarget.cwd,
-            includeMatchingRemoteRefs: true,
-            refKind: "local",
-            ...(baseRefQuery.trim().length > 0 ? { query: baseRefQuery.trim() } : {}),
-            limit: 100,
-          },
-        })
-      : null,
-  );
-  const remoteBranchRefs = useEnvironmentQuery(
-    branchRefsTarget
-      ? vcsEnvironment.listRefs({
-          environmentId: branchRefsTarget.environmentId,
-          input: {
-            cwd: branchRefsTarget.cwd,
-            includeMatchingRemoteRefs: true,
-            refKind: "remote",
-            ...(baseRefQuery.trim().length > 0 ? { query: baseRefQuery.trim() } : {}),
-            limit: 100,
-          },
-        })
-      : null,
-  );
-  const baseRefChoices = buildBaseRefChoices(
-    localBranchRefs.data?.refs.filter((ref) => ref.name !== comparisonHeadRef) ?? [],
-    remoteBranchRefs.data?.refs ?? [],
-  );
-  const matchingBaseRefChoices = filterBaseRefChoices(baseRefChoices, baseRefQuery);
-  const valueForBaseRefChoice = (choice: (typeof baseRefChoices)[number]) =>
-    selectedBaseRef && selectedBaseRef === choice.remote?.name
-      ? selectedBaseRef
-      : (choice.local?.name ?? choice.remote?.name ?? choice.id);
-  const baseRefChoiceByItem = new Map(
-    baseRefChoices.map((choice) => [valueForBaseRefChoice(choice), choice]),
-  );
-  const baseRefItems = [AUTOMATIC_BASE_REF, ...baseRefChoiceByItem.keys()];
-  const filteredBaseRefItems = [
-    ...(baseRefQuery.trim().length === 0 ? [AUTOMATIC_BASE_REF] : []),
-    ...matchingBaseRefChoices.map(valueForBaseRefChoice),
-  ];
   const {
     scope: filePatchScope,
     isPending: areFilePatchesPending,
@@ -1456,7 +1398,9 @@ export default function DiffPanel({
   };
   const selectCommit = (sha: string) => {
     if (!threadRef) return;
-    useDiffPanelStore.getState().selectCommit(threadRef, sha);
+    useDiffPanelStore
+      .getState()
+      .selectCommit(threadRef, sha, gitRepository?.repositoryPath ?? null);
   };
   const selectGitRepository = (value: string) => {
     const nextPath = value === THREAD_FOLDER ? null : value;
@@ -1838,121 +1782,16 @@ export default function DiffPanel({
             >
               <T>vs</T>
             </SharedTooltipTrigger>
-            <Combobox
-              items={baseRefItems}
-              filteredItems={filteredBaseRefItems}
-              value={selectedBaseRef ?? AUTOMATIC_BASE_REF}
-              onOpenChange={(open) => {
-                setBaseRefPickerOpen(open);
-                if (!open) setBaseRefQuery("");
-              }}
-              onValueChange={(value) => {
-                if (!value) return;
-                selectBranchBaseRef(value === AUTOMATIC_BASE_REF ? null : value);
-              }}
-              autoHighlight
-            >
-              <ComboboxTrigger
-                render={<Button variant="ghost-muted" size="xs" />}
-                className="min-w-9 max-w-48 shrink-0"
-                aria-label={gt`Change comparison target. Currently ${{ base: comparisonBaseRef }}`}
-              >
-                <span className="min-w-0 truncate">{comparisonBaseRef}</span>
-                <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
-              </ComboboxTrigger>
-              <ComboboxPopup
-                align="start"
-                className="w-72 min-w-0 max-w-[calc(100vw-1rem)] overflow-hidden"
-              >
-                <ComboboxSearchInput
-                  placeholder={gt`Search refs...`}
-                  value={baseRefQuery}
-                  onChange={(event) => setBaseRefQuery(event.target.value)}
-                />
-                <div className="grid shrink-0 grid-cols-[1rem_minmax(0,1fr)] items-center gap-2 border-b border-border/70 ps-3 pe-6.5 pt-2 pb-1.5 font-medium text-3xs text-muted-foreground uppercase tracking-wide">
-                  <span aria-hidden="true" />
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_2rem] items-center">
-                    <span>
-                      <T context="git branch">Branch</T>
-                    </span>
-                    <span className="text-right">
-                      <T context="git remote">Remote</T>
-                    </span>
-                  </div>
-                </div>
-                <ComboboxEmpty>
-                  <T>No matching refs.</T>
-                </ComboboxEmpty>
-                <ComboboxList className="min-w-0 overflow-x-hidden" scrollAreaClassName="max-h-64">
-                  {(item: string) => {
-                    if (item === AUTOMATIC_BASE_REF) {
-                      return (
-                        <ComboboxItem
-                          key={AUTOMATIC_BASE_REF}
-                          className="w-full min-w-0 grid-cols-[1rem_minmax(0,1fr)]"
-                          value={AUTOMATIC_BASE_REF}
-                        >
-                          <span className="block min-w-0 truncate">
-                            <T context="compare against the default base ref">Automatic</T>
-                          </span>
-                        </ComboboxItem>
-                      );
-                    }
-                    const choice = baseRefChoiceByItem.get(item);
-                    if (!choice) return null;
-                    const hasBoth = choice.local !== null && choice.remote !== null;
-                    const useRemote = choice.remote?.name === item;
-                    return (
-                      <ComboboxItem
-                        key={choice.id}
-                        className="w-full min-w-0 grid-cols-[1rem_minmax(0,1fr)]"
-                        value={item}
-                      >
-                        <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2rem] items-center overflow-hidden">
-                          <span className="block min-w-0 truncate pe-2">{choice.label}</span>
-                          {hasBoth ? (
-                            <div
-                              className="flex justify-end"
-                              onClick={(event) => event.stopPropagation()}
-                              onPointerDown={(event) => event.stopPropagation()}
-                            >
-                              <Switch
-                                aria-label={gt`Use remote version of ${{ ref: choice.label }}`}
-                                checked={useRemote}
-                                className="[--thumb-size:--spacing(3)]"
-                                onCheckedChange={(checked) => {
-                                  const nextRef = checked
-                                    ? choice.remote?.name
-                                    : choice.local?.name;
-                                  if (nextRef) selectBranchBaseRef(nextRef);
-                                }}
-                              />
-                            </div>
-                          ) : choice.remote ? (
-                            <SharedTooltipTrigger
-                              render={
-                                <span className="flex justify-end text-muted-foreground">
-                                  <CheckIcon
-                                    role="img"
-                                    aria-label={gt`Remote only`}
-                                    className="size-3"
-                                  />
-                                </span>
-                              }
-                              label={
-                                <>
-                                  <T>Remote only</T>
-                                </>
-                              }
-                            />
-                          ) : null}
-                        </div>
-                      </ComboboxItem>
-                    );
-                  }}
-                </ComboboxList>
-              </ComboboxPopup>
-            </Combobox>
+            {environmentId && branchRefsCwd ? (
+              <BaseRefCombobox
+                environmentId={environmentId}
+                cwd={branchRefsCwd}
+                headRef={selectedGitSource?.headRef ?? gitStatus?.refName ?? null}
+                value={selectedBaseRef}
+                displayRef={comparisonBaseRef}
+                onChange={selectBranchBaseRef}
+              />
+            ) : null}
           </div>
         )}
       </div>

@@ -20,11 +20,12 @@ export interface ToolCallDiffTarget {
   readonly revision: string;
 }
 
+// `filePath` is the file last picked in the selection's file tree.
 export type DiffPanelSelection =
-  | ({ kind: "tool-call" } & ToolCallDiffTarget)
-  | { kind: "branch"; baseRef: string | null }
-  | { kind: "unstaged" }
-  | { kind: "commit"; sha: string; baseRef: string | null }
+  | ({ kind: "tool-call"; filePath?: string | null } & ToolCallDiffTarget)
+  | { kind: "branch"; baseRef: string | null; filePath?: string | null }
+  | { kind: "unstaged"; filePath?: string | null }
+  | { kind: "commit"; sha: string; baseRef: string | null; filePath?: string | null }
   | {
       kind: "turn";
       turnId: RunId;
@@ -42,6 +43,7 @@ interface DiffPanelStoreState {
   branchBaseRefByThreadKey: Record<string, string | null>;
   /** A tracked repository the Git scopes read instead of the thread's folder. */
   gitRepositoryPathByThreadKey: Record<string, string>;
+  keepSelectionOnOpenThreadKey: string | null;
   selectGitScope: (ref: ScopedThreadRef, scope: "branch" | "unstaged") => void;
   selectBranchBaseRef: (ref: ScopedThreadRef, baseRef: string | null) => void;
   selectToolCall: (ref: ScopedThreadRef, target: ToolCallDiffTarget) => void;
@@ -50,7 +52,15 @@ interface DiffPanelStoreState {
   selectTurn: (ref: ScopedThreadRef, turnId: RunId, filePath?: string) => void;
   selectTurnRepository: (ref: ScopedThreadRef, turnId: RunId, repository: string | null) => void;
   /** Records the checkout the commit came from; null is the thread's folder. */
-  selectCommit: (ref: ScopedThreadRef, sha: string, repositoryPath: string | null) => void;
+  selectCommit: (
+    ref: ScopedThreadRef,
+    sha: string,
+    repositoryPath: string | null,
+    keepOnOpen?: boolean,
+  ) => void;
+  consumeKeepSelectionOnOpen: (ref: ScopedThreadRef) => boolean;
+  /** Records the file picked within the current selection, without asking to reveal it again. */
+  selectFile: (ref: ScopedThreadRef, filePath: string) => void;
   selectGitRepository: (ref: ScopedThreadRef, repositoryPath: string | null) => void;
   reconcileTurnSelection: (ref: ScopedThreadRef, availableTurnIds: ReadonlyArray<RunId>) => void;
   removeThread: (ref: ScopedThreadRef) => void;
@@ -84,6 +94,7 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
   persist(
     (set, get) => ({
       byThreadKey: {},
+      keepSelectionOnOpenThreadKey: null,
       branchBaseRefByThreadKey: {},
       gitRepositoryPathByThreadKey: {},
       selectGitScope: (ref, scope) =>
@@ -187,7 +198,7 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
             },
           };
         }),
-      selectCommit: (ref, sha, repositoryPath) =>
+      selectCommit: (ref, sha, repositoryPath, keepOnOpen = false) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
           const baseRef = branchBaseRef(state, threadKey);
@@ -202,6 +213,23 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
               threadKey,
               repositoryPath,
             ),
+            keepSelectionOnOpenThreadKey: keepOnOpen
+              ? threadKey
+              : state.keepSelectionOnOpenThreadKey,
+          };
+        }),
+      consumeKeepSelectionOnOpen: (ref) => {
+        if (get().keepSelectionOnOpenThreadKey !== scopedThreadKey(ref)) return false;
+        set({ keepSelectionOnOpenThreadKey: null });
+        return true;
+      },
+      selectFile: (ref, filePath) =>
+        set((state) => {
+          const threadKey = scopedThreadKey(ref);
+          const previous = state.byThreadKey[threadKey] ?? DEFAULT_SELECTION;
+          if (previous.filePath === filePath) return state;
+          return {
+            byThreadKey: { ...state.byThreadKey, [threadKey]: { ...previous, filePath } },
           };
         }),
       selectGitRepository: (ref, repositoryPath) =>
