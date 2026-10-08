@@ -79,6 +79,27 @@ function ensureTerminalSymbolsFont(doc: Document): Promise<void> {
   return load;
 }
 
+// Observers fire on their own window's rendering steps, so a popped-out mount needs its window's own.
+function observeResizeInView(
+  host: GhosttyHost,
+  view: Window & typeof globalThis,
+  mount: Element,
+  fit: () => void,
+) {
+  if (view === window) return host.observeResize(mount, fit);
+  const observer = new view.ResizeObserver(fit);
+  observer.observe(mount);
+  return () => observer.disconnect();
+}
+
+/** Font loading against the document that will render the terminal. */
+function documentFontEnvironment(host: GhosttyHost, doc: Document) {
+  return {
+    load: (font: string, text: string) => doc.fonts.load(font, text),
+    resolve: (family: string | undefined) => terminalFontFamily(host, family),
+  };
+}
+
 function quoteTerminalFontFamilies(list: string): string {
   return list
     .split(",")
@@ -662,11 +683,12 @@ export class GhosttyTerminalSurface {
   rows = 1;
 
   private readonly mount: HTMLElement;
-  /** The window that shows the terminal: a thread pop-out's, or this page's. */
-  private readonly view: Window;
   private measuredCols = 1;
   private measuredRows = 1;
   private sharedGrid: { readonly cols: number; readonly rows: number } | null = null;
+  // The window and document the mount lives in, which is the popout's when the right panel is popped out.
+  private readonly view: Window & typeof globalThis;
+  private readonly doc: Document;
   private readonly context: CanvasRenderingContext2D;
   private readonly core: GhosttyTerminalCore;
   private readonly options: GhosttyTerminalSurfaceOptions;
@@ -788,7 +810,7 @@ export class GhosttyTerminalSurface {
   private mouseAnyEventTracking = false;
   private dprMedia: MediaQueryList | null = null;
   // Watch reduced motion changes to restart blink cycles that have no remaining timer.
-  private readonly reducedMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  private readonly reducedMotionMedia: MediaQueryList | undefined;
   private inputLeft = -1;
   private inputTop = -1;
 
@@ -809,7 +831,9 @@ export class GhosttyTerminalSurface {
     private readonly stopObservingI18n: () => void,
   ) {
     this.mount = mount;
-    this.view = mount.ownerDocument.defaultView ?? window;
+    this.doc = mount.ownerDocument;
+    this.view = this.doc.defaultView ?? window;
+    this.reducedMotionMedia = this.view.matchMedia?.("(prefers-reduced-motion: reduce)");
     this.canvas = canvas;
     this.input = input;
     this.scrollbar = scrollbar;
@@ -830,8 +854,8 @@ export class GhosttyTerminalSurface {
     this.focused = input.ownerDocument.activeElement === input;
     this.watchDevicePixelRatio();
     this.reducedMotionMedia?.addEventListener("change", this.onReducedMotionChange);
-    mount.ownerDocument.fonts.addEventListener("loadingdone", this.onFontsLoaded);
-    this.stopObservingResize = this.host.observeResize(mount, () => this.fit());
+    this.doc.fonts.addEventListener("loadingdone", this.onFontsLoaded);
+    this.stopObservingResize = observeResizeInView(this.host, this.view, mount, () => this.fit());
   }
 
   static async create(
@@ -839,12 +863,13 @@ export class GhosttyTerminalSurface {
     options: GhosttyTerminalSurfaceOptions,
   ): Promise<GhosttyTerminalSurface> {
     const host = resolveGhosttyHost(options.host);
-    const canvas = document.createElement("canvas");
+    const doc = mount.ownerDocument;
+    const canvas = doc.createElement("canvas");
     canvas.className = "block size-full cursor-text";
     canvas.style.touchAction = "pan-x pinch-zoom";
     canvas.setAttribute("aria-hidden", "true");
 
-    const input = document.createElement("textarea");
+    const input = doc.createElement("textarea");
     input.className = "t3-ghostty-input";
     input.autocapitalize = "off";
     input.autocomplete = "off";
@@ -854,14 +879,14 @@ export class GhosttyTerminalSurface {
       "position:absolute;left:4px;top:4px;width:1px;height:1px;opacity:0;padding:0;border:0;resize:none;pointer-events:none;" +
       "field-sizing:content;overflow:hidden;outline:none;";
 
-    const scrollbar = document.createElement("div");
+    const scrollbar = doc.createElement("div");
     scrollbar.className =
       "group absolute top-1 right-px bottom-1 z-1 w-[var(--app-scrollbar-width)] cursor-default touch-none";
     scrollbar.setAttribute("role", "scrollbar");
     scrollbar.setAttribute("aria-orientation", "vertical");
     scrollbar.tabIndex = 0;
     scrollbar.hidden = true;
-    const scrollbarThumb = document.createElement("div");
+    const scrollbarThumb = doc.createElement("div");
     scrollbarThumb.className =
       "absolute inset-x-px top-0 rounded-[3px] bg-[var(--app-scrollbar-thumb)] transition-[background-color] duration-[120ms] ease-[ease-out] group-hover:bg-[var(--app-scrollbar-thumb-hover)] group-focus-visible:bg-[var(--app-scrollbar-thumb-hover)]";
     scrollbar.append(scrollbarThumb);
@@ -871,17 +896,17 @@ export class GhosttyTerminalSurface {
       scrollbar.setAttribute("aria-label", labels.scrollback);
     };
     // Keep output available in browse mode without announcing every streaming write.
-    const accessibleOutput = document.createElement("pre");
+    const accessibleOutput = doc.createElement("pre");
     accessibleOutput.className = "sr-only";
     // The input's description: the cursor's line while the input itself has to stay empty.
     // Hidden, so browse mode reads the line once, in the output above.
-    const accessibleLine = document.createElement("div");
+    const accessibleLine = doc.createElement("div");
     accessibleLine.id = `t3-ghostty-line-${++accessibleLineIds}`;
     accessibleLine.hidden = true;
     input.setAttribute("aria-describedby", accessibleLine.id);
     // Speaks a recalled command: the shell redraws the line after the screen reader has
     // already read the focused input for the arrow key.
-    const lineAnnouncement = document.createElement("div");
+    const lineAnnouncement = doc.createElement("div");
     lineAnnouncement.className = "sr-only";
     lineAnnouncement.setAttribute("aria-live", "polite");
     lineAnnouncement.setAttribute("aria-atomic", "true");
@@ -911,6 +936,7 @@ export class GhosttyTerminalSurface {
         mount.ownerDocument.fonts,
         options.font?.family,
         fontSize,
+        documentFontEnvironment(host, doc),
       );
       const metrics = measureGhosttyCell(context, fontSize, fontFamily);
       const grid = terminalGridSize(
@@ -1029,6 +1055,7 @@ export class GhosttyTerminalSurface {
       this.mount.ownerDocument.fonts,
       font.family,
       fontSize,
+      documentFontEnvironment(this.host, this.doc),
     );
     if (this.disposed || epoch !== this.fontEpoch) return;
     this.pendingFontEpoch = null;
@@ -1168,8 +1195,8 @@ export class GhosttyTerminalSurface {
    */
   private notifyResize(): void {
     this.resizeNotified = true;
-    if (this.resizeNotifyTimer !== null) window.clearTimeout(this.resizeNotifyTimer);
-    this.resizeNotifyTimer = window.setTimeout(() => {
+    if (this.resizeNotifyTimer !== null) this.view.clearTimeout(this.resizeNotifyTimer);
+    this.resizeNotifyTimer = this.view.setTimeout(() => {
       this.resizeNotifyTimer = null;
       if (!this.disposed) this.options.onResize(this.measuredCols, this.measuredRows);
     }, 150);
@@ -1180,7 +1207,7 @@ export class GhosttyTerminalSurface {
     if (this.disposed || this.resizeNotifyTimer === null) return;
     this.fit();
     if (this.resizeNotifyTimer === null) return;
-    window.clearTimeout(this.resizeNotifyTimer);
+    this.view.clearTimeout(this.resizeNotifyTimer);
     this.resizeNotifyTimer = null;
     this.options.onResize(this.measuredCols, this.measuredRows);
   };
@@ -1366,19 +1393,19 @@ export class GhosttyTerminalSurface {
     this.clearHoveredLink();
     this.stopObservingResize();
     this.stopObservingI18n();
-    this.mount.ownerDocument.fonts.removeEventListener("loadingdone", this.onFontsLoaded);
+    this.doc.fonts.removeEventListener("loadingdone", this.onFontsLoaded);
     this.dprMedia?.removeEventListener("change", this.onDevicePixelRatioChange);
     this.dprMedia = null;
     this.reducedMotionMedia?.removeEventListener("change", this.onReducedMotionChange);
-    if (this.selectionScrollTimer !== null) window.clearInterval(this.selectionScrollTimer);
+    if (this.selectionScrollTimer !== null) this.view.clearInterval(this.selectionScrollTimer);
     if (this.resizeNotifyTimer !== null) {
-      window.clearTimeout(this.resizeNotifyTimer);
+      this.view.clearTimeout(this.resizeNotifyTimer);
       this.resizeNotifyTimer = null;
       this.options.onResize(this.measuredCols, this.measuredRows);
     }
     this.cancelRender();
     if (this.compositionSuppressionTimer !== null) {
-      window.clearTimeout(this.compositionSuppressionTimer);
+      this.view.clearTimeout(this.compositionSuppressionTimer);
     }
     this.removeEvents();
     this.findCache = null;
@@ -1454,7 +1481,7 @@ export class GhosttyTerminalSurface {
       this.primeCopy(selection);
       if (event.shiftKey || event.key.toLowerCase() === "insert") {
         event.preventDefault();
-        this.input.ownerDocument.execCommand("copy");
+        this.doc.execCommand("copy");
       } else {
         // Clear after plain non-mac Ctrl+C so the next press sends SIGINT.
         this.clearSelectionAfterCopy = !event.shiftKey && !isMacPlatform(navigator.platform);
@@ -1775,7 +1802,7 @@ export class GhosttyTerminalSurface {
     if (data.length > 0) this.options.onData(data);
     this.input.value = "";
     this.compositionInputToSuppress = data;
-    this.compositionSuppressionTimer = window.setTimeout(() => {
+    this.compositionSuppressionTimer = this.view.setTimeout(() => {
       this.compositionInputToSuppress = null;
       this.compositionSuppressionTimer = null;
     }, 100);
@@ -1801,7 +1828,7 @@ export class GhosttyTerminalSurface {
 
   private clearCompositionInputSuppression(): void {
     if (this.compositionSuppressionTimer !== null) {
-      window.clearTimeout(this.compositionSuppressionTimer);
+      this.view.clearTimeout(this.compositionSuppressionTimer);
       this.compositionSuppressionTimer = null;
     }
     this.compositionInputToSuppress = null;
@@ -2044,13 +2071,13 @@ export class GhosttyTerminalSurface {
     this.selectionScrollDelta = delta;
     if (delta === 0) {
       if (this.selectionScrollTimer !== null) {
-        window.clearInterval(this.selectionScrollTimer);
+        this.view.clearInterval(this.selectionScrollTimer);
         this.selectionScrollTimer = null;
       }
       return;
     }
     if (this.selectionScrollTimer !== null) return;
-    this.selectionScrollTimer = window.setInterval(() => {
+    this.selectionScrollTimer = this.view.setInterval(() => {
       if (this.disposed || this.selectionScrollDelta === 0) return;
       this.scrollViewport(this.selectionScrollDelta);
       const pointer = this.selectionPointer;
@@ -2491,7 +2518,7 @@ export class GhosttyTerminalSurface {
   private requestRender(): void {
     if (this.disposed || !this.visible || !this.hasSize) return;
     if (this.deferSynchronizedRender() || this.frame !== 0) return;
-    this.frame = window.requestAnimationFrame(() => {
+    this.frame = this.view.requestAnimationFrame(() => {
       this.frame = 0;
       this.renderFrame();
     });
@@ -2500,18 +2527,18 @@ export class GhosttyTerminalSurface {
   private cancelRender(): void {
     this.cancelSynchronizedRenderTimer();
     if (this.frame !== 0) {
-      window.cancelAnimationFrame(this.frame);
+      this.view.cancelAnimationFrame(this.frame);
       this.frame = 0;
     }
     if (this.cursorTimer !== null) {
-      window.clearTimeout(this.cursorTimer);
+      this.view.clearTimeout(this.cursorTimer);
       this.cursorTimer = null;
     }
   }
 
   private cancelSynchronizedRenderTimer(): void {
     if (this.synchronizedRenderTimer === null) return;
-    window.clearTimeout(this.synchronizedRenderTimer);
+    this.view.clearTimeout(this.synchronizedRenderTimer);
     this.synchronizedRenderTimer = null;
   }
 
@@ -2522,15 +2549,15 @@ export class GhosttyTerminalSurface {
     }
     // A frame queued before the opening marker would now consume partial rows.
     if (this.frame !== 0) {
-      window.cancelAnimationFrame(this.frame);
+      this.view.cancelAnimationFrame(this.frame);
       this.frame = 0;
     }
     if (this.cursorTimer !== null) {
-      window.clearTimeout(this.cursorTimer);
+      this.view.clearTimeout(this.cursorTimer);
       this.cursorTimer = null;
     }
     if (this.synchronizedRenderTimer === null) {
-      this.synchronizedRenderTimer = window.setTimeout(() => {
+      this.synchronizedRenderTimer = this.view.setTimeout(() => {
         this.synchronizedRenderTimer = null;
         this.core.endSynchronizedOutput();
         this.renderFrame();
@@ -2542,7 +2569,7 @@ export class GhosttyTerminalSurface {
   private renderFrame(): void {
     if (this.disposed || !this.visible) return;
     if (this.frame !== 0) {
-      window.cancelAnimationFrame(this.frame);
+      this.view.cancelAnimationFrame(this.frame);
       this.frame = 0;
     }
     // Read layout only here: every DOM write below comes after the last layout read.
@@ -2622,10 +2649,10 @@ export class GhosttyTerminalSurface {
   }
 
   private scheduleCursorBlink(): void {
-    if (this.cursorTimer !== null) window.clearTimeout(this.cursorTimer);
+    if (this.cursorTimer !== null) this.view.clearTimeout(this.cursorTimer);
     this.cursorTimer = null;
     if (!this.blinkEnabled()) return;
-    this.cursorTimer = window.setTimeout(() => {
+    this.cursorTimer = this.view.setTimeout(() => {
       this.cursorTimer = null;
       this.cursorOn = !this.cursorOn;
       this.requestRender();
