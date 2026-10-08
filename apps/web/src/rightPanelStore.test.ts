@@ -27,6 +27,7 @@ beforeEach(() => {
     threadPanelVisibilityByThreadKey: {},
     userActionRevisionByThreadKey: {},
     closeRevisionByThreadKey: {},
+    revealRevisionByThreadKey: {},
   });
 });
 
@@ -525,6 +526,30 @@ describe("rightPanelStore", () => {
       },
     });
     expect(selectThreadRightPanelState(migrated.byThreadKey, refA).maximized).toBe(true);
+  });
+
+  it("counts only user requests to see a tab as reveals", () => {
+    const store = useRightPanelStore.getState();
+    const revealRevision = () =>
+      useRightPanelStore.getState().revealRevisionByThreadKey[scopedThreadKey(refA)] ?? 0;
+
+    store.open(refA, "diff");
+    store.open(refA, "diff");
+    store.openFile(refA, "src/app.ts");
+    store.activateSurface(refA, "diff");
+    expect(revealRevision()).toBe(4);
+
+    store.openProactive(refA, completedDiff, store.getUserActionRevision(refA));
+    store.openDevice(
+      refA,
+      { hostId: "host", deviceId: "device", platform: "ios", name: "iPhone" },
+      true,
+    );
+    store.activateSurface(refA, "diff", { reveal: false });
+    store.close(refA);
+    store.show(refA);
+    store.closeSurface(refA, "diff");
+    expect(revealRevision()).toBe(4);
   });
 
   it("opens a linked thread once per thread and environment it is read through", () => {
