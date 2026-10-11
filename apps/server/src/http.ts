@@ -18,6 +18,7 @@ import {
   HTML_RENDER_FULLSCREEN_PARAM,
   HTML_RENDER_SELECTION_PARAM,
   HTML_RENDER_SELECTION_SCRIPT,
+  injectHtmlRenderSelectionReporter,
 } from "@t3tools/shared/htmlRender";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
@@ -367,6 +368,13 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
         .pipe(Stream.concat(Stream.make(new TextEncoder().encode(asset.htmlRenderScript)))),
       { headers },
     );
+  }
+  // HTML attachment ids end in `-html`. Injecting here, not at publish, reaches stored renders too.
+  if (!asset.download && asset.file === undefined && /-html\.html$/i.test(asset.path)) {
+    if (method === "HEAD") return HttpServerResponse.empty({ headers });
+    const fs = yield* FileSystem.FileSystem;
+    const html = injectHtmlRenderSelectionReporter(yield* fs.readFileString(asset.path));
+    return HttpServerResponse.text(html, { headers });
   }
   const mediaFile = asset.file;
   const mediaInfo = mediaFile ? yield* statMediaFile(asset.path, mediaFile) : undefined;

@@ -624,8 +624,12 @@ const blankNonMarkup = (html: string) => {
 };
 
 export function injectHtmlRenderBootstrap(html: string): string {
+  return injectIntoHead(html, bootstrapMarkup);
+}
+
+function injectIntoHead(html: string, markupFor: (scan: string) => string): string {
   const scan = blankNonMarkup(html);
-  const markup = bootstrapMarkup(scan);
+  const markup = markupFor(scan);
   const headOpen = /<head(?:\s(?:[^"'<>]|"[^"]*"|'[^']*')*)?>/i.exec(scan);
   if (headOpen) {
     const at = headOpen.index + headOpen[0].length;
@@ -687,6 +691,11 @@ export function filePreviewRestoreScrollMessage(scroll: FilePreviewScroll) {
 export const HTML_RENDER_SELECTION_PARAM = "t3-selection";
 export const HTML_RENDER_SELECTION_SCRIPT = `<script>${selection}</script>`;
 export const HTML_RENDER_NATIVE_SELECTION_SCRIPT = `${selection}true;`;
+
+/** Inserts the selection reporter; servers add it at serve time, so older stored renders get it too. */
+export function injectHtmlRenderSelectionReporter(html: string): string {
+  return injectIntoHead(html, () => HTML_RENDER_SELECTION_SCRIPT);
+}
 
 export function readHtmlRenderSelection(data: unknown) {
   if (typeof data !== "object" || data === null) return undefined;
