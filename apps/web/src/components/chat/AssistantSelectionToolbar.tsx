@@ -9,8 +9,11 @@ import { MessagesSquareIcon, QuoteIcon, Volume2Icon } from "lucide-react";
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  ASSISTANT_FRAME_SELECTION_EVENT,
   captureAssistantTextSelection,
+  createAssistantTextSelector,
   type AssistantCitationSourceAnchor,
+  type AssistantFrameSelection,
 } from "~/lib/assistantTextSelection";
 import {
   isSelectionRectVisible,
@@ -32,7 +35,10 @@ export function AssistantSelectionToolbar({
 }: {
   viewport: HTMLElement | null;
   threadRef: ScopedThreadRef;
-  onCite?: (citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor) => boolean;
+  onCite?: (
+    citation: AssistantCitation,
+    sourceAnchor: AssistantCitationSourceAnchor | null,
+  ) => boolean;
   /** Starts a side chat whose unsent draft cites the selection; false keeps the selection. */
   onAskInSideChat?: (citation: AssistantCitation) => boolean;
   /** Reads a reply aloud from the start of the selection. */
@@ -47,7 +53,9 @@ export function AssistantSelectionToolbar({
       Parameters<typeof resolveSelectionToolbarPosition>[0],
       "bounds" | "selection" | "anchorLeft"
     >;
-    sourceAnchor: AssistantCitationSourceAnchor;
+    /** `null` for a framed render, whose text the app cannot reach as a range. */
+    sourceAnchor: AssistantCitationSourceAnchor | null;
+    clearSource: () => void;
   } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
@@ -140,6 +148,7 @@ export function AssistantSelectionToolbar({
       }
       setSelection({
         sourceAnchor: { source: captured.source, range: captured.range, viewport },
+        clearSource: () => view.getSelection()?.removeAllRanges(),
         citation: {
           version: 1,
           ...threadRef,
@@ -163,6 +172,39 @@ export function AssistantSelectionToolbar({
       onDismiss: clear,
     });
     actionsRef.current = actions;
+    // A framed render reports its own settled selections; the observer above never sees them.
+    const selectInFrame = (event: Event) => {
+      const frameSelection = (event as CustomEvent<AssistantFrameSelection | null>).detail;
+      const source = (event.target as Element).closest<HTMLElement>(
+        "[data-assistant-citation-source]",
+      );
+      const messageId = source?.dataset.assistantCitationSource;
+      const selector =
+        frameSelection &&
+        createAssistantTextSelector(frameSelection.text, frameSelection.start, frameSelection.end);
+      const viewportRect = viewport.getBoundingClientRect();
+      if (
+        !frameSelection ||
+        !messageId ||
+        !selector ||
+        frameSelection.rect.bottom < viewportRect.top ||
+        frameSelection.rect.top > viewportRect.bottom
+      ) {
+        clear();
+        return;
+      }
+      setSelection({
+        sourceAnchor: null,
+        clearSource: frameSelection.clear,
+        citation: { version: 1, ...threadRef, messageId: MessageId.make(messageId), ...selector },
+        placement: {
+          bounds: viewportRect,
+          selection: frameSelection.rect,
+          anchorLeft: frameSelection.rect.left,
+        },
+      });
+    };
+    viewport.addEventListener(ASSISTANT_FRAME_SELECTION_EVENT, selectInFrame);
     const focusActions = (event: KeyboardEvent) => {
       const toolbar = toolbarRef.current;
       if (
@@ -188,6 +230,7 @@ export function AssistantSelectionToolbar({
     if (!backgroundThread) view.document.addEventListener("keydown", focusActions, true);
     view.document.addEventListener("selectionchange", actions.selectionChanged);
     return () => {
+      viewport.removeEventListener(ASSISTANT_FRAME_SELECTION_EVENT, selectInFrame);
       view.document.removeEventListener("keydown", focusActions, true);
       view.document.removeEventListener("selectionchange", actions.selectionChanged);
       actions.dispose();
@@ -203,18 +246,19 @@ export function AssistantSelectionToolbar({
   };
   const cite = () => {
     if (tooLong || !onCite?.(selection.citation, selection.sourceAnchor)) return false;
-    view.getSelection()?.removeAllRanges();
+    selection.clearSource();
     dismiss();
     return true;
   };
   const askInSideChat = () => {
     if (tooLong || !onAskInSideChat?.(selection.citation)) return;
-    view.getSelection()?.removeAllRanges();
+    selection.clearSource();
     dismiss();
   };
   const { messageId } = selection.citation;
   const readable = readFromHere?.canRead(messageId) === true;
   const read = () => {
+    if (!selection.sourceAnchor) return;
     const { range } = selection.sourceAnchor;
     readFromHere?.read(messageId, range.startContainer, range.startOffset);
     view.getSelection()?.removeAllRanges();

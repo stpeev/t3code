@@ -13,7 +13,7 @@ import {
 } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
 import { useMessages } from "gt-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { buildFileReviewComment, type ReviewCommentContext } from "~/reviewCommentContext";
@@ -35,6 +35,7 @@ import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
 import { useEditableAfterHighlight } from "./useEditableAfterHighlight";
 import { getProjectFileContents, setProjectFileQueryData } from "./projectFilesQueryState";
 import { projectFileCacheKey } from "./fileContentRevision";
+import { isMacPlatform } from "~/lib/utils";
 import { DiffCommentAnnotation } from "../diffs/DiffCommentAnnotation";
 
 /**
@@ -332,4 +333,23 @@ export function EditableFileSurface({
       </div>
     </EditProvider>
   );
+}
+
+function selectRenderedContentOnSelectAll(event: ReactKeyboardEvent<HTMLElement>) {
+  const mac = isMacPlatform(navigator.platform);
+  const selectAll =
+    event.key.toLowerCase() === "a" &&
+    (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey;
+  // React bubbles keys from portaled children (the image dialog) through this surface.
+  if (
+    !selectAll ||
+    !(event.target instanceof Node) ||
+    !event.currentTarget.contains(event.target)
+  ) {
+    return;
+  }
+  event.preventDefault();
+  window.getSelection()?.selectAllChildren(event.currentTarget);
 }
