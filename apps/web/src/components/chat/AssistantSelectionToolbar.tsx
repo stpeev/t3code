@@ -11,8 +11,11 @@ import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } fro
 import { createPortal } from "react-dom";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import {
+  ASSISTANT_FRAME_SELECTION_EVENT,
   captureAssistantTextSelection,
+  createAssistantTextSelector,
   type AssistantCitationSourceAnchor,
+  type AssistantFrameSelection,
 } from "~/lib/assistantTextSelection";
 import { isEditableFocused } from "~/lib/editableFocus";
 import {
@@ -39,7 +42,10 @@ export function AssistantSelectionToolbar({
   viewport: HTMLElement | null;
   isWorking: boolean;
   threadRef: ScopedThreadRef;
-  onCite?: (citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor) => boolean;
+  onCite?: (
+    citation: AssistantCitation,
+    sourceAnchor: AssistantCitationSourceAnchor | null,
+  ) => boolean;
   getShortcutContext?: ((target?: EventTarget | null) => ShortcutMatchContext) | undefined;
   /** Starts a side chat whose unsent draft cites the selection; false keeps the selection. */
   onAskInSideChat?: (citation: AssistantCitation) => boolean;
@@ -55,7 +61,9 @@ export function AssistantSelectionToolbar({
       Parameters<typeof resolveSelectionToolbarPosition>[0],
       "bounds" | "selection" | "anchorLeft"
     >;
-    sourceAnchor: AssistantCitationSourceAnchor;
+    /** `null` for a framed render, whose text the app cannot reach as a range. */
+    sourceAnchor: AssistantCitationSourceAnchor | null;
+    clearSource: () => void;
   } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const citeButtonRef = useRef<HTMLButtonElement>(null);
@@ -193,6 +201,7 @@ export function AssistantSelectionToolbar({
       }
       setSelection({
         sourceAnchor: { source: captured.source, range: captured.range, viewport },
+        clearSource: () => view.getSelection()?.removeAllRanges(),
         citation: {
           version: 1,
           ...threadRef,
@@ -216,16 +225,74 @@ export function AssistantSelectionToolbar({
       onDismiss: clear,
     });
     actionsRef.current = actions;
+    // A framed render reports its own settled selections; the observer above never sees them.
+    const selectInFrame = (event: Event) => {
+      const frameSelection = (event as CustomEvent<AssistantFrameSelection | null>).detail;
+      const source = (event.target as Element).closest<HTMLElement>(
+        "[data-assistant-citation-source]",
+      );
+      const messageId = source?.dataset.assistantCitationSource;
+      const selector =
+        frameSelection &&
+        createAssistantTextSelector(frameSelection.text, frameSelection.start, frameSelection.end);
+      const viewportRect = viewport.getBoundingClientRect();
+      if (
+        !frameSelection ||
+        !messageId ||
+        !selector ||
+        frameSelection.rect.bottom < viewportRect.top ||
+        frameSelection.rect.top > viewportRect.bottom
+      ) {
+        clear();
+        return;
+      }
+      setSelection({
+        sourceAnchor: null,
+        clearSource: frameSelection.clear,
+        citation: { version: 1, ...threadRef, messageId: MessageId.make(messageId), ...selector },
+        placement: {
+          bounds: viewportRect,
+          selection: frameSelection.rect,
+          anchorLeft: frameSelection.rect.left,
+        },
+      });
+    };
+    viewport.addEventListener(ASSISTANT_FRAME_SELECTION_EVENT, selectInFrame);
+    const focusActions = (event: KeyboardEvent) => {
+      const toolbar = toolbarRef.current;
+      if (
+        event.key !== "Tab" ||
+        event.shiftKey ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.isComposing ||
+        event.defaultPrevented ||
+        !toolbar ||
+        toolbar.contains(event.target as Node)
+      ) {
+        return;
+      }
+      const action = toolbar.querySelector<HTMLButtonElement>("button:enabled");
+      if (!action) return;
+      event.preventDefault();
+      event.stopPropagation();
+      action.focus({ preventScroll: true });
+    };
+    // Tab belongs to the foreground chat; a background timeline only follows its selection.
     // Cite belongs to whichever visible timeline owns the selection; Tab stays foreground-only.
     if (!hiddenThread) view.document.addEventListener("keydown", handleKeyDown, true);
+    if (!backgroundThread) view.document.addEventListener("keydown", focusActions, true);
     view.document.addEventListener("selectionchange", actions.selectionChanged);
     return () => {
-      view.document.removeEventListener("keydown", handleKeyDown, true);
+      viewport.removeEventListener(ASSISTANT_FRAME_SELECTION_EVENT, selectInFrame);
+      if (!hiddenThread) view.document.removeEventListener("keydown", handleKeyDown, true);
+      view.document.removeEventListener("keydown", focusActions, true);
       view.document.removeEventListener("selectionchange", actions.selectionChanged);
       actions.dispose();
       actionsRef.current = null;
     };
-  }, [hiddenThread, threadRef, view, viewport]);
+  }, [backgroundThread, hiddenThread, threadRef, view, viewport]);
 
   if (!selection) return null;
   const tooLong = selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
@@ -235,18 +302,19 @@ export function AssistantSelectionToolbar({
   };
   const cite = () => {
     if (tooLong || !onCite?.(selection.citation, selection.sourceAnchor)) return false;
-    view.getSelection()?.removeAllRanges();
+    selection.clearSource();
     dismiss();
     return true;
   };
   const askInSideChat = () => {
     if (tooLong || !onAskInSideChat?.(selection.citation)) return;
-    view.getSelection()?.removeAllRanges();
+    selection.clearSource();
     dismiss();
   };
   const { messageId } = selection.citation;
   const readable = readFromHere?.canRead(messageId) === true;
   const read = () => {
+    if (!selection.sourceAnchor) return;
     const { range } = selection.sourceAnchor;
     readFromHere?.read(messageId, range.startContainer, range.startOffset);
     view.getSelection()?.removeAllRanges();
