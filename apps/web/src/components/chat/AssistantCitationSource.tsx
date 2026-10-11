@@ -227,7 +227,7 @@ function observeAssistantCitationSource(
       ) {
         root.focus({ preventScroll: true });
       }
-      if (!range) {
+      if (!range && root.dataset.assistantCitationOpaque !== "true") {
         toastManager.add({
           type: "warning",
           title: m(msg("The quoted text has changed")),
@@ -361,6 +361,7 @@ export function AssistantCitationSource({
   itemKey,
   request,
   listRef,
+  opaque = false,
   children,
 }: {
   messageId: MessageId;
@@ -368,6 +369,8 @@ export function AssistantCitationSource({
   itemKey: string;
   request: AssistantCitationTarget | null;
   listRef: RefObject<LegendListRef | null>;
+  /** The quoted text lives in a frame, so navigation can only reach the source as a whole. */
+  opaque?: boolean;
   children: ReactNode;
 }) {
   const m = useMessages();
@@ -388,6 +391,7 @@ export function AssistantCitationSource({
       data-assistant-citation-source={messageId}
       data-assistant-citation-environment={threadRef?.environmentId}
       data-assistant-citation-thread={threadRef?.threadId}
+      data-assistant-citation-opaque={opaque ? "true" : undefined}
     >
       {children}
     </div>

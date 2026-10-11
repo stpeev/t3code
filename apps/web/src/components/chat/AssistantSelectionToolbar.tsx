@@ -19,8 +19,11 @@ import {
 import { createPortal } from "react-dom";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import {
+  ASSISTANT_FRAME_SELECTION_EVENT,
   captureAssistantTextSelection,
+  createAssistantTextSelector,
   type AssistantCitationSourceAnchor,
+  type AssistantFrameSelection,
 } from "~/lib/assistantTextSelection";
 import { isEditableFocused } from "~/lib/editableFocus";
 import {
@@ -48,7 +51,10 @@ export function AssistantSelectionToolbar({
   viewport: HTMLElement | null;
   isWorking: boolean;
   threadRef: ScopedThreadRef;
-  onCite?: (citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor) => boolean;
+  onCite?: (
+    citation: AssistantCitation,
+    sourceAnchor: AssistantCitationSourceAnchor | null,
+  ) => boolean;
   getShortcutContext?: ((target?: EventTarget | null) => ShortcutMatchContext) | undefined;
   /** Starts a side chat whose unsent draft cites the selection; false keeps the selection. */
   onAskInSideChat?: (citation: AssistantCitation) => boolean;
@@ -64,7 +70,9 @@ export function AssistantSelectionToolbar({
       Parameters<typeof resolveSelectionToolbarPosition>[0],
       "bounds" | "selection" | "anchorLeft" | "release"
     >;
-    sourceAnchor: AssistantCitationSourceAnchor;
+    /** `null` for a framed render, whose text the app cannot reach as a range. */
+    sourceAnchor: AssistantCitationSourceAnchor | null;
+    clearSource: () => void;
   } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const citeButtonRef = useRef<HTMLButtonElement>(null);
@@ -203,6 +211,7 @@ export function AssistantSelectionToolbar({
       }
       setSelection({
         sourceAnchor: { source: captured.source, range: captured.range, viewport },
+        clearSource: () => view.getSelection()?.removeAllRanges(),
         citation: {
           version: 1,
           ...threadRef,
@@ -227,10 +236,44 @@ export function AssistantSelectionToolbar({
       onDismiss: clear,
     });
     actionsRef.current = actions;
+    // A framed render reports its own settled selections; the observer above never sees them.
+    const selectInFrame = (event: Event) => {
+      const frameSelection = (event as CustomEvent<AssistantFrameSelection | null>).detail;
+      const source = (event.target as Element).closest<HTMLElement>(
+        "[data-assistant-citation-source]",
+      );
+      const messageId = source?.dataset.assistantCitationSource;
+      const selector =
+        frameSelection &&
+        createAssistantTextSelector(frameSelection.text, frameSelection.start, frameSelection.end);
+      const viewportRect = viewport.getBoundingClientRect();
+      if (
+        !frameSelection ||
+        !messageId ||
+        !selector ||
+        frameSelection.rect.bottom < viewportRect.top ||
+        frameSelection.rect.top > viewportRect.bottom
+      ) {
+        clear();
+        return;
+      }
+      setSelection({
+        sourceAnchor: null,
+        clearSource: frameSelection.clear,
+        citation: { version: 1, ...threadRef, messageId: MessageId.make(messageId), ...selector },
+        placement: {
+          bounds: viewportRect,
+          selection: frameSelection.rect,
+          anchorLeft: frameSelection.rect.left,
+        },
+      });
+    };
+    viewport.addEventListener(ASSISTANT_FRAME_SELECTION_EVENT, selectInFrame);
     // Cite belongs to whichever visible timeline owns the selection; Tab stays foreground-only.
     if (!hiddenThread) view.document.addEventListener("keydown", handleKeyDown, true);
     view.document.addEventListener("selectionchange", actions.selectionChanged);
     return () => {
+      viewport.removeEventListener(ASSISTANT_FRAME_SELECTION_EVENT, selectInFrame);
       view.document.removeEventListener("keydown", handleKeyDown, true);
       view.document.removeEventListener("selectionchange", actions.selectionChanged);
       actions.dispose();
@@ -248,6 +291,7 @@ export function AssistantSelectionToolbar({
     let { sourceAnchor } = selection;
     // Keyboard activation reports detail 0. Keep the editor clear of a tapping finger.
     if (
+      sourceAnchor &&
       event.detail > 0 &&
       !("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch")
     ) {
@@ -258,18 +302,19 @@ export function AssistantSelectionToolbar({
       };
     }
     if (tooLong || !onCite?.(selection.citation, sourceAnchor)) return false;
-    view.getSelection()?.removeAllRanges();
+    selection.clearSource();
     dismiss();
     return true;
   };
   const askInSideChat = () => {
     if (tooLong || !onAskInSideChat?.(selection.citation)) return;
-    view.getSelection()?.removeAllRanges();
+    selection.clearSource();
     dismiss();
   };
   const { messageId } = selection.citation;
   const readable = readFromHere?.canRead(messageId) === true;
   const read = () => {
+    if (!selection.sourceAnchor) return;
     const { range } = selection.sourceAnchor;
     readFromHere?.read(messageId, range.startContainer, range.startOffset);
     view.getSelection()?.removeAllRanges();
