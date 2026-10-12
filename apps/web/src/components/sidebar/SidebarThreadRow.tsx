@@ -85,6 +85,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import { vcsEnvironment, vcsBranchRevalidation } from "../../state/vcs";
+import { useThreadPipelineStageLabels } from "../../state/pipelines";
 import { useSidebarLinkedIssueState } from "../../state/issues";
 import { useEnvironmentQuery } from "../../state/query";
 import { threadEnvironment } from "../../state/threads";
@@ -157,6 +158,7 @@ import {
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
+
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
@@ -810,6 +812,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
+
   const canTriageThread = !useEnvironmentScopeDenied(
     thread.environmentId,
     AuthOrchestrationOperateScope,
@@ -818,6 +821,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     threadEnvironment.pendingSyncAtom(thread.environmentId),
     (threads) => threads.has(thread.id),
   );
+  const pipelineStage = useThreadPipelineStageLabels(threadRef);
   const { leaseLiveStatus: leased, rowRef: leaseRowRef } = useSidebarRowSubscriptionLease(
     props.isActive,
   );
@@ -1199,6 +1203,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
+    pipelineStage: pipelineStage?.spoken ?? null,
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1291,6 +1296,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         side="right"
       />
     ) : null;
+
   const firstIssue = thread.issues?.[0];
   const issueCount = thread.issues?.length ?? 0;
   const issueState = useSidebarLinkedIssueState(
@@ -1342,6 +1348,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       />
     </ThreadLinkBadge>
   ) : null;
+
   const terminalStatusIcon = (
     <ThreadTerminalStatusButton
       threadRef={threadRef}
@@ -1760,6 +1767,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 // Lines titles up with the folder name, past its chevron and icon.
                 inFolder && "ps-9",
               )}
+
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
               onPointerLeave={intentPrefetch.onPointerLeave}
@@ -2160,6 +2168,7 @@ const scrollHighlightedResultIntoView = (node: HTMLLIElement | null) => {
 
 export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   isSettled: boolean;
+  settlementSupported: boolean;
   thread: SidebarThreadSummary;
   project: EnvironmentProject | null;
   projectDisplayName: string | null;
@@ -2180,8 +2189,10 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     position: { x: number; y: number },
     source: ContextMenuSource,
   ) => void;
+  onUnsettle: (threadRef: ScopedThreadRef) => void;
   onFileDropThreads: (threadRef: ScopedThreadRef, files: File[]) => void;
 }) {
+  const gt = useGT();
   const messages = useMessages();
   const thread =
     useThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ?? props.thread;
@@ -2254,11 +2265,12 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     },
     addFolders: () => {},
   });
+  const showUnsettle = props.isSettled && props.settlementSupported;
   return (
     <li
       ref={props.isHighlighted ? scrollHighlightedResultIntoView : undefined}
       role="presentation"
-      className="list-none"
+      className="group/search-result relative list-none"
       {...fileDropHandlers}
     >
       <ThreadHoverCardTrigger
@@ -2335,6 +2347,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
           <span className="flex min-w-0 items-center gap-2.5">
             <span
               ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
+
               className={cn(
                 "min-w-0 flex-1 truncate",
                 props.isSettled ? "font-normal" : "font-medium",
@@ -2373,6 +2386,23 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
           ) : null}
         </span>
       </ThreadHoverCardTrigger>
+      {showUnsettle ? (
+        <SharedTooltipTrigger
+          render={
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={gt("Un-settle thread")}
+              onClick={() => props.onUnsettle(threadRef)}
+              className="pointer-events-none absolute top-1 right-1.5 inline-flex h-5 cursor-pointer items-center rounded-md px-1.5 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-any-hover/search-result:pointer-events-auto group-any-hover/search-result:opacity-100"
+            />
+          }
+          label={gt("Un-settle thread")}
+          side="top"
+        >
+          <Undo2Icon className="mb-px size-3.5" />
+        </SharedTooltipTrigger>
+      ) : null}
     </li>
   );
 });
