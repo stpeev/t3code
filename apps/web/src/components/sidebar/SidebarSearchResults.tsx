@@ -120,6 +120,7 @@ export function SidebarThreadSearchResults({
   onHighlight: RowProps["onHighlight"];
   onSelect: RowProps["onSelect"];
   onContextMenu: RowProps["onContextMenu"];
+  onUnsettle: RowProps["onUnsettle"];
   onFileDropThreads: RowProps["onFileDropThreads"];
 }) {
   const gt = useGT();
@@ -172,6 +173,7 @@ export function SidebarThreadSearchResults({
             onHighlight={props.onHighlight}
             onSelect={props.onSelect}
             onContextMenu={props.onContextMenu}
+            onUnsettle={props.onUnsettle}
             onFileDropThreads={props.onFileDropThreads}
           />
         );
