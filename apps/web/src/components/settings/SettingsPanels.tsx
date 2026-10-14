@@ -27,8 +27,8 @@ import {
   type QuitConfirmationMode,
   SidebarProjectSortOrder,
   ScreenReaderAnnouncements,
-  ToolCallVisibility,
   ToastPosition,
+  ToolCallVisibility,
 } from "@t3tools/contracts/settings";
 import {
   managedUpdatesDenial,
@@ -74,6 +74,7 @@ import { scopedIdleCompaction } from "./scopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
+import { SubagentModelSettings } from "./SubagentModelSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
@@ -170,10 +171,10 @@ const TIMESTAMP_FORMAT_LABELS = {
 };
 
 const TOAST_POSITION_LABELS: Record<ToastPosition, string | Msg> = {
-  "top-left": msg("Top left"),
-  "top-right": msg("Top right"),
-  "bottom-left": msg("Bottom left"),
-  "bottom-right": msg("Bottom right"),
+  "top-left": msg({ context: "toast position" })`Top left`,
+  "top-right": msg({ context: "toast position" })`Top right`,
+  "bottom-left": msg({ context: "toast position" })`Bottom left`,
+  "bottom-right": msg({ context: "toast position" })`Bottom right`,
 };
 const isToastPosition = Schema.is(ToastPosition);
 
@@ -609,11 +610,17 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Diff whitespace changes`]
       : []),
     ...(settings.diffLayout !== DEFAULT_UNIFIED_SETTINGS.diffLayout ? [gt`Diff layout`] : []),
+    ...(settings.diffCollapseRemovedLines !== DEFAULT_UNIFIED_SETTINGS.diffCollapseRemovedLines
+      ? [gt`Collapse removed lines`]
+      : []),
     ...(settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled
       ? [gt`Open subagents, pull requests, and changes panels proactively`]
       : []),
     ...(settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu
       ? [gt`Show skills in slash menu`]
+      : []),
+    ...(settings.foldCompletedTurns !== DEFAULT_UNIFIED_SETTINGS.foldCompletedTurns
+      ? [gt`Fold finished turns`]
       : []),
     ...(settings.composerRichTextEnabled !== DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled
       ? [gt`Rich text composer`]
@@ -754,8 +761,10 @@ export function useSettingsRestore(onRestored?: () => void) {
       diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
       diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
       diffLayout: DEFAULT_UNIFIED_SETTINGS.diffLayout,
+      diffCollapseRemovedLines: DEFAULT_UNIFIED_SETTINGS.diffCollapseRemovedLines,
       proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
       showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
+      foldCompletedTurns: DEFAULT_UNIFIED_SETTINGS.foldCompletedTurns,
       composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
       sendShortcut: DEFAULT_UNIFIED_SETTINGS.sendShortcut,
       followUpBehavior: DEFAULT_UNIFIED_SETTINGS.followUpBehavior,
@@ -1253,12 +1262,12 @@ export function GeneralSettingsPanel() {
           }
         />
         <SettingsRow
-          {...searchableSetting("toast-position")}
-          description="Choose the corner of the window where notifications and other toasts appear."
+          {...setting("toast-position")}
+          description={gt`Choose the corner of the window where notifications and other toasts appear.`}
           resetAction={
             settings.toastPosition !== DEFAULT_UNIFIED_SETTINGS.toastPosition ? (
               <SettingResetButton
-                label="notification position"
+                ariaLabel={gt`Reset notification position to default`}
                 onClick={() =>
                   updateSettings({ toastPosition: DEFAULT_UNIFIED_SETTINGS.toastPosition })
                 }
@@ -1276,16 +1285,16 @@ export function GeneralSettingsPanel() {
                 <SelectTrigger
                   size="sm"
                   className="w-full min-w-0"
-                  aria-label="Notification position"
+                  aria-label={gt`Notification position`}
                 >
-                  <SelectValue>{TOAST_POSITION_LABELS[settings.toastPosition]}</SelectValue>
+                  <SelectValue>{m(TOAST_POSITION_LABELS[settings.toastPosition])}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
-                  {Object.entries(TOAST_POSITION_LABELS).map(([value, label]) => (
+                  {ToastPosition.literals.map((value) => (
                     <SelectItem key={value} value={value}>
                       {value === DEFAULT_UNIFIED_SETTINGS.toastPosition
-                        ? `${label} (default)`
-                        : label}
+                        ? gt`${{ label: m(TOAST_POSITION_LABELS[value]) }} (default)`
+                        : m(TOAST_POSITION_LABELS[value])}
                     </SelectItem>
                   ))}
                 </SelectPopup>
@@ -1293,10 +1302,9 @@ export function GeneralSettingsPanel() {
             </div>
           }
         />
-
         <SettingsRow
-          {...searchableSetting("time-format")}
-          description="System default follows your browser or OS clock preference."
+          {...setting("time-format")}
+          description={<T>System default follows your browser or OS clock preference.</T>}
           resetAction={
             settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
               <SettingResetButton
@@ -1827,6 +1835,57 @@ export function DiffsSettingsPanel() {
           }
         />
         <SettingsRow
+          {...setting("collapse-removed-lines")}
+          description={gt`In the stacked layout, fold each run of removed lines into a bar and show more surrounding code.`}
+          resetAction={
+            settings.diffCollapseRemovedLines !==
+            DEFAULT_UNIFIED_SETTINGS.diffCollapseRemovedLines ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset collapse removed lines to default`}
+                onClick={() =>
+                  updateSettings({
+                    diffCollapseRemovedLines: DEFAULT_UNIFIED_SETTINGS.diffCollapseRemovedLines,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.diffCollapseRemovedLines}
+              onCheckedChange={(checked) =>
+                updateSettings({ diffCollapseRemovedLines: Boolean(checked) })
+              }
+              aria-label={gt`Collapse removed lines`}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("fold-completed-turns")}
+          description={gt`Hide the tool calls and commands of a finished turn behind a "Worked for" row above its reply.`}
+          resetAction={
+            settings.foldCompletedTurns !== DEFAULT_UNIFIED_SETTINGS.foldCompletedTurns ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset fold finished turns to default`}
+                onClick={() =>
+                  updateSettings({
+                    foldCompletedTurns: DEFAULT_UNIFIED_SETTINGS.foldCompletedTurns,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.foldCompletedTurns}
+              onCheckedChange={(checked) =>
+                updateSettings({ foldCompletedTurns: Boolean(checked) })
+              }
+              aria-label={gt`Fold finished turns`}
+            />
+          }
+        />
+        <SettingsRow
           {...setting("hide-whitespace-changes")}
           description={gt`Set whether the diff panel ignores whitespace-only edits by default.`}
           resetAction={
@@ -2130,6 +2189,7 @@ export function ThreadsSettingsPanel() {
       </SettingsSection>
 
       <ProjectDefaultsSettings category="general" />
+      <SubagentModelSettings />
 
       {!isProjectScope ? (
         <SettingsSection id="snooze" title={gt`Snooze`}>
