@@ -1409,6 +1409,8 @@ function separateSubagentWakeRunIds(
 }
 
 function deriveTurnFolds(input: {
+  /** The user's "Fold finished turns" setting; off leaves every turn's work inline. */
+  enabled: boolean;
   timelineEntries: ReadonlyArray<TimelineEntry>;
   turnGroups?: ReturnType<typeof groupTimelineEntriesByTurn>;
   terminalAssistantMessageIds: ReadonlySet<string>;
@@ -1419,6 +1421,7 @@ function deriveTurnFolds(input: {
   retainedAssistantReplyEntryIds: ReadonlySet<string>;
   resolve: MessageResolver;
 }): ReadonlyMap<string, TurnFold> {
+  if (!input.enabled) return new Map();
   const interruptedRunIds = new Set<RunId>();
   // Interrupt events stay out of turn groups, but a stopped turn ran until its stop landed.
   const stoppedAtByRunId = new Map<RunId, string>();
@@ -1903,19 +1906,7 @@ function timelineRowEntries(
   return withoutSubagentDelegationRows(settleSupersededReasoning(shown));
 }
 
-function deriveTimelineTurnFolds(
-  input: Pick<
-    MessagesTimelineRowsInput,
-    | "timelineEntries"
-    | "latestRun"
-    | "isWorking"
-    | "runlessWorkActive"
-    | "runningRunId"
-    | "toolCallVisibility"
-    | "revealedMessageId"
-  >,
-  m: M,
-) {
+function deriveTimelineTurnFolds(input: TimelineTurnFoldsInput, m: M) {
   if (input.toolCallVisibility === "zen") return new Map<string, TurnFold>();
   const timelineEntries = timelineRowEntries(input);
   const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
@@ -1925,6 +1916,7 @@ function deriveTimelineTurnFolds(
     isWorking: input.isWorking,
   });
   return deriveTurnFolds({
+    enabled: input.foldCompletedTurns !== false,
     timelineEntries,
     terminalAssistantMessageIds: deriveTerminalAssistantMessageIds(timelineEntries),
     latestRun: input.latestRun ?? null,
@@ -1956,6 +1948,8 @@ export function deriveMessagesTimelineRows(
     isWorking: boolean;
     /** Native subagent work has no app run; runless entries form the live response. */
     runlessWorkActive?: boolean;
+    /** Defaults to folding; false leaves finished turns' work inline. */
+    foldCompletedTurns?: boolean;
     activeTurnStartedAt?: string | null;
     turnDiffSummaries: ReadonlyArray<TurnDiffSummary>;
     supportsConversationRollback: boolean;
@@ -1982,6 +1976,9 @@ export function deriveMessagesTimelineRows(
       input.pendingApprovalRequestIds?.has(item.requestId) === true
     );
   };
+  // An unanswered question stays out of collapsed work groups so its options remain readable.
+  const isPendingUserInputQuestion = (entry: WorkLogEntry) =>
+    entry.itemType === "user_input_request" && entry.questionAnswer === undefined;
   const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
   const revertTurnCountByUserMessageId = input.supportsConversationRollback
     ? deriveRevertTurnCountByUserMessageId({
@@ -2025,6 +2022,7 @@ export function deriveMessagesTimelineRows(
     turnGroups === null
       ? new Map<string, TurnFold>()
       : deriveTurnFolds({
+          enabled: input.foldCompletedTurns !== false,
           timelineEntries: timelineEntries,
           turnGroups,
           terminalAssistantMessageIds,
@@ -2184,6 +2182,7 @@ export function deriveMessagesTimelineRows(
         isStandaloneNotification(entry.entry) ||
         entry.entry.itemType === "todo_list" ||
         entry.entry.questionAnswer !== undefined ||
+        isPendingUserInputQuestion(entry.entry) ||
         isPendingApproval(entry.entry) ||
         !runIdIsActiveResponse(entry.entry.runId) ||
         entry.entry.sourceActivityKind === "context-compaction" ||
@@ -2524,7 +2523,8 @@ export function deriveMessagesTimelineRows(
         timelineEntry.entry.itemType === "system_notice" ||
         isStandaloneNotification(timelineEntry.entry) ||
         timelineEntry.entry.itemType === "todo_list" ||
-        timelineEntry.entry.questionAnswer !== undefined
+        timelineEntry.entry.questionAnswer !== undefined ||
+        isPendingUserInputQuestion(timelineEntry.entry)
       ) {
         nextRows.push({
           kind: "work",
@@ -2554,6 +2554,7 @@ export function deriveMessagesTimelineRows(
             isStandaloneNotification(nextEntry.entry) ||
             nextEntry.entry.itemType === "todo_list" ||
             nextEntry.entry.questionAnswer !== undefined ||
+            isPendingUserInputQuestion(nextEntry.entry) ||
             isPendingApproval(nextEntry.entry) ||
             activeWorkEntryIds.has(nextEntry.id) ||
             collapsedEntryIds.has(nextEntry.id) ||
@@ -3038,6 +3039,17 @@ function attachCreatedThreadSummaries(
 const WORKTREE_SETUP_ROW_ID = "worktree-setup-row";
 
 export type MessagesTimelineRowsInput = Parameters<typeof deriveMessagesTimelineRows>[0];
+type TimelineTurnFoldsInput = Pick<
+  MessagesTimelineRowsInput,
+  | "timelineEntries"
+  | "latestRun"
+  | "isWorking"
+  | "runlessWorkActive"
+  | "runningRunId"
+  | "foldCompletedTurns"
+  | "toolCallVisibility"
+  | "revealedMessageId"
+>;
 
 interface MessagesTimelineRowsProjection {
   readonly input: MessagesTimelineRowsInput;
@@ -3049,16 +3061,7 @@ interface MessagesTimelineRowsProjection {
  * keys, so the entry's own run id is not enough to open them.
  */
 export function timelineTurnFoldRunIdsByEntryId(
-  input: Pick<
-    MessagesTimelineRowsInput,
-    | "timelineEntries"
-    | "latestRun"
-    | "isWorking"
-    | "runlessWorkActive"
-    | "runningRunId"
-    | "toolCallVisibility"
-    | "revealedMessageId"
-  >,
+  input: TimelineTurnFoldsInput,
   m: M,
 ): ReadonlyMap<string, RunId> {
   const byEntryId = new Map<string, RunId>();

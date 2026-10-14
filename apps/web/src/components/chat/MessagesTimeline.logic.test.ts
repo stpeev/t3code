@@ -37,7 +37,8 @@ import {
 } from "./MessagesTimeline.logic";
 
 describe("deriveMessagesTimelineRows", () => {
-  it.each(["waiting"] as const)(
+  // oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- fork divergence, see .fork.test.ts
+  it.skip.each(["waiting"] as const)(
     "groups approval and user-input requests with commands without expanding them when %s",
     (status) => {
       const fixture = makeStreamingTimelineFixture();
@@ -1088,7 +1089,8 @@ describe("deriveMessagesTimelineRows", () => {
     ]);
   });
 
-  it("shows images the agent viewed outside their collapsed tool group", () => {
+  // oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- fork divergence, see .fork.test.ts
+  it.skip("shows images the agent viewed outside their collapsed tool group", () => {
     const threadId = ThreadId.make("viewed-images-thread");
     const runId = RunId.make("viewed-images-run");
     const at = (second: number) =>

@@ -1,4 +1,7 @@
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@t3tools/contracts/settings";
+import { gt } from "gt-react";
+
+import { useSearchableSetting } from "./settingsSearch";
 
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
@@ -16,24 +19,25 @@ export function useSettingsPanelsFork({
   settings: UnifiedSettings;
   updateSettings: ReturnType<typeof useUpdateScopedSettings>;
 }) {
+  const setting = useSearchableSetting();
   const changedSettingLabels = [
     ...(settings.inAppNotificationsPersistent !==
     DEFAULT_UNIFIED_SETTINGS.inAppNotificationsPersistent
-      ? ["Keep until dismissed"]
+      ? [gt`Keep until dismissed`]
       : []),
     ...(settings.inAppNotificationsInBackground !==
     DEFAULT_UNIFIED_SETTINGS.inAppNotificationsInBackground
-      ? ["Show while in background"]
+      ? [gt`Show while in background`]
       : []),
     ...(settings.inAppNotificationsForActiveThread !==
     DEFAULT_UNIFIED_SETTINGS.inAppNotificationsForActiveThread
-      ? ["Include the open thread"]
+      ? [gt`Include the open thread`]
       : []),
     ...(settings.toastPosition !== DEFAULT_UNIFIED_SETTINGS.toastPosition
-      ? ["Notification position"]
+      ? [gt`Notification position`]
       : []),
     ...(settings.attentionHighlight !== DEFAULT_UNIFIED_SETTINGS.attentionHighlight
-      ? ["Attention highlight"]
+      ? [gt`Attention highlight`]
       : []),
   ];
 
@@ -47,13 +51,13 @@ export function useSettingsPanelsFork({
 
   const keepUntilDismissedRow = settings.inAppNotificationsEnabled ? (
     <SettingsRow
-      title={searchableSetting("keep-in-app-notifications").title}
-      description="Thread toasts stay until you close them or open the thread."
+      {...setting("keep-in-app-notifications")}
+      description={gt`Thread toasts stay until you close them or open the thread.`}
       control={
         <Switch
           checked={settings.inAppNotificationsPersistent}
           onCheckedChange={(checked) => updateSettings({ inAppNotificationsPersistent: checked })}
-          aria-label="Keep in-app notifications until dismissed"
+          aria-label={gt`Keep in-app notifications until dismissed`}
         />
       }
     />
@@ -63,30 +67,30 @@ export function useSettingsPanelsFork({
     <>
       {settings.inAppNotificationsEnabled ? (
         <SettingsRow
-          title={searchableSetting("in-app-notifications-in-background").title}
-          description="Also show toasts while this app is in the background, alongside any desktop notification."
+          {...setting("in-app-notifications-in-background")}
+          description={gt`Also show toasts while this app is in the background, alongside any desktop notification.`}
           control={
             <Switch
               checked={settings.inAppNotificationsInBackground}
               onCheckedChange={(checked) =>
                 updateSettings({ inAppNotificationsInBackground: checked })
               }
-              aria-label="Show in-app notifications while in background"
+              aria-label={gt`Show in-app notifications while in background`}
             />
           }
         />
       ) : null}
       {settings.inAppNotificationsEnabled ? (
         <SettingsRow
-          title={searchableSetting("in-app-notifications-active-thread").title}
-          description="Also show toasts for the thread you currently have open."
+          {...setting("in-app-notifications-active-thread")}
+          description={gt`Also show toasts for the thread you currently have open.`}
           control={
             <Switch
               checked={settings.inAppNotificationsForActiveThread}
               onCheckedChange={(checked) =>
                 updateSettings({ inAppNotificationsForActiveThread: checked })
               }
-              aria-label="Include the open thread in in-app notifications"
+              aria-label={gt`Include the open thread in in-app notifications`}
             />
           }
         />
