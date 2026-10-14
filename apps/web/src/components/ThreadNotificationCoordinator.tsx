@@ -26,6 +26,7 @@ import {
   ShieldQuestionIcon,
 } from "lucide-react";
 import { isAppFocused } from "../rightPanelPopoutWindow.fork";
+import * as ClientTracer from "../observability/clientTracer";
 
 import {
   getClientSettings,
@@ -460,13 +461,13 @@ export function startThreadNotifications(
     const mainWindowFocused = document.visibilityState === "visible" && document.hasFocus();
     const active = activeThread();
     const isActiveThread = active.environmentId === environmentId && active.threadId === thread.id;
-    if (
+    const showToast =
       inAppNotificationsEnabled &&
       (appFocused || inAppNotificationsInBackground) &&
       (!isActiveThread || inAppNotificationsForActiveThread) &&
       // The main window has only a placeholder for a popped-out thread.
-      (!isOnScreen(environmentId, thread) || isThreadPoppedOut(threadRef))
-    ) {
+      (!isOnScreen(environmentId, thread) || isThreadPoppedOut(threadRef));
+    if (showToast) {
       const toastId = threadToastId(environmentId, thread.id);
       const toastKey = threadKey(threadRef);
       openToasts.set(toastKey, { kind, toastId });
@@ -519,26 +520,57 @@ export function startThreadNotifications(
         },
       });
     }
-    if (!hasDesktopNotifications(mode) || appFocused) return;
-    const input = {
-      tag: threadNotificationTag(environmentId, thread.id),
-      environmentId,
-      threadId: thread.id,
-      sideChatParentId: thread.lineage.sideChat ? thread.lineage.parentThreadId : null,
-      title,
-      body,
-      visitedAtMs: thread.lastVisitedAt ? visitedAtMs(thread) : null,
-      completion: kind === "completion",
-    };
-    if (!nativeNotifications) return presentBrowserNotification(input);
-    const native = { ...input, id: randomUUID(), body: input.body.slice(0, 1024) };
-    trackNotification(native, nativeHandle(native.id));
-    void nativeNotifications
-      .show(native)
-      .then((accepted) => {
-        if (!accepted) fallback(native);
-      })
-      .catch(() => fallback(native));
+    let desktop = !hasDesktopNotifications(mode)
+      ? "disabled"
+      : appFocused
+        ? "app-focused"
+        : nativeNotifications
+          ? "sent"
+          : typeof Notification === "undefined"
+            ? "unsupported"
+            : Notification.permission !== "granted"
+              ? `permission-${Notification.permission}`
+              : "sent";
+    if (desktop === "sent") {
+      const input = {
+        tag: threadNotificationTag(environmentId, thread.id),
+        environmentId,
+        threadId: thread.id,
+        sideChatParentId: thread.lineage.sideChat ? thread.lineage.parentThreadId : null,
+        title,
+        body,
+        visitedAtMs: thread.lastVisitedAt ? visitedAtMs(thread) : null,
+        completion: kind === "completion",
+      };
+      try {
+        if (!nativeNotifications) {
+          presentBrowserNotification(input);
+        } else {
+          const native = { ...input, id: randomUUID(), body: input.body.slice(0, 1024) };
+          trackNotification(native, nativeHandle(native.id));
+          void nativeNotifications
+            .show(native)
+            .then((accepted) => {
+              if (!accepted) fallback(native);
+            })
+            .catch(() => fallback(native));
+        }
+      } catch {
+        desktop = "rejected";
+      }
+    }
+    ClientTracer.recordEvent("web.threadNotification", {
+      "environment.id": environmentId,
+      "thread.id": thread.id,
+      "run.id": thread.latestRun?.runId ?? null,
+      "thread.status": status,
+      "thread.active": isActiveThread,
+      "app.focused": appFocused,
+      "notification.kind": kind,
+      "notification.mode": mode,
+      "notification.toast": showToast,
+      "notification.desktop": desktop,
+    });
   };
 
   function reconcileNativeNotifications(environmentId: EnvironmentId, entry: WatchedEnvironment) {
