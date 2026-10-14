@@ -780,6 +780,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       ? timelineEntryRunId(firstWork)
       : null;
   const cutOffRun = runsProp.find((run) => run.id === cutOffRunId && run.completedAt !== null);
+  const foldCompletedTurns = useClientSettings((settings) => settings.foldCompletedTurns);
   const rawRows = useIncrementalTimelineRows(`${listIdentityKey}\0${workspaceRoot ?? ""}`, {
     timelineEntries,
     pendingApprovalRequestIds,
@@ -792,6 +793,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     expandedWorkGroupIds: paintedExpandedWorkGroupIds,
     isWorking,
     runlessWorkActive,
+    foldCompletedTurns,
     activeTurnStartedAt,
     turnDiffSummaries,
     supportsConversationRollback,
