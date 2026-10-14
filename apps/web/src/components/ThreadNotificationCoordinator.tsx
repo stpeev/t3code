@@ -20,6 +20,7 @@ import {
   ShieldQuestionIcon,
 } from "lucide-react";
 import { isAppFocused } from "../rightPanelPopoutWindow";
+import * as ClientTracer from "../observability/clientTracer";
 
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { isWindowsPlatform } from "../lib/utils";
@@ -228,15 +229,15 @@ export function startThreadNotifications(
     const appFocused = isAppFocused();
     const mainWindowFocused = document.visibilityState === "visible" && document.hasFocus();
     const isActiveThread = active.environmentId === environmentId && active.threadId === thread.id;
-    if (
+    const showToast =
       inAppNotificationsEnabled &&
       (appFocused || inAppNotificationsInBackground) &&
       (!isActiveThread || inAppNotificationsForActiveThread) &&
       // The main window has only a placeholder for a popped-out thread.
       (active.environmentId !== environmentId ||
         active.threadId !== thread.id ||
-        isThreadPoppedOut(threadRef))
-    ) {
+        isThreadPoppedOut(threadRef));
+    if (showToast) {
       const toastId = threadToastId(environmentId, thread.id);
       openToasts.set(toastId, kind);
       toastManager.add({
@@ -291,40 +292,57 @@ export function startThreadNotifications(
         },
       });
     }
-    if (
-      !hasDesktopNotifications(mode) ||
-      appFocused ||
-      typeof Notification === "undefined" ||
-      Notification.permission !== "granted"
-    )
-      return;
+    let desktop = !hasDesktopNotifications(mode)
+      ? "disabled"
+      : appFocused
+        ? "app-focused"
+        : typeof Notification === "undefined"
+          ? "unsupported"
+          : Notification.permission !== "granted"
+            ? `permission-${Notification.permission}`
+            : "sent";
     const windows = isWindowsPlatform(navigator.platform);
     const tag = threadNotificationTag(environmentId, thread.id);
-    try {
-      const notification = new Notification(title, {
-        body,
-        // Windows closes a toast that reuses a tag as soon as it shows, so its click never fires;
-        // trackNotification closes the thread's previous one instead.
-        tag: windows ? `${tag}-${(notificationSequence += 1)}` : tag,
-        silent: true,
-        // Windows drops clicks after a toast moves into Notification Center.
-        requireInteraction: kind === "completion" && windows,
-      });
-      trackNotification(environmentId, thread, notification);
-      notification.addEventListener("click", () => {
-        notification.close();
-        closeThreadToast(environmentId, thread.id);
-        if (revealThreadPopout(threadRef)) return;
-        window.focus();
-        void window.desktopBridge?.revealWindow().catch(() => undefined);
-        void router.navigate({
-          to: "/$environmentId/$threadId",
-          params: { environmentId, threadId: thread.id },
+    if (desktop === "sent") {
+      try {
+        const notification = new Notification(title, {
+          body,
+          // Windows closes a toast that reuses a tag as soon as it shows, so its click never fires;
+          // trackNotification closes the thread's previous one instead.
+          tag: windows ? `${tag}-${(notificationSequence += 1)}` : tag,
+          silent: true,
+          // Windows drops clicks after a toast moves into Notification Center.
+          requireInteraction: kind === "completion" && windows,
         });
-      });
-    } catch {
-      // Some browsers expose Notification but reject desktop presentation.
+        trackNotification(environmentId, thread, notification);
+        notification.addEventListener("click", () => {
+          notification.close();
+          closeThreadToast(environmentId, thread.id);
+          if (revealThreadPopout(threadRef)) return;
+          window.focus();
+          void window.desktopBridge?.revealWindow().catch(() => undefined);
+          void router.navigate({
+            to: "/$environmentId/$threadId",
+            params: { environmentId, threadId: thread.id },
+          });
+        });
+      } catch {
+        // Some browsers expose Notification but reject desktop presentation.
+        desktop = "rejected";
+      }
     }
+    ClientTracer.recordEvent("web.threadNotification", {
+      "environment.id": environmentId,
+      "thread.id": thread.id,
+      "run.id": thread.latestRun?.runId ?? null,
+      "thread.status": status,
+      "thread.active": isActiveThread,
+      "app.focused": appFocused,
+      "notification.kind": kind,
+      "notification.mode": mode,
+      "notification.toast": showToast,
+      "notification.desktop": desktop,
+    });
   };
 
   const observeThreads = (
