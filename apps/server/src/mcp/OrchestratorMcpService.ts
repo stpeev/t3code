@@ -31,7 +31,9 @@ import {
   type OrchestratorMcpScheduledTask,
   type OrchestratorMcpScheduleTaskInput,
   type OrchestratorMcpScheduleTaskResult,
+  type OrchestratorMcpRoleModel,
   type OrchestratorMcpTarget,
+  OrchestratorMcpTaskRole,
   type OrchestratorMcpTaskCancelInput,
   type OrchestratorMcpTaskCancelResult,
   type OrchestratorMcpUpdateScheduledTaskInput,
@@ -61,6 +63,7 @@ import {
   scheduledTaskThreadMode,
   type ServerProvider,
   type ServerProviderModel,
+  SUBAGENT_MODEL_SELECTION_SETTING_KEY_BY_ROLE,
   ThreadId,
   isOrchestrationV2WorkActive,
   latestProviderTurnForAttempt,
@@ -422,23 +425,6 @@ const advertisedModel = (provider: ServerProvider, model: string) =>
   provider.models.find((candidate) =>
     candidate.aliases?.some((alias) => alias.toLowerCase() === model.toLowerCase()),
   );
-
-/** Antigravity 1.3 IDs append the thinking level (`gemini-3.8-flash-high`); the agent still accepts them. */
-function antigravitySuffixedModel(provider: ServerProvider, model: string) {
-  if (provider.driver !== "antigravity" || advertisedModel(provider, model)) return;
-  const separator = model.lastIndexOf("-");
-  if (separator === -1) return;
-  const family = model.slice(0, separator);
-  const value = model.slice(separator + 1);
-  const thinking = provider.models
-    .find((candidate) => candidate.slug === family)
-    ?.capabilities?.optionDescriptors?.find(
-      (descriptor) => descriptor.type === "select" && descriptor.role === "reasoning",
-    );
-  if (thinking?.type === "select" && thinking.options.some((choice) => choice.id === value)) {
-    return { model: family, thinking: { id: thinking.id, value } };
-  }
-}
 
 /** A folder's own provider config can add models that only its workspace snapshot lists. */
 export const withWorkspaceModels = (
@@ -1621,27 +1607,6 @@ const make = Effect.gen(function* () {
       : Effect.void;
   };
 
-  // A background subagent keeps calling tools after the run that started it settles. Its
-  // delegations join that latest run, whose completion cohort wakes the thread once they finish.
-  const backgroundSubagentRun = Effect.fn("OrchestratorMcpService.backgroundSubagentRun")(
-    function* (scope: McpInvocationScope, threadId: ThreadId) {
-      const shell = yield* threadManagement
-        .getThreadShell(threadId)
-        .pipe(Effect.mapError(threadManagementFailure));
-      if (
-        shell?.activeRunId !== null ||
-        shell.latestRunId === null ||
-        !isLiveCallerShell(shell, scope.thread?.providerInstanceId)
-      ) {
-        return undefined;
-      }
-      const { runs } = yield* loadThreadRecords(threadId, ["runs"], {
-        runIds: [shell.latestRunId],
-      });
-      return runs[0];
-    },
-  );
-
   const loadReadableThread = Effect.fn("OrchestratorMcpService.loadReadableThread")(function* (
     scope: McpInvocationScope,
     threadId: ThreadId,
@@ -1696,6 +1661,23 @@ const make = Effect.gen(function* () {
 
   const loadProviders = providerRegistry.getProviders;
 
+  const loadOrchestrationCapableInstanceIds = () =>
+    providerAdapters.list().pipe(Effect.map((instanceIds) => new Set(instanceIds)));
+
+  /** Background agents miss foreground-only health probes; re-probe once before refusing. */
+  const assertTargetEnabledForProject = (
+    parent: Pick<OrchestrationV2ThreadProjection, "thread">,
+    commandId: CommandId,
+    target: ResolvedTarget,
+  ) =>
+    threadManagement
+      .assertProviderInstanceEnabled({
+        projectId: parent.thread.projectId,
+        commandId,
+        instanceId: target.modelSelection.instanceId,
+      })
+      .pipe(Effect.mapError(threadManagementFailure));
+
   /** The folder the composer's model picker scans for this thread. */
   const parentWorkspaceCwd = (parent: Pick<OrchestrationV2ThreadProjection, "thread">) =>
     parent.thread.worktreePath
@@ -1716,25 +1698,8 @@ const make = Effect.gen(function* () {
         ),
       );
 
-  const loadOrchestrationCapableInstanceIds = () =>
-    providerAdapters.list().pipe(Effect.map((instanceIds) => new Set(instanceIds)));
-
-  /** Background agents miss foreground-only health probes; re-probe once before refusing. */
-  const assertTargetEnabledForProject = (
-    parent: Pick<OrchestrationV2ThreadProjection, "thread">,
-    commandId: CommandId,
-    target: ResolvedTarget,
-  ) =>
-    threadManagement
-      .assertProviderInstanceEnabled({
-        projectId: parent.thread.projectId,
-        commandId,
-        instanceId: target.modelSelection.instanceId,
-      })
-      .pipe(Effect.mapError(threadManagementFailure));
-
   const resolveTargetRechecking = (
-    input: Parameters<typeof resolveTarget>[0] & { readonly cwd: string | undefined },
+    input: Parameters<typeof resolveTarget>[0] & { readonly cwd?: string | undefined },
   ) => {
     const instanceId =
       input.target?.providerInstanceId ??
@@ -1849,10 +1814,7 @@ const make = Effect.gen(function* () {
 
     const inheritedSelection = input.parent.thread.modelSelection;
     const requestedModel = input.target?.model;
-    const antigravityTarget =
-      requestedModel === undefined ? undefined : antigravitySuffixedModel(provider, requestedModel);
     const model =
-      antigravityTarget?.model ??
       requestedModel ??
       (instanceId === inheritedSelection.instanceId
         ? inheritedSelection.model
@@ -1863,7 +1825,7 @@ const make = Effect.gen(function* () {
         `Provider ${instanceId} has no model available for inheritance.`,
       );
     }
-    if (requestedModel !== undefined) yield* requireAdvertisedModel(provider, model);
+    if (requestedModel !== undefined) yield* requireAdvertisedModel(provider, requestedModel);
     const advertised = advertisedModel(provider, model);
     const descriptors = advertised?.capabilities?.optionDescriptors;
     const requestedOptions = yield* validateModelOptions(provider, model, input.target?.options);
@@ -1889,17 +1851,14 @@ const make = Effect.gen(function* () {
           descriptors,
         )
       : undefined;
-    if (requestedOptions !== undefined || antigravityTarget !== undefined) {
+    if (requestedOptions !== undefined) {
       const selections = new Map(
-        (requestedOptions?.length === 0 ? [] : (options ?? [])).map((selection) => [
+        (requestedOptions.length === 0 ? [] : (options ?? [])).map((selection) => [
           selection.id,
           selection,
         ]),
       );
-      if (antigravityTarget !== undefined && requestedOptions?.length !== 0) {
-        selections.set(antigravityTarget.thinking.id, antigravityTarget.thinking);
-      }
-      for (const selection of requestedOptions ?? []) {
+      for (const selection of requestedOptions) {
         selections.set(selection.id, selection);
       }
       options = [...selections.values()];
@@ -1909,6 +1868,64 @@ const make = Effect.gen(function* () {
       supportedRuntimeModes: provider.supportedRuntimeModes,
     };
   });
+
+  /** The models configured per role for a project, in role order; unset roles are absent. */
+  const loadRoleModelSelections = (projectId: ProjectId) =>
+    serverSettings.getSettings.pipe(
+      Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+      Effect.map((settings) => {
+        const effective = resolveProjectSettings(settings, projectId).settings;
+        return OrchestratorMcpTaskRole.literals.flatMap((role) => {
+          const settingKey = SUBAGENT_MODEL_SELECTION_SETTING_KEY_BY_ROLE[role];
+          const selection = effective[settingKey];
+          return selection === null ? [] : [{ role, settingKey, selection }];
+        });
+      }),
+    );
+
+  /** A role's configured model as the child target; failures name the setting and never fall back. */
+  const resolveRoleTarget = (input: {
+    readonly parent: Pick<OrchestrationV2ThreadProjection, "thread">;
+    readonly configured: Effect.Success<ReturnType<typeof loadRoleModelSelections>>[number];
+    readonly providers: ReadonlyArray<ServerProvider>;
+    /** Options the agent passed in an otherwise empty target; they replace the role's own. */
+    readonly options?: OrchestratorMcpTarget["options"];
+    readonly skipProjectEnablementFilter: boolean;
+    /** Re-probe an unavailable provider once; off for read-only capability reports. */
+    readonly reprobe: boolean;
+  }) => {
+    const { settingKey, selection } = input.configured;
+    const named = (error: OrchestratorMcpFailure) =>
+      failure(
+        error.code,
+        `The ${input.configured.role} subagent model setting (${settingKey}) selects ${selection.instanceId} ${selection.model}, which cannot run: ${error.message}`,
+      );
+    return Effect.gen(function* () {
+      const enabledForProject =
+        input.skipProjectEnablementFilter ||
+        (yield* threadManagement.isProviderInstanceEnabledForProject({
+          projectId: input.parent.thread.projectId,
+          instanceId: selection.instanceId,
+        }));
+      if (!enabledForProject) {
+        return yield* failure(
+          "provider_unavailable",
+          `Provider instance ${selection.instanceId} is turned off for this project.`,
+        );
+      }
+      return yield* (input.reprobe ? resolveTargetRechecking : resolveTarget)({
+        parent: input.parent,
+        // Always explicit, even empty: omitted options would inherit the parent's on its own model.
+        target: {
+          providerInstanceId: selection.instanceId,
+          model: selection.model,
+          options: input.options ?? selection.options ?? [],
+        },
+        providers: input.providers,
+        skipProjectEnablementFilter: input.skipProjectEnablementFilter,
+      });
+    }).pipe(Effect.mapError(named));
+  };
 
   const requestKey = (clientRequestId: string | undefined): Effect.Effect<string> =>
     clientRequestId === undefined ? random.uuidV4() : Effect.succeed(clientRequestId);
@@ -2719,16 +2736,6 @@ const make = Effect.gen(function* () {
           "Asking for a secret requires an active run owned by this MCP provider session.",
         );
       }
-      if (
-        input.fields !== undefined &&
-        (input.value !== undefined || input.delivery === "secretRef")
-      ) {
-        return yield* failure(
-          "invalid_request",
-          '`fields` values are saved as files. Leave out `value` and `delivery: "secretRef"`.',
-        );
-      }
-      const delivery = input.fields === undefined ? input.delivery : "file";
       // A secret the user already pasted needs no card: it goes straight to a file.
       if (input.value !== undefined) {
         if (input.delivery === "secretRef") {
@@ -2751,7 +2758,7 @@ const make = Effect.gen(function* () {
       }
       const runId = run.id;
       const nodeId = run.rootNodeId;
-      const key = `${runId}:${yield* requestKey(input.clientRequestId)}`;
+      const key = yield* requestKey(input.clientRequestId);
       const turnItemId = TurnItemId.make(
         `turn-item:secret-request:${stablePart(threadId)}:${stablePart(key)}`,
       );
@@ -2772,8 +2779,7 @@ const make = Effect.gen(function* () {
             reason: input.reason,
             ...(input.url === undefined ? {} : { url: input.url }),
             ...(input.placeholder === undefined ? {} : { placeholder: input.placeholder }),
-            ...(delivery === "file" ? { delivery: "file" as const } : {}),
-            ...(input.fields === undefined ? {} : { fields: input.fields }),
+            ...(input.delivery === "file" ? { delivery: "file" as const } : {}),
             secretStatus,
           })
           .pipe(
@@ -2864,7 +2870,7 @@ const make = Effect.gen(function* () {
       yield* Effect.annotateCurrentSpan({ "secret_request.status": status });
       yield* Metrics.increment(Metrics.secretRequestsTotal, { status });
       if (status !== "saved") return { status, note: SECRET_REQUEST_UNSAVED_NOTE[status] };
-      if (delivery === "file") {
+      if (input.delivery === "file") {
         const saved = yield* secretRequests
           .saveToFile({ threadId, turnItemId })
           .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
@@ -2908,6 +2914,29 @@ const make = Effect.gen(function* () {
       );
       const inherited = parent?.thread.modelSelection;
       const searchTerms = input.search?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
+      // Only a thread can delegate, so a client caller has no role models to report.
+      const roleModels: Array<OrchestratorMcpRoleModel> = [];
+      if (parent !== undefined) {
+        for (const configured of yield* loadRoleModelSelections(parent.thread.projectId)) {
+          const resolved = yield* resolveRoleTarget({
+            parent,
+            configured,
+            providers,
+            skipProjectEnablementFilter: false,
+            reprobe: false,
+          }).pipe(Effect.result);
+          roleModels.push({
+            role: configured.role,
+            providerInstanceId: configured.selection.instanceId,
+            model: configured.selection.model,
+            ...(configured.selection.options === undefined
+              ? {}
+              : { options: configured.selection.options }),
+            canRun: resolved._tag === "Success",
+            constraint: resolved._tag === "Success" ? null : resolved.failure.message,
+          });
+        }
+      }
       return {
         parentThreadId: parent?.thread.id ?? null,
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
@@ -2974,6 +3003,7 @@ const make = Effect.gen(function* () {
             constraints: [...constraints],
           };
         }),
+        roleModels,
         features: {
           appOwnedSubagents: true,
           asyncPolling: true,
@@ -3015,9 +3045,9 @@ const make = Effect.gen(function* () {
           "A local task runs in this thread's project. Omit target.projectId, or pass target.environmentId to run it in that environment's project.",
         );
       }
-      const parentRun =
-        ThreadManagementService.latestActiveRun(parent) ??
-        (yield* backgroundSubagentRun(scope, parent.thread.id));
+      const parentRun = parent.runs
+        .filter(ThreadManagementService.isActiveRun)
+        .toSorted((left, right) => right.ordinal - left.ordinal)[0];
       if (
         parentRun === undefined ||
         parentRun.rootNodeId === null ||
@@ -3036,14 +3066,35 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
-      const target = yield* resolveTargetRechecking({
-        parent,
-        target: input.target,
-        providers,
-        cwd: yield* parentWorkspaceCwd(parent),
-        skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
-        skipAgentModeRefusal: isRetryOfAcceptedDelegation,
-      });
+
+      const role = input.role ?? "general";
+      const targetNamesModel =
+        input.target?.providerInstanceId !== undefined ||
+        input.target?.driverKind !== undefined ||
+        input.target?.model !== undefined;
+      const roleModel = targetNamesModel
+        ? undefined
+        : (yield* loadRoleModelSelections(parent.thread.projectId)).find(
+            (configured) => configured.role === role,
+          );
+      const target = yield* roleModel === undefined
+        ? resolveTargetRechecking({
+            parent,
+            target: input.target,
+            providers,
+            cwd: yield* parentWorkspaceCwd(parent),
+            skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
+            skipAgentModeRefusal: isRetryOfAcceptedDelegation,
+          })
+        : resolveRoleTarget({
+            parent,
+            configured: roleModel,
+            providers,
+            ...(input.target?.options === undefined ? {} : { options: input.target.options }),
+            skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
+            reprobe: true,
+          });
+
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
         input.runtimeMode,
@@ -3435,7 +3486,6 @@ const make = Effect.gen(function* () {
         }
         const parentNodeId = parentRun.rootNodeId;
         const providers = yield* loadProviders;
-        const cwd = yield* parentWorkspaceCwd(parent);
         const key = yield* requestKey(input.clientRequestId);
         const created = yield* Effect.forEach(
           input.threads,
@@ -3453,6 +3503,7 @@ const make = Effect.gen(function* () {
                 index,
               });
               const isRetryOfAcceptedCreation = yield* threadManagement.hasReceipt(commandId);
+              const cwd = yield* parentWorkspaceCwd(parent);
               const committedThread = isRetryOfAcceptedCreation
                 ? yield* threadManagement
                     .getThreadShell(threadId)

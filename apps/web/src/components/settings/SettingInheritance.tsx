@@ -4,13 +4,13 @@ import {
   type ProjectFileBackedSettingKey,
   resolveEnvironmentMachineKind,
   type ServerSettings,
+  SUBAGENT_MODEL_SELECTION_SETTING_KEYS,
   type WorktreeSubmodules,
 } from "@t3tools/contracts";
 import { CheckIcon, ChevronRightIcon, LayersIcon } from "lucide-react";
 import * as Equal from "effect/Equal";
-import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
+import { msg, T, useGT, plural, part } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -23,7 +23,10 @@ import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import type { ProjectOverrideEntry, ScopedSettingsTarget } from "./scopedSettings";
 import { isProjectScopedSettingKey } from "./scopedSettings";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
+
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+import { m } from "~/i18n/messages";
 
 interface InheritanceLayer {
   readonly key: "project" | "environment" | "t3.json" | "built-in";
@@ -34,46 +37,44 @@ interface InheritanceLayer {
 }
 
 const WRITING_STYLE_LABELS: Record<string, string> = {
-  repo_conventions: msg("Repository conventions"),
-  conventional_commits: msg("Conventional Commits"),
-  custom: msg("Custom instructions"),
+  repo_conventions: "Repository conventions",
+  conventional_commits: "Conventional Commits",
+  custom: "Custom instructions",
 };
 
-const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string | Msg> = {
-  balanced: msg("Balanced"),
-  performance: msg("Performance"),
-  "battery-saver": msg("Battery saver"),
-  custom: msg({ context: "background activity power profile" })`Advanced`,
+const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string> = {
+  balanced: "Balanced",
+  performance: "Performance",
+  "battery-saver": "Battery saver",
+  custom: "Advanced",
 };
 
-function formatValue(
-  key: keyof ServerSettings,
-  value: unknown,
-  resolve: MessageResolver = m,
-): string {
+function formatValue(key: keyof ServerSettings, value: unknown): string {
   if (value === null || value === undefined) {
     return key === "pullRequestMergeMethod"
-      ? resolve(msg("Last selected"))
+      ? m(msg("Last selected"))
       : key === "sidebarAutoSettleAfterDays"
-        ? resolve(msg("Never"))
+        ? m(msg("Never"))
         : key === "defaultModelSelection"
-          ? resolve(msg("Automatic"))
+          ? m(msg("Automatic"))
           : key === "sourceControlWriterModelSelection"
-            ? resolve(msg("Text generation model"))
+            ? m(msg("Text generation model"))
             : key === "reviewGuideModelSelection"
-              ? resolve(msg("Source control writer model"))
-              : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
-                ? resolve(msg("Inherit"))
-                : resolve(msg("Not set"));
+              ? m(msg("Source control writer model"))
+              : (SUBAGENT_MODEL_SELECTION_SETTING_KEYS as ReadonlyArray<string>).includes(key)
+                ? m(msg("Thread's model"))
+                : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
+                  ? m(msg("Inherit"))
+                  : m(msg("Not set"));
   }
   if (typeof value === "boolean") {
     return value
-      ? resolve(msg({ context: "setting value" })`On`)
-      : resolve(msg({ context: "setting value" })`Off`);
+      ? m(msg({ context: "setting value" })`On`)
+      : m(msg({ context: "setting value" })`Off`);
   }
   if (typeof value === "number") {
     return key === "sidebarAutoSettleAfterDays"
-      ? resolve(
+      ? m(
           msg`${plural(
             { count: value },
             {
@@ -86,20 +87,20 @@ function formatValue(
   }
   if (typeof value === "string") {
     if (key === "defaultThreadEnvMode" && (value === "local" || value === "worktree")) {
-      return resolveEnvModeLabel(value, resolve);
+      return resolveEnvModeLabel(value);
     }
     if (key === "worktreeSubmodules" && value in WORKTREE_SUBMODULES_LABELS) {
-      return resolve(WORKTREE_SUBMODULES_LABELS[value as WorktreeSubmodules]);
+      return WORKTREE_SUBMODULES_LABELS[value as WorktreeSubmodules];
     }
     if (key === "pullRequestMergeMethod" && value in PULL_REQUEST_MERGE_METHOD_LABELS) {
-      return resolve(
-        PULL_REQUEST_MERGE_METHOD_LABELS[value as keyof typeof PULL_REQUEST_MERGE_METHOD_LABELS],
-      );
+      return PULL_REQUEST_MERGE_METHOD_LABELS[
+        value as keyof typeof PULL_REQUEST_MERGE_METHOD_LABELS
+      ];
     }
-    return value === "" ? resolve(msg("Empty")) : value;
+    return value === "" ? m(msg("Empty")) : value;
   }
   if (Array.isArray(value)) {
-    return resolve(
+    return m(
       msg`${plural(
         { count: value.length },
         {
@@ -111,25 +112,21 @@ function formatValue(
   }
   if (typeof value === "object") {
     if (key === "backgroundActivity" && "profile" in value && typeof value.profile === "string") {
-      const label = BACKGROUND_ACTIVITY_PROFILE_LABELS[value.profile];
-      return label ? resolve(label) : value.profile;
+      return BACKGROUND_ACTIVITY_PROFILE_LABELS[value.profile] ?? value.profile;
     }
     if ("model" in value && typeof value.model === "string") return value.model;
     if ("mode" in value && typeof value.mode === "string") {
       if (key === "worktreeCleanup") {
         return value.mode === "off"
-          ? resolve(msg({ context: "setting value" })`Off`)
-          : resolve(msg({ context: "setting value" })`Custom`);
+          ? m(msg({ context: "setting value" })`Off`)
+          : m(msg({ context: "setting value" })`Custom`);
       }
       return key === "sourceControlWritingStyle"
-        ? (() => {
-            const label = WRITING_STYLE_LABELS[value.mode];
-            return label ? resolve(label) : value.mode;
-          })()
+        ? (WRITING_STYLE_LABELS[value.mode] ?? value.mode)
         : value.mode;
     }
   }
-  return resolve(msg({ context: "setting value" })`Custom`);
+  return m(msg({ context: "setting value" })`Custom`);
 }
 
 /** Matches resolveProjectSettings order. */
@@ -137,7 +134,6 @@ export function settingInheritanceLayers(
   target: ScopedSettingsTarget,
   environmentSettings: ServerSettings,
   key: keyof ServerSettings,
-  resolve: MessageResolver = m,
 ): readonly InheritanceLayer[] {
   const environmentValue = environmentSettings[key];
   const source = isProjectScopedSettingKey(key) ? target.sources[key] : "environment";
@@ -147,11 +143,8 @@ export function settingInheritanceLayers(
   if (target.projectId !== null && isProjectScopedSettingKey(key)) {
     layers.push({
       key: "project",
-      label: resolve(msg("Project")),
-      value:
-        source === "project"
-          ? formatValue(key, target.settings[key], resolve)
-          : resolve(msg("Inherits")),
+      label: m(msg("Project")),
+      value: source === "project" ? formatValue(key, target.settings[key]) : "Inherits",
       effective: source === "project",
       set: source === "project",
     });
@@ -159,7 +152,7 @@ export function settingInheritanceLayers(
   layers.push({
     key: "environment",
     label: target.label,
-    value: environmentSet ? formatValue(key, environmentValue, resolve) : resolve(msg("Inherits")),
+    value: environmentSet ? formatValue(key, environmentValue) : "Inherits",
     effective: source === "environment" && environmentSet,
     set: environmentSet,
   });
@@ -167,10 +160,7 @@ export function settingInheritanceLayers(
     layers.push({
       key: "t3.json",
       label: "t3.json",
-      value:
-        source === "t3.json"
-          ? formatValue(key, target.settings[key], resolve)
-          : resolve(msg("Inherits")),
+      value: source === "t3.json" ? formatValue(key, target.settings[key]) : "Inherits",
       effective: source === "t3.json",
       set: source === "t3.json",
     });
@@ -181,8 +171,8 @@ export function settingInheritanceLayers(
     : DEFAULT_SERVER_SETTINGS[key];
   layers.push({
     key: "built-in",
-    label: resolve(msg({ context: "built-in default value" })`Default`),
-    value: formatValue(key, builtIn, resolve),
+    label: m(msg({ context: "built-in default value" })`Default`),
+    value: formatValue(key, builtIn),
     effective: source === "environment" && !environmentSet,
     set: true,
   });
@@ -227,7 +217,6 @@ export function SettingInheritance({
   overridingProjects?: readonly SettingOverridingProject[];
   onClearOverrides?: (entries: readonly ProjectOverrideEntry[]) => void;
 }) {
-  const messages = useMessages();
   const gt = useGT();
   const scopeContext = useOptionalSettingsScope();
   const key = keys[0];
@@ -255,12 +244,7 @@ export function SettingInheritance({
     const secondary = [labels.secondary, path?.split(/[\\/]/).filter(Boolean).slice(-2).join("/")]
       .filter(Boolean)
       .join(" · ");
-    const layers = settingInheritanceLayers(
-      target,
-      environment.serverConfig.settings,
-      key,
-      messages,
-    );
+    const layers = settingInheritanceLayers(target, environment.serverConfig.settings, key);
     const winningLayer = layers.find((layer) => layer.effective);
     return [
       {
@@ -495,7 +479,6 @@ export function SettingInheritance({
                                     (member) =>
                                       member.target.environmentId === project.environmentId,
                                   )?.overrides[project.projectId]?.[key],
-                                  messages,
                                 )
                               : null}
                           </span>
