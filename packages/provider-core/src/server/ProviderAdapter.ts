@@ -75,6 +75,8 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
    */
   maxRuntimeMode: Schema.optional(RuntimeMode),
   workspace: Schema.optional(ProviderAdapterRuntimeWorkspace),
+  /** `blocked`: withhold the provider's own subagent tool so delegation goes through `delegate_task`. */
+  nativeSubagents: Schema.optional(Schema.Literals(["allowed", "blocked"])),
 });
 export type ProviderAdapterRuntimePolicy = typeof ProviderAdapterRuntimePolicy.Type;
 
