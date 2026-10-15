@@ -77,7 +77,7 @@ import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
-import { SubagentModelSettings } from "./SubagentModelSettings";
+import { SubagentModelSettings } from "./SubagentModelSettings.fork";
 import { useDesktopUpdateState, useRunningAppVersion } from "../../state/desktopUpdate";
 import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {

@@ -23,6 +23,7 @@ import {
   ServerSettingsError,
   globalIdleCompaction,
   withIdleCompaction,
+  SUBAGENT_MODEL_SELECTION_SETTING_KEYS,
   type ServerSettingsPatch,
 } from "@t3tools/contracts/settings";
 import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
@@ -1057,6 +1058,7 @@ const ATOMIC_SETTINGS_KEYS: ReadonlySet<string> = new Set([
   "providerHealthRefreshInterval",
   "sourceControlWriterModelSelection",
   "reviewGuideModelSelection",
+  ...SUBAGENT_MODEL_SELECTION_SETTING_KEYS,
   "textGenerationModelSelection",
   "fallbackModelSelection",
   "pullRequestMergeMethod",

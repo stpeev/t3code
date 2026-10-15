@@ -30,6 +30,7 @@ import {
   ProjectSettingsOverrides,
   ServerSettings,
   withIdleCompaction,
+  SUBAGENT_MODEL_SELECTION_SETTING_KEYS,
 } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -747,6 +748,11 @@ export function applyServerSettingsPatch(
     ...(patch.reviewGuideModelSelection !== undefined
       ? { reviewGuideModelSelection: patch.reviewGuideModelSelection }
       : {}),
+    ...Object.fromEntries(
+      SUBAGENT_MODEL_SELECTION_SETTING_KEYS.flatMap((key) =>
+        patch[key] === undefined ? [] : [[key, patch[key]]],
+      ),
+    ),
     ...(automaticGitFetchInterval !== undefined ? { automaticGitFetchInterval } : {}),
     ...(providerHealthRefreshInterval !== undefined ? { providerHealthRefreshInterval } : {}),
   };

@@ -17,6 +17,19 @@ For sparse checkout set `worktreeSparsePatternsPath` in `t3.json` to a repo-rela
 - **Uncommitted changes** protects tracked edits and untracked files. **Edited tracked files** protects only tracked edits. To keep ignored files like `.env` choose **Any local files**. Even protected worktrees can lose ignored `node_modules` and, except under **Any local files**, tagged caches. Reinstall dependencies manually.
 - Sending another message recreates a removed worktree on its branch or commit. **Scratch files have no Git recovery.** Inactivity and settlement rules also apply to scratch folders unless they contain a repository or enabled scheduled task.
 
+## Subagent models
+
+Agents can hand work to subagents and label each task with a role: implementation, research,
+review, design, test, or general. In **Settings → General → Subagent models**, turn a role on and
+pick the model its subagents run on, for example a faster model for tests. Select a project to
+use a different model there. A role left off runs on the model of the thread that delegated it.
+
+The agent still uses a model you name in your message. If a role's model becomes unavailable,
+for example because its provider is turned off for the project, delegation for that role fails
+with a message naming the setting instead of quietly running on another model. Agents' built-in
+subagent tools don't follow these settings, so T3 Code tells agents to delegate through its own
+tool whenever a role has a model set.
+
 ## Keep the default branch current
 
 Enable **Settings → Source control & issues → Automatically pull** for clean default branches with an upstream. Local changes or commits block the fast-forward.

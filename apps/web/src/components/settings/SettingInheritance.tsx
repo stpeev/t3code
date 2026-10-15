@@ -7,6 +7,7 @@ import {
   IdleCompactionMode,
   type ServerSettings,
   type ServerSettingsPatch,
+  SUBAGENT_MODEL_SELECTION_SETTING_KEYS,
 } from "@t3tools/contracts/settings";
 import {
   PROJECT_FILE_BACKED_SETTINGS,
@@ -80,9 +81,11 @@ function formatValue(
             ? resolve(msg("Text generation model"))
             : key === "reviewGuideModelSelection"
               ? resolve(msg("Source control writer model"))
-              : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
-                ? resolve(msg("Inherit"))
-                : resolve(msg("Not set"));
+              : (SUBAGENT_MODEL_SELECTION_SETTING_KEYS as ReadonlyArray<string>).includes(key)
+                ? resolve(msg("Thread's model"))
+                : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
+                  ? resolve(msg("Inherit"))
+                  : resolve(msg("Not set"));
   }
   if (typeof value === "boolean") {
     return value
