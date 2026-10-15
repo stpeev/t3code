@@ -343,7 +343,7 @@ type TurnTerminal =
 type Rule = Permission.Rule;
 type RulesPolicy = Pick<
   ProviderAdapter.ProviderAdapterRuntimePolicy,
-  "runtimeMode" | "interactionMode" | "workspace"
+  "runtimeMode" | "interactionMode" | "workspace" | "nativeSubagents"
 >;
 type NativeForm = EventOf<"form.created">["data"]["form"];
 
@@ -429,7 +429,7 @@ interface UserToolRules {
   readonly disabledSkills: ReadonlyArray<string>;
 }
 
-const sessionRules = (
+export const sessionRules = (
   policy: RulesPolicy,
   paths: ReadonlyArray<Rule>,
   grants: ReadonlyArray<Rule>,
@@ -463,6 +463,7 @@ const sessionRules = (
     resource: name,
     effect: "deny",
   })),
+  ...(policy.nativeSubagents === "blocked" ? [rule("subagent", "deny")] : []),
 ];
 
 const sameRules = (left: ReadonlyArray<Rule> | undefined, right: ReadonlyArray<Rule>) =>

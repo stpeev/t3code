@@ -620,6 +620,13 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   };
 
   pi.on("tool_call", async (event, ctx) => {
+    // Checked before the full-access return: role models apply only through T3's delegate_task.
+    if (event.toolName === "subagent" && env(piMcpConfig.NATIVE_SUBAGENTS_ENV) === "blocked") {
+      return {
+        block: true,
+        reason: "Delegate through mcp__t3-code__delegate_task in this project.",
+      };
+    }
     const mode = runtimeMode();
     if (mode === "full-access") return;
     const { toolName, input } = event;

@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { hasSubagentRoleModel } from "@t3tools/shared/projectSettings";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -149,6 +150,14 @@ export const layerFromProjectStore: Layer.Layer<
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const { managedPolicy } = serverSettings;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
+    // Unreadable settings leave native subagents alone rather than failing the turn.
+    const nativeSubagents = (projectId: ProjectId) =>
+      serverSettings.getSettings.pipe(
+        Effect.map((settings) =>
+          hasSubagentRoleModel(settings, projectId) ? ("blocked" as const) : ("allowed" as const),
+        ),
+        Effect.orElseSucceed(() => "allowed" as const),
+      );
     return RuntimePolicyV2.of({
       resolve: Effect.fn("RuntimePolicyV2.resolve")(function* (input) {
         yield* refuseAboveCeiling(managedPolicy, input.thread);
@@ -217,6 +226,7 @@ export const layerFromProjectStore: Layer.Layer<
           ...policy,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
           ...(Object.keys(environment).length === 0 ? {} : { environment }),
+          nativeSubagents: yield* nativeSubagents(input.thread.projectId),
         });
       }),
     });

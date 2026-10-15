@@ -785,15 +785,10 @@ function toCodexUserInputAnswers(
 }
 
 function compactStrings(values: ReadonlyArray<string | null | undefined>): ReadonlyArray<string> {
-  // Codex derives the item's `query` from its action, so it often repeats an action value.
-  return [
-    ...new Set(
-      values.flatMap((value) => {
-        const trimmed = trimText(value);
-        return trimmed === undefined ? [] : [trimmed];
-      }),
-    ),
-  ];
+  return values.flatMap((value) => {
+    const trimmed = trimText(value);
+    return trimmed === undefined ? [] : [trimmed];
+  });
 }
 
 function webSearchPatterns(item: CodexWebSearchItem): ReadonlyArray<string> {
@@ -1904,7 +1899,7 @@ function codexMcpServerNames(config: {
   };
 }
 
-function codexThreadRuntimeParams(input: {
+export function codexThreadRuntimeParams(input: {
   readonly threadId: ThreadId | null;
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly mcpServerNames?: CodexMcpServerNames;
@@ -1993,6 +1988,10 @@ function codexThreadRuntimeParams(input: {
                 ]),
             ),
           }),
+      // The same switches managed Codex sets at launch; unverified that Codex honours them per thread.
+      ...(input.runtimePolicy?.nativeSubagents === "blocked"
+        ? { "features.multi_agent": false, "features.multi_agent_v2": false }
+        : {}),
       ...mcpServerConfig,
       // A partial entry for a server Codex has no definition of fails the thread, so only the
       // names its config defines are switched off.
@@ -2005,6 +2004,33 @@ function codexThreadRuntimeParams(input: {
           )
           .map((name) => [`mcp_servers.${name}.enabled`, false]),
       ),
+        : { [`shell_environment_policy.set.${PortScanner.AGENT_THREAD_ENV}`]: input.threadId }),
+      // The same switches managed Codex sets at launch; unverified that Codex honours them per thread.
+      ...(input.runtimePolicy?.nativeSubagents === "blocked"
+        ? { "features.multi_agent": false, "features.multi_agent_v2": false }
+        : {}),
+      ...(t3Server === undefined
+        ? {}
+        : {
+            // Override only T3's servers so launch-argument MCP servers survive;
+            // the user's servers go in the same way, one key each.
+            ...codexUserMcpServers(tools.servers),
+            [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
+              ...t3Server,
+              disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+            },
+            // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
+            // keeps polling it. A second, direct-only registration makes it a plain tool call.
+            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}`]: {
+              ...t3Server,
+              http_headers: {
+                ...t3Server.http_headers,
+                [McpProviderSession.MCP_DIRECT_TOOLS_HEADER]: "1",
+              },
+              enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+              omit_tools_from: ["code_mode", "deferred"],
+            },
+          }),
       // Thread config is Codex's session-flags layer, which its skill rules
       // read alongside the user's config.toml; a later name rule wins.
       ...(tools.disabledSkills.length === 0
@@ -2651,15 +2677,15 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               version && adapterOptions.compatibility
                 ? yield* adapterOptions.compatibility(version)
                 : undefined;
-            const refused =
-              version &&
-              brokenRuntimeError({
+            if (advisory?.status === "broken") {
+              const target =
+                advisory.recommendedVersion ?? advisory.recommendedRange ?? "a newer version";
+              return yield* new ProviderSetupError({
                 instanceId: adapterOptions.instanceId,
-                name: "Codex",
-                version,
-                advisory,
+                operation: "runtime",
+                detail: `Codex ${version} does not work with this T3 Code release. Update Codex to ${target}, then retry.`,
               });
-            if (refused) return yield* refused;
+            }
             yield* client.notify("initialized", undefined);
             yield* Ref.set(initialized, true);
           }),
@@ -9665,9 +9691,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             payload: cause,
           });
         // Codex unloads idle threads; MCP requests against one fail until it is resumed.
-        // The session's model and cwd belong to whichever thread opened this shared
-        // app-server, so leave them out: Codex resumes with the thread's saved settings
-        // and loads that workspace's project MCP servers.
         const withLoadedThread = <A, E, R>(
           providerThread: OrchestrationV2ProviderThread,
           threadId: string,
@@ -9695,6 +9718,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                       threadId: providerThread.appThreadId,
                       mcpSession,
                       mcpServerNames,
+                      modelSelection: input.modelSelection,
+                      runtimePolicy: input.runtimePolicy,
                     }),
                   }),
                 ),
@@ -10000,15 +10025,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 Effect.andThen(appThreadId == null ? resume : reportingResume(appThreadId, resume)),
                 withAppServerDeadline("thread/resume"),
                 Effect.flatMap(decodeCodexResumeMetadata),
-                // Stay registered: a lost or undecodable response may still have resumed the thread.
-                Effect.onError(() =>
-                  Effect.suspend(() => {
-                    if (previousRoot !== undefined) {
-                      rootProviderThreads.set(nativeThreadId, previousRoot);
-                    }
-                    return releaseGoalUpdates(nativeThreadId);
-                  }),
-                ),
               );
               if (restartLoad !== undefined) restartLoad.loaded = true;
               const resumed = {
@@ -10024,9 +10040,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 nativeConversationHeadRef: threadInput.providerThread.nativeConversationHeadRef,
                 updatedAt: codexTimestamp(response.thread.updatedAt),
               } satisfies OrchestrationV2ProviderThread;
-              rootProviderThreads.set(nativeThreadId, resumed);
-              yield* releaseGoalUpdates(nativeThreadId);
-              return rootProviderThreads.get(nativeThreadId) ?? resumed;
             },
             (effect, threadInput) =>
               effect.pipe(
@@ -11299,7 +11312,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 });
               }
               // thread/revert requires the thread loaded in this app-server; resume after restart or idle release.
-              // Like withLoadedThread, resume with the thread's saved model and cwd, not the session's.
               if (!loaded) {
                 const mcpServerNames = yield* readMcpServerNames(cwd);
                 const asyncCompaction = yield* backgroundCompactionEnabled;
