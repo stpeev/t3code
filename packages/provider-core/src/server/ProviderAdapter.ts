@@ -88,6 +88,8 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
    * A `Redacted` label names the account, so a renewed token is not taken for another login.
    */
   environment: Schema.optional(Schema.Record(Schema.String, Schema.Redacted(Schema.String))),
+  /** `blocked`: withhold the provider's own subagent tool so delegation goes through `delegate_task`. */
+  nativeSubagents: Schema.optional(Schema.Literals(["allowed", "blocked"])),
 });
 export type ProviderAdapterRuntimePolicy = typeof ProviderAdapterRuntimePolicy.Type;
 

@@ -15,6 +15,7 @@ import {
   type ProjectScopedServerSettingKey,
   type ProjectSettingsOverrides,
   type ServerSettings,
+  SUBAGENT_MODEL_SELECTION_SETTING_KEYS,
   type WorktreeCleanupRules,
 } from "@t3tools/contracts/settings";
 import {
@@ -282,6 +283,12 @@ export function resolveSendEnvMode(input: {
   readonly tracksGitRepositories?: boolean;
 }): ThreadEnvMode {
   return input.isGitRepo || input.tracksGitRepositories === true ? input.requestedEnvMode : "local";
+}
+
+/** Whether any delegated task role has its own model in this project. */
+export function hasSubagentRoleModel(settings: ServerSettings, projectId: ProjectId): boolean {
+  const effective = resolveProjectSettings(settings, projectId).settings;
+  return SUBAGENT_MODEL_SELECTION_SETTING_KEYS.some((key) => effective[key] !== null);
 }
 
 export function clearProjectSettingsOverrides(
