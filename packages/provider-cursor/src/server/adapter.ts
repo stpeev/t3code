@@ -372,6 +372,8 @@ export function makeCursorAgentOptions(input: {
       },
       enableAgentRetries: true,
     },
+    // Not persisted on the agent, so every create and resume must pass it again.
+    ...(input.runtimePolicy.nativeSubagents === "blocked" ? { disallowedTools: ["task"] } : {}),
   };
 }
 

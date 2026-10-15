@@ -3596,6 +3596,24 @@ describe("CursorAdapterV2", () => {
         ),
       ),
   );
+  it("disallows the native task tool only while native subagents are blocked", () => {
+    const optionsFor = (nativeSubagents?: "allowed" | "blocked") =>
+      makeCursorAgentOptions({
+        modelSelection: { instanceId: ProviderInstanceId.make("cursor"), model: "composer-2.5" },
+        runtimePolicy: {
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: "/workspace",
+          ...(nativeSubagents === undefined ? {} : { nativeSubagents }),
+        },
+        threadId: ThreadId.make("cursor-native-subagents-thread"),
+        mcpSession: undefined,
+      });
+
+    assert.deepEqual(optionsFor("blocked").disallowedTools, ["task"]);
+    assert.isUndefined(optionsFor("allowed").disallowedTools);
+    assert.isUndefined(optionsFor().disallowedTools);
+  });
 
   // Windows does not allow folder names that end in whitespace.
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
