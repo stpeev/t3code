@@ -7,13 +7,13 @@ import {
   type ProjectFileBackedSettingKey,
   resolveEnvironmentMachineKind,
   type ServerSettings,
+  SUBAGENT_MODEL_SELECTION_SETTING_KEYS,
   type WorktreeSubmodules,
 } from "@t3tools/contracts";
 import { CheckIcon, ChevronRightIcon, LayersIcon } from "lucide-react";
 import * as Equal from "effect/Equal";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -30,7 +30,10 @@ import {
   pickSettingField,
 } from "./scopedSettings";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
+
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+import { m, type MessageResolver } from "~/i18n/messages";
 
 interface InheritanceLayer {
   readonly key: "project" | "environment" | "t3.json" | "built-in";
@@ -41,9 +44,9 @@ interface InheritanceLayer {
 }
 
 const WRITING_STYLE_LABELS: Record<string, string> = {
-  repo_conventions: msg("Repository conventions"),
-  conventional_commits: msg("Conventional Commits"),
-  custom: msg("Custom instructions"),
+  repo_conventions: "Repository conventions",
+  conventional_commits: "Conventional Commits",
+  custom: "Custom instructions",
 };
 
 // Matches the agent feedback picker in LabsSettingsPanel.
@@ -67,27 +70,29 @@ function formatValue(
 ): string {
   if (value === null || value === undefined) {
     return key === "pullRequestMergeMethod"
-      ? resolve(msg("Last selected"))
+      ? m(msg("Last selected"))
       : key === "sidebarAutoSettleAfterDays"
-        ? resolve(msg("Never"))
+        ? m(msg("Never"))
         : key === "defaultModelSelection"
-          ? resolve(msg("Automatic"))
+          ? m(msg("Automatic"))
           : key === "sourceControlWriterModelSelection"
-            ? resolve(msg("Text generation model"))
+            ? m(msg("Text generation model"))
             : key === "reviewGuideModelSelection"
-              ? resolve(msg("Source control writer model"))
-              : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
-                ? resolve(msg("Inherit"))
-                : resolve(msg("Not set"));
+              ? m(msg("Source control writer model"))
+              : (SUBAGENT_MODEL_SELECTION_SETTING_KEYS as ReadonlyArray<string>).includes(key)
+                ? m(msg("Thread's model"))
+                : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
+                  ? m(msg("Inherit"))
+                  : m(msg("Not set"));
   }
   if (typeof value === "boolean") {
     return value
-      ? resolve(msg({ context: "setting value" })`On`)
-      : resolve(msg({ context: "setting value" })`Off`);
+      ? m(msg({ context: "setting value" })`On`)
+      : m(msg({ context: "setting value" })`Off`);
   }
   if (typeof value === "number") {
     return key === "sidebarAutoSettleAfterDays"
-      ? resolve(
+      ? m(
           msg`${plural(
             { count: value },
             {
@@ -100,15 +105,15 @@ function formatValue(
   }
   if (typeof value === "string") {
     if (key === "defaultThreadEnvMode" && (value === "local" || value === "worktree")) {
-      return resolveEnvModeLabel(value, resolve);
+      return resolveEnvModeLabel(value);
     }
     if (key === "worktreeSubmodules" && value in WORKTREE_SUBMODULES_LABELS) {
-      return resolve(WORKTREE_SUBMODULES_LABELS[value as WorktreeSubmodules]);
+      return WORKTREE_SUBMODULES_LABELS[value as WorktreeSubmodules];
     }
     if (key === "pullRequestMergeMethod" && value in PULL_REQUEST_MERGE_METHOD_LABELS) {
-      return resolve(
-        PULL_REQUEST_MERGE_METHOD_LABELS[value as keyof typeof PULL_REQUEST_MERGE_METHOD_LABELS],
-      );
+      return PULL_REQUEST_MERGE_METHOD_LABELS[
+        value as keyof typeof PULL_REQUEST_MERGE_METHOD_LABELS
+      ];
     }
     if (key === "idleCompaction" || key === "compactIdleThreads") {
       const mode = IdleCompactionMode.literals.find((candidate) => candidate === value);
@@ -117,7 +122,7 @@ function formatValue(
     return value === "" ? resolve(msg("Empty")) : value;
   }
   if (Array.isArray(value)) {
-    return resolve(
+    return m(
       msg`${plural(
         { count: value.length },
         {
@@ -136,22 +141,19 @@ function formatValue(
     if ("mode" in value && typeof value.mode === "string") {
       if (key === "worktreeCleanup") {
         return value.mode === "off"
-          ? resolve(msg({ context: "setting value" })`Off`)
-          : resolve(msg({ context: "setting value" })`Custom`);
+          ? m(msg({ context: "setting value" })`Off`)
+          : m(msg({ context: "setting value" })`Custom`);
       }
       if (key === "agentFeedback") {
         const label = AGENT_FEEDBACK_MODE_LABELS[value.mode];
         return label ? resolve(label) : value.mode;
       }
       return key === "sourceControlWritingStyle"
-        ? (() => {
-            const label = WRITING_STYLE_LABELS[value.mode];
-            return label ? resolve(label) : value.mode;
-          })()
+        ? (WRITING_STYLE_LABELS[value.mode] ?? value.mode)
         : value.mode;
     }
   }
-  return resolve(msg({ context: "setting value" })`Custom`);
+  return m(msg({ context: "setting value" })`Custom`);
 }
 
 function settingValueForLayer(settings: ServerSettings, key: keyof ServerSettings): unknown {
@@ -210,7 +212,7 @@ export function settingInheritanceLayers(
   layers.push({
     key: "environment",
     label: target.label,
-    value: environmentSet ? formatValue(key, environmentValue, resolve) : resolve(msg("Inherits")),
+    value: environmentSet ? formatValue(key, environmentValue) : "Inherits",
     effective: source === "environment" && environmentSet,
     set: environmentSet,
   });
@@ -230,8 +232,8 @@ export function settingInheritanceLayers(
   const builtIn = fileBacked ? pick(PROJECT_FILE_BACKED_SETTINGS[key].builtIn) : defaultValue;
   layers.push({
     key: "built-in",
-    label: resolve(msg({ context: "built-in default value" })`Default`),
-    value: formatValue(key, builtIn, resolve),
+    label: m(msg({ context: "built-in default value" })`Default`),
+    value: formatValue(key, builtIn),
     effective: source === "environment" && !environmentSet,
     set: true,
   });
