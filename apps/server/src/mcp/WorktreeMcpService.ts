@@ -395,7 +395,7 @@ const make = Effect.gen(function* () {
               branch: worktree.refName,
               worktreePath,
               expectedWorktreePath: null,
-              // Binding detaches the session and ends the caller; a later send could lose the race.
+              // End the calling turn knowingly, and commit its continuation with the binding so no send loses the race.
               ...(input.continuationPrompt !== undefined
                 ? {
                     continuation: {
@@ -406,6 +406,7 @@ const make = Effect.gen(function* () {
                 : resumeRunId === null
                   ? {}
                   : { continuation: { messageId: ids.continuationMessageId, resumeRunId } }),
+              interruptActiveTurn: true,
             })
             .pipe(
               Effect.catchCause((cause) => {
