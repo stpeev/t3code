@@ -426,6 +426,7 @@ const make = Effect.gen(function* () {
               ...(resumeRunId === null
                 ? {}
                 : { continuation: { messageId: ids.continuationMessageId, resumeRunId } }),
+              interruptActiveTurn: true,
             })
             .pipe(
               Effect.catchCause((cause) => {

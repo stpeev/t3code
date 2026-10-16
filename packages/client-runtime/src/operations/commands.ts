@@ -169,6 +169,8 @@ export interface UpdateThreadMetadataInput extends ThreadCommandInput {
   readonly linkedPullRequest?: ThreadLinkedPullRequest | null;
   readonly expectedBranch?: string | null | undefined;
   readonly expectedEmpty?: boolean;
+  /** Allow a worktree change to end a turn that is still running. */
+  readonly interruptActiveTurn?: boolean;
 }
 
 export interface SetThreadRuntimeModeInput extends ThreadCommandInput {
@@ -918,6 +920,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
         ...(input.worktreePath === undefined ? {} : { worktreePath: input.worktreePath }),
         ...(input.expectedBranch === undefined ? {} : { expectedBranch: input.expectedBranch }),
         ...(input.expectedEmpty === true ? { expectedEmpty: true } : {}),
+        ...(input.interruptActiveTurn === true ? { interruptActiveTurn: true } : {}),
         ...(input.regenerateTitle === undefined ? {} : { regenerateTitle: input.regenerateTitle }),
         ...(input.linkedPullRequest === undefined
           ? {}
