@@ -16,7 +16,7 @@ import {
   type VcsRef,
   type ThreadId,
 } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part, select } from "gt-react";
 import { GitBranchIcon } from "lucide-react";
 import {
   useEffect,
@@ -45,7 +45,6 @@ import { vcsEnvironment } from "../state/vcs";
 import { cn } from "../lib/utils";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./chat/threadDetailsPanelStyles";
 import { ThreadDetailsThreadPrRows } from "./chat/ThreadDetailsPrRows";
-import { ThreadDetailsIssueRows } from "./chat/ThreadDetailsIssueRows";
 import { parsePullRequestReference } from "@t3tools/client-runtime/pull-request-link-input";
 import { getSourceControlPresentation } from "../sourceControlPresentation";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
@@ -66,7 +65,6 @@ import {
   resolveEnvironmentSelectionAfterBranchChange,
   sanitizeNewRefName,
   shouldIncludeBranchPickerItem,
-  toBranchActionErrorMessage,
 } from "./BranchToolbar.logic";
 import {
   ThreadLinkedIssueBadgeControl,
@@ -82,6 +80,7 @@ import { closeOpenPopups } from "./ui/open-popups";
 import { PickerRowContent } from "./ui/picker-row-content";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
+import { m } from "~/i18n/messages";
 
 export interface BranchToolbarBranchSelectorHandle {
   open: () => void;
@@ -105,7 +104,7 @@ interface BranchToolbarBranchSelectorProps {
   onComposerFocusRequest?: () => void;
 }
 
-const WORKTREE_CHANGE_BLOCKED_MESSAGE = msg("Stop the current turn to switch worktrees.");
+const WORKTREE_CHANGE_BLOCKED_MESSAGE = "Stop the current turn to switch worktrees.";
 
 // Both branch pickers for a draft share the latest selection.
 const latestDraftPicks = new Map<DraftId, { token: symbol; stop: () => void }>();
@@ -115,6 +114,9 @@ const latestDraftPicks = new Map<DraftId, { token: symbol; stop: () => void }>()
 // settle reloads refs for both.
 const pickerCheckouts = new Map<string, string | null>();
 const pickerCheckoutKey = (environmentId: string, cwd: string) => `${environmentId}\u0000${cwd}`;
+function toBranchActionErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : m(msg("An error occurred."));
+}
 
 export function BranchToolbarBranchSelector({
   forceNewWorktree = false,
@@ -143,7 +145,6 @@ export function BranchToolbarBranchSelector({
   const captureContextStrip = (element: HTMLElement | null) => {
     setContextStrip(element?.closest<HTMLElement>('[data-slot="composer-context-strip"]') ?? null);
   };
-  const stopThreadSession = useAtomCommand(threadEnvironment.stopSession, "thread session stop");
   const updateThreadMetadata = useAtomCommand(
     threadEnvironment.updateMetadata,
     "thread metadata update",
@@ -217,27 +218,8 @@ export function BranchToolbarBranchSelector({
       !activeProject ||
       (hasServerThread && !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
     )
-      return false;
-    const latest = readLatestThreadState();
-    if (automatic && (latest.runtime || latest.worktreePath)) return false;
-    if (
-      isWorktreeChangeBlocked({
-        runtime: latest.runtime,
-        currentWorktreePath: latest.worktreePath,
-        nextWorktreePath: worktreePath,
-      })
-    ) {
-      toastManager.add(
-        stackedThreadToast({ type: "warning", title: messages(WORKTREE_CHANGE_BLOCKED_MESSAGE) }),
-      );
-      return false;
-    }
-    if (latest.runtime && worktreePath !== latest.worktreePath) {
-      void stopThreadSession({
-        environmentId,
-        input: { threadId: activeThreadId },
-      });
-    }
+      return;
+    // A worktree change detaches the provider session on the server.
     if (hasServerThread) {
       void (automatic ? updateEmptyThreadMetadata : updateThreadMetadata)({
         environmentId,
@@ -432,11 +414,7 @@ export function BranchToolbarBranchSelector({
         : null;
 
   const copyBranchName = (branchName: string) => {
-    void writeTextToClipboard(branchName, {
-      target: "branch name",
-      unavailableMessage: msg("Clipboard API is unavailable while copying branch name."),
-      failureMessage: msg("Failed to copy branch name to the clipboard."),
-    }).then(undefined, (error: unknown) => {
+    void writeTextToClipboard(branchName, "branch name").then(undefined, (error: unknown) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
@@ -556,14 +534,25 @@ export function BranchToolbarBranchSelector({
       refName,
     });
 
+    // Moving worktrees restarts the agent process, which would kill the turn and its subagents.
     if (
-      isWorktreeChangeBlocked({
-        runtime: latest.runtime,
-        currentWorktreePath: latest.worktreePath,
-        nextWorktreePath: selectionTarget.nextWorktreePath,
-      })
-    )
+      selectionTarget.nextWorktreePath !== activeWorktreePath &&
+      (serverSession?.status === "starting" ||
+        serverSession?.status === "running" ||
+        serverSession?.status === "waiting")
+    ) {
+      setIsBranchMenuOpen(false);
+      toastManager.add(
+        stackedThreadToast({
+          type: "warning",
+          title: m(msg("Turn in progress")),
+          description: m(
+            msg("Stop the turn or wait for it to finish before switching the worktree."),
+          ),
+        }),
+      );
       return;
+    }
 
     if (
       selectionTarget.reuseExistingWorktree &&
@@ -776,16 +765,13 @@ export function BranchToolbarBranchSelector({
     [handleOpenChange, isBranchActionPending, isBranchMenuOpen, isInitialBranchesLoadPending],
   );
 
-  const triggerLabel = resolveBranchTriggerLabel(
-    {
-      activeWorktreePath,
-      effectiveEnvMode,
-      resolvedActiveBranch,
-      resolvedActiveBranchIsRemote,
-      startFromOrigin,
-    },
-    messages,
-  );
+  const triggerLabel = resolveBranchTriggerLabel({
+    activeWorktreePath,
+    effectiveEnvMode,
+    resolvedActiveBranch,
+    resolvedActiveBranchIsRemote,
+    startFromOrigin,
+  });
 
   const branchPrBranch = resolveBranchToolbarPrBranch({
     activeThreadBranch,
@@ -865,9 +851,9 @@ export function BranchToolbarBranchSelector({
           onClick={() => selectPickerItem(itemValue)}
         >
           <span className="truncate">
-            <T>
-              Create new ref &quot;<Var>{newRefName}</Var>&quot;
-            </T>
+            <T>Create new ref &quot;</T>
+            {newRefName}
+            <T>&quot;</T>
           </span>
         </ComboboxItem>
       );
@@ -918,7 +904,7 @@ export function BranchToolbarBranchSelector({
       isLoadingRefs={branchRefState.isLoadingFirstPage}
       notice={
         refs.some((refName) => isWorktreeChangeBlockedForRef(refName))
-          ? messages(WORKTREE_CHANGE_BLOCKED_MESSAGE)
+          ? WORKTREE_CHANGE_BLOCKED_MESSAGE
           : null
       }
       renderItem={renderPickerItem}
@@ -1024,9 +1010,6 @@ export function BranchToolbarBranchSelector({
             branchSourceControlProvider={branchStatusQuery.data?.sourceControlProvider}
             onActed={() => branchStatusQuery.refresh()}
           />
-        ) : null}
-        {displayMode === "panel" ? (
-          <ThreadDetailsIssueRows links={linkedIssues} threadRef={threadRef} />
         ) : null}
       </div>
     </BranchPicker>
