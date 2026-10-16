@@ -334,7 +334,7 @@ export function AnnotatableCodeView({
             if (!range) continue;
             pushAnnotationEntry(annotations, range, {
               id: comment.id,
-              kind: "comment",
+              kind: comment.id === editingCommentId ? "draft" : "comment",
               range,
               rangeLabel: comment.rangeLabel,
               text: comment.text,
@@ -357,7 +357,7 @@ export function AnnotatableCodeView({
         let firstEntry = true;
         for (const annotation of annotations) {
           for (const entry of annotation.metadata.entries) {
-            versionInput += `${firstEntry ? "" : ":"}${entry.id}:${entry.rangeLabel}:${entry.text}`;
+            versionInput += `${firstEntry ? "" : ":"}${entry.id}:${entry.kind}:${entry.rangeLabel}:${entry.text}`;
             firstEntry = false;
           }
         }
@@ -378,13 +378,30 @@ export function AnnotatableCodeView({
     if (draft?.comment.id === entryId) {
       draftTextStore.clear(entryId);
       setDraft(null);
+      setEditingCommentId(null);
+      draftTextStore.clear(entryId);
     } else {
       removeReviewComment(composerDraftTarget, entryId);
     }
   };
   const removeEntryStable = useStableCallback(removeEntry);
 
+  const beginEdit = (entry: DiffCommentAnnotationEntry) => {
+    setSelectedLines(null);
+    draftTextStore.set(entry.id, entry.text);
+    setEditingCommentId(entry.id);
+  };
+
   const submitEntry = (entryId: string, text: string) => {
+    if (editingCommentId === entryId) {
+      const comment = reviewComments.find((candidate) => candidate.id === entryId);
+      if (comment) {
+        addReviewComment(composerDraftTarget, { ...comment, text }, { appendReference: false });
+      }
+      setEditingCommentId(null);
+      draftTextStore.clear(entryId);
+      return;
+    }
     if (draft?.comment.id !== entryId) return;
     draftTextStore.clear(entryId);
     addReviewComment(composerDraftTarget, { ...draft.comment, text: text.trim() });
@@ -420,6 +437,8 @@ export function AnnotatableCodeView({
     });
   };
 
+  const hasOpenComment =
+    draft !== null || reviewComments.some((comment) => comment.id === editingCommentId);
   return (
     <StyledDiffCodeView<DiffCommentAnnotationGroup>
       key={codeViewKey}
@@ -439,8 +458,8 @@ export function AnnotatableCodeView({
       onSelectedLinesChange={setSelectedLines}
       options={{
         ...options,
-        enableGutterUtility: draft === null,
-        enableLineSelection: draft === null,
+        enableGutterUtility: !hasOpenComment,
+        enableLineSelection: !hasOpenComment,
         onGutterUtilityClick: beginComment,
         onItemCollapsedChange: (_item, nextItem) =>
           onFileCollapsedChange(nextItem.id, nextItem.collapsed === true),
@@ -496,6 +515,7 @@ export function AnnotatableCodeView({
                   onCancel={() => removeEntryStable(entry.id)}
                   onComment={(text) => submitEntryStable(entry.id, text)}
                   onDelete={() => removeEntryStable(entry.id)}
+                  {...(hasOpenComment ? {} : { onEdit: () => beginEdit(entry) })}
                 />
               );
             })}
