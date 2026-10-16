@@ -1,8 +1,6 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { T, useGT, useMessages } from "gt-react";
-import { reviewCommentRangeText } from "~/lib/composerContextRecords";
 import { isMacPlatform } from "~/lib/utils";
-import { MessageCircle, Trash2 } from "lucide-react";
+import { MessageCircle, Pencil, SendIcon, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -18,6 +16,8 @@ import {
 } from "~/speech/useTextFieldSpeech";
 import { markdownProseDirection } from "~/textDirection";
 
+import { T, useGT, useMessages } from "gt-react";
+import { reviewCommentRangeText } from "~/lib/composerContextRecords";
 import { isCommentCancelShortcut, isCommentSubmitShortcut } from "./commentSubmitShortcut";
 
 interface DiffCommentSecondaryAction {
@@ -39,6 +39,8 @@ interface DiffCommentAnnotationProps {
   onCancel: () => void;
   onComment: (text: string) => void;
   onDelete?: () => void;
+  onEdit?: () => void;
+  onSend?: () => void;
   placeholder?: string;
   submitLabel?: string;
   /** What `onComment` adds the text to; named in the shortcut hint. */
@@ -61,6 +63,8 @@ export function DiffCommentAnnotation({
   onCancel,
   onComment,
   onDelete,
+  onEdit,
+  onSend,
   placeholder,
   submitLabel,
   submitTarget = "draft",
@@ -100,16 +104,38 @@ export function DiffCommentAnnotation({
         >
           {displayedText}
         </p>
-        {onDelete ? (
+        {onEdit || onDelete || onSend ? (
           <span className="-my-1 -mr-1 flex shrink-0 opacity-0 transition-opacity group-hover/comment:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-sm:opacity-100">
-            <Button
-              variant="ghost-muted"
-              size="icon-xs"
-              aria-label={gt`Delete comment`}
-              onClick={onDelete}
-            >
-              <Trash2 className="size-3" />
-            </Button>
+            {onSend ? (
+              <Button
+                variant="ghost-muted"
+                size="icon-xs"
+                aria-label={gt`Send to chat`}
+                onClick={onSend}
+              >
+                <SendIcon className="size-3" />
+              </Button>
+            ) : null}
+            {onEdit ? (
+              <Button
+                variant="ghost-muted"
+                size="icon-xs"
+                aria-label={gt`Edit comment`}
+                onClick={onEdit}
+              >
+                <Pencil className="size-3" />
+              </Button>
+            ) : null}
+            {onDelete ? (
+              <Button
+                variant="ghost-muted"
+                size="icon-xs"
+                aria-label={gt`Delete comment`}
+                onClick={onDelete}
+              >
+                <Trash2 className="size-3" />
+              </Button>
+            ) : null}
           </span>
         ) : null}
       </div>
