@@ -774,7 +774,10 @@ function ThreadRouteContent(
     selectRetryablePreparation,
   );
   const detailHistory = useSelectedThreadDetailHistory();
-  const { contextWindow, contextWindowLastTurn } = useThreadRouteScreenFork(selectedThreadDetail);
+  const { contextWindow, contextWindowLastTurn } = useThreadRouteScreenFork(
+    selectedThreadDetail,
+    selectedThreadDetailRef,
+  );
   const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
   const missingWorkspace = useMissingWorkspace(selectedThread);
@@ -1708,6 +1711,8 @@ function ThreadRouteContent(
         onDismissFeedback={composer.dismissFeedback}
         pendingCreationMessage={selectedThreadCreation?.message ?? null}
         activityRun={composer.selectedThreadActivityRun}
+        contextWindow={contextWindow}
+        contextWindowLastTurn={contextWindowLastTurn}
         activeWorkStartedAt={
           creationState?.kind === "preparing" ||
           (worktreeSetup !== null && setupTurnStartedAt === null)
