@@ -66,7 +66,7 @@ import { collapseBinaryFormatPatches, isBinaryFormat } from "./binaryFormatDiff.
 import { gitBool } from "./checkpointCaptureIndex.ts";
 import { branchNameFromHeadRef } from "./gitRefs.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
-import { pruneMissingWorktreeFolderFork } from "./GitVcsDriverCore.fork";
+import { addWorktreeWithPruneFork } from "./GitVcsDriverCore.fork";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 import { CHECKPOINT_REFS_PREFIX } from "./VcsDriver.ts";
@@ -11076,14 +11076,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         }
       : {};
 
-    yield* pruneMissingWorktreeFolderFork({
-      fileSystem,
-      worktreePath,
-      pruneWorktrees,
-      readConfigValue,
-      input,
-    });
-
     // Both reads leave the repository alone, so they share one round trip before the checkout.
     const [configuredCheckoutWorkers, base] = yield* Effect.all(
       [
@@ -11137,7 +11129,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             worktreePath = `${basePath}-${suffix}`;
           }
         }
-        const stockCheckout = executeGitWithStableDiagnostics(
+        const worktreeFolderExists = yield* fileSystem
+          .exists(worktreePath)
+          .pipe(Effect.orElseSucceed(() => true));
+        const addWorktree = executeGitWithStableDiagnostics(
           "GitVcsDriver.createWorktree",
           input.cwd,
           [
@@ -11196,6 +11191,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
                   ).pipe(Effect.ignore),
                 ),
               );
+        const addWorktreeWithPrune = addWorktreeWithPruneFork({
+          addWorktree,
+          worktreeFolderExists,
+          pruneWorktrees,
+          input,
+        });
         yield* (
           fastCheckout
             ? checkoutCache
@@ -11206,8 +11207,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
                   checkoutWorkers,
                   lockReason,
                 })
-                .pipe(Effect.flatMap((cloned) => (cloned ? Effect.void : stockCheckout)))
-            : stockCheckout
+                .pipe(Effect.flatMap((cloned) => (cloned ? Effect.void : addWorktreeWithPrune)))
+            : addWorktreeWithPrune
         ).pipe(
           Effect.andThen(sparseCheckout),
           Effect.andThen(
