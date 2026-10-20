@@ -1,36 +1,33 @@
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
+import type { GitCommandError } from "@t3tools/contracts";
+import type * as GitVcsDriver from "./GitVcsDriver.ts";
 
 /**
- * Fork-owned parts of GitVcsDriverCore: before `worktree add`, prune the stale
- * registration of a worktree whose folder was deleted outside Git, and read
- * the checkout workers config. GitVcsDriverCore yields this where the fork
- * adds the folder check.
+ * Fork-owned parts of GitVcsDriverCore: a worktree whose folder was deleted outside
+ * Git stays registered, and `worktree add` refuses its path (no reason tag) and its
+ * branch until the stale entry is pruned, so a refused add prunes and retries.
+ * GitVcsDriverCore builds this where the fork wraps the worktree add.
  */
-export function pruneMissingWorktreeFolderFork({
-  fileSystem,
-  worktreePath,
+export function addWorktreeWithPruneFork({
+  addWorktree,
+  worktreeFolderExists,
   pruneWorktrees,
-  readConfigValue,
   input,
 }: {
-  fileSystem: FileSystem.FileSystem;
-  worktreePath: string;
+  addWorktree: Effect.Effect<GitVcsDriver.ExecuteGitResult, GitCommandError>;
+  worktreeFolderExists: boolean;
   pruneWorktrees: (args: { cwd: string }) => Effect.Effect<unknown>;
-  readConfigValue: (cwd: string, key: string) => Effect.Effect<string | null | undefined>;
   input: { cwd: string };
 }) {
-  return Effect.gen(function* () {
-    // A worktree folder deleted outside Git stays registered, and `worktree add`
-    // refuses both its path and its branch until the stale entry is pruned.
-    const worktreeFolderExists = yield* fileSystem
-      .exists(worktreePath)
-      .pipe(Effect.orElseSucceed(() => true));
-    if (!worktreeFolderExists) {
-      yield* pruneWorktrees({ cwd: input.cwd });
-    }
-
-    const checkoutWorkers = (yield* readConfigValue(input.cwd, "checkout.workers")) ?? "0";
-    return checkoutWorkers;
-  });
+  // A folder deleted outside Git stays registered, and `worktree add` refuses its
+  // path (no reason tag) and its branch until the stale entry is pruned.
+  return worktreeFolderExists
+    ? addWorktree
+    : addWorktree.pipe(
+        Effect.catchIf(
+          (error) =>
+            error.reason === undefined || error.reason === "branch_checked_out_in_worktree",
+          () => pruneWorktrees({ cwd: input.cwd }).pipe(Effect.andThen(addWorktree)),
+        ),
+      );
 }
