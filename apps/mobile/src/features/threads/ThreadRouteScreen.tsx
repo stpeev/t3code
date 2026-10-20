@@ -1541,6 +1541,8 @@ function ThreadRouteContent(
         selectedThreadFeed={composer.selectedThreadFeed}
         pendingHandoff={composer.pendingHandoff}
         activityRun={composer.selectedThreadActivityRun}
+        contextWindow={contextWindow}
+        contextWindowLastTurn={contextWindowLastTurn}
         activeWorkStartedAt={
           creationState?.kind === "preparing" ||
           (worktreeSetup !== null && setupTurnStartedAt === null)
