@@ -1,12 +1,13 @@
+import { msg, T, useMessages } from "gt-react";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type OrchestratorMcpTaskRole } from "@t3tools/contracts/orchestratorMcp";
+import { type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import {
-  type EnvironmentId,
-  type ModelSelection,
-  type OrchestratorMcpTaskRole,
-  type ProviderInstanceId,
-  type ServerProvider,
   SUBAGENT_MODEL_SELECTION_SETTING_KEY_BY_ROLE,
   type UnifiedSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { createModelSelection } from "@t3tools/shared/model";
 
 import { getCustomModelOptionsByInstance, selectsPlanAgent } from "../../modelSelection";
@@ -41,38 +42,38 @@ const ROLE_ROWS: ReadonlyArray<{
 }> = [
   {
     role: "implementation",
-    label: "Implementation",
-    description: "Delegated tasks that write or change code.",
+    label: msg("Implementation"),
+    description: msg("Delegated tasks that write or change code."),
     searchId: "subagent-model-implementation",
   },
   {
     role: "research",
-    label: "Research",
-    description: "Delegated tasks that investigate code or docs to answer a question.",
+    label: msg("Research"),
+    description: msg("Delegated tasks that investigate code or docs to answer a question."),
     searchId: "subagent-model-research",
   },
   {
     role: "review",
-    label: "Review",
-    description: "Delegated tasks that review a change.",
+    label: msg("Review"),
+    description: msg("Delegated tasks that review a change."),
     searchId: "subagent-model-review",
   },
   {
     role: "design",
-    label: "Design",
-    description: "Delegated tasks that plan an approach or an interface.",
+    label: msg("Design"),
+    description: msg("Delegated tasks that plan an approach or an interface."),
     searchId: "subagent-model-design",
   },
   {
     role: "test",
-    label: "Test",
-    description: "Delegated tasks that write or run tests.",
+    label: msg("Test"),
+    description: msg("Delegated tasks that write or run tests."),
     searchId: "subagent-model-test",
   },
   {
     role: "general",
-    label: "General",
-    description: "Delegated tasks the agent gives no role.",
+    label: msg("General"),
+    description: msg("Delegated tasks the agent gives no role."),
     searchId: "subagent-model-general",
   },
 ];
@@ -106,7 +107,6 @@ export function SubagentModelSettings() {
     providers.filter((provider) => runnableInstanceIds.has(provider.instanceId)),
     settings.defaultModelSelection,
   );
-  const disabledReason = useScopedModelDisabledReason(settings, entries);
   const shared = {
     hasEnvironment: connectedEnvironments.length > 0,
     environmentId: representative?.environmentId ?? null,
@@ -115,13 +115,14 @@ export function SubagentModelSettings() {
     providers,
     entries,
     startSelection,
-    disabledReason,
   };
   return (
     <SettingsSection
       id="subagent-models"
-      title="Subagent models"
-      description="While any role has a model, agents' built-in subagent tools are turned off on Claude, Cursor, OpenCode, Codex and Pi, so delegation goes through T3 Code."
+      title={msg("Subagent models")}
+      description={msg(
+        "While any role has a model, agents' built-in subagent tools are turned off on Claude, Cursor, OpenCode, Codex and Pi, so delegation goes through T3 Code.",
+      )}
     >
       {ROLE_ROWS.map((row) => (
         <SubagentModelRow key={row.role} {...row} shared={shared} />
@@ -132,7 +133,7 @@ export function SubagentModelSettings() {
 
 function SubagentModelRow({
   role,
-  label,
+  label: labelMessage,
   description,
   searchId,
   shared,
@@ -145,11 +146,13 @@ function SubagentModelRow({
     readonly providers: ReadonlyArray<ServerProvider>;
     readonly entries: ReadonlyArray<ProviderInstanceEntry>;
     readonly startSelection: ModelSelection | null;
-    readonly disabledReason: (instanceId: ProviderInstanceId, model: string) => string | null;
   };
 }) {
-  const { settings, updateSettings, entries, disabledReason } = shared;
+  const m = useMessages();
+  const label = m(labelMessage);
+  const { settings, updateSettings, entries } = shared;
   const settingKey = SUBAGENT_MODEL_SELECTION_SETTING_KEY_BY_ROLE[role];
+  const disabledReason = useScopedModelDisabledReason(settingKey, settings, entries);
   const mixed = useScopedSettingsMixed([settingKey]);
   const configured = settings[settingKey];
   const selection = configured ?? shared.startSelection;
@@ -166,7 +169,7 @@ function SubagentModelRow({
     if (reason) {
       toastManager.add({
         type: "error",
-        title: `$${{ label }} subagent model not saved`,
+        title: m(msg`${{ label }} subagent model not saved`),
         description: reason,
       });
       return;
@@ -181,12 +184,14 @@ function SubagentModelRow({
       mixed={mixed}
       {...searchableSetting(searchId)}
       title={label}
-      resetLabel={`${label.toLowerCase()} subagent model`}
-      description={description}
+      resetLabel={m(msg`${{ arg0: label.toLowerCase() }} subagent model`)}
+      description={m(description)}
       status={configured === null && !mixed ? "Thread's model" : undefined}
       control={
         !shared.hasEnvironment || selection === null ? (
-          <span className="text-sm text-muted-foreground">No providers available</span>
+          <span className="text-sm text-muted-foreground">
+            <T>No providers available</T>
+          </span>
         ) : (
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
             {configured !== null || mixed ? (
@@ -198,8 +203,8 @@ function SubagentModelRow({
                 instanceEntries={entries}
                 modelOptionsByInstance={modelOptions}
                 triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                settingLabel={`$${{ label }} subagent model`}
-                {...(mixed ? { triggerLabel: "Mixed" } : {})}
+                settingLabel={m(msg`${{ label }} subagent model`)}
+                {...(mixed ? { triggerLabel: m(msg("Mixed")) } : {})}
                 getModelDisabledReason={disabledReason}
                 onInstanceModelChange={(instanceId: ProviderInstanceId, model: string) =>
                   save(createModelSelection(instanceId, model))
@@ -211,11 +216,9 @@ function SubagentModelRow({
                 provider={activeEntry.driverKind}
                 models={activeEntry.models}
                 model={configured.model}
-                prompt=""
-                onPromptChange={() => {}}
                 modelOptions={configured.options ?? []}
                 allowPromptInjectedEffort={false}
-                planModeEnabled={settings.planModeEnabled || selectsPlanAgent(configured.options)}
+                includePlanAgent={selectsPlanAgent(configured.options)}
                 triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                 onModelOptionsChange={(options) =>
                   save(createModelSelection(configured.instanceId, configured.model, options))
@@ -234,7 +237,7 @@ function SubagentModelRow({
                   createModelSelection(selection.instanceId, selection.model, selection.options),
                 );
               }}
-              aria-label={`Use a separate ${label.toLowerCase()} subagent model`}
+              aria-label={m(msg`Use a separate ${{ arg0: label.toLowerCase() }} subagent model`)}
             />
           </div>
         )
