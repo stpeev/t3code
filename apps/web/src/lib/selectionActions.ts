@@ -4,6 +4,7 @@ const SELECTION_TOOLBAR_GAP = 6;
 const SELECTION_TOOLBAR_MARGIN = 8;
 // Where the cursor sits across the toolbar: over its first action, past the border and padding.
 const RELEASE_INSET = 16;
+const SELECTION_SETTLE_MS = 150;
 
 type SelectionToolbarSpace = {
   bounds: SelectionRect;
@@ -110,6 +111,7 @@ export function observeSelectionActions({
   const document = element.ownerDocument;
   const view = document.defaultView!;
   let pointerDown = false;
+  let touch = false;
   let gestureActive = false;
   let dismissed = false;
   let restorable = false;
@@ -117,7 +119,6 @@ export function observeSelectionActions({
   let releaseX: number | null = null;
   let timer: number | null = null;
   let frame: number | null = null;
-  let touch = false;
 
   const isActionTarget = (target: EventTarget | null) =>
     target !== null && (getActionElement?.()?.contains(target as Node) ?? false);
@@ -136,6 +137,10 @@ export function observeSelectionActions({
   const dismiss = () => {
     cancel();
     onDismiss("cancel");
+  };
+  // Mobile browsers cancel the pointer when a long-press starts selecting text.
+  const onPointerCancel = () => {
+    if (!touch) dismiss();
   };
   const onContextMenu = () => {
     cancel();
@@ -160,7 +165,8 @@ export function observeSelectionActions({
       return;
     }
     cancelPending();
-    pointerDown = event.button === 0;
+    touch = event.pointerType === "touch";
+    pointerDown = !touch && event.button === 0;
     const inside = element.contains(event.target as Node);
     gestureActive = false;
     dismissed = true;
@@ -172,9 +178,10 @@ export function observeSelectionActions({
     if (!event.isPrimary) return;
     const target = event.target as Element | null;
     if (target?.closest("button, [role=button]")) return;
-    gestureActive = event.button === 0 && !event.defaultPrevented;
-    dismissed = !gestureActive;
     touch = event.pointerType === "touch";
+    // A touch selection ends without a mouseup, so selectionChanged shows it once it settles.
+    gestureActive = !touch && event.button === 0 && !event.defaultPrevented;
+    dismissed = !gestureActive && !touch;
   };
   const onPointerUp = (event: PointerEvent) => {
     // Preventing pointerdown (for example on a toolbar) can suppress mouseup.
@@ -252,7 +259,7 @@ export function observeSelectionActions({
   element.addEventListener("pointerdown", onSelectionStart);
   view.addEventListener("pointerup", onPointerUp);
   view.addEventListener("mouseup", onMouseUp);
-  view.addEventListener("pointercancel", dismiss);
+  view.addEventListener("pointercancel", onPointerCancel);
   element.addEventListener("keydown", onKeyDown);
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("focusin", onFocusIn);
@@ -271,6 +278,10 @@ export function observeSelectionActions({
       if (isActionTarget(document.activeElement)) return;
       if (pointerDown || gestureActive) {
         onDismiss("cancel");
+      } else if (touch && !dismissed) {
+        // Selection handles keep moving the range; show the actions once it stops.
+        onDismiss("cancel");
+        schedule(SELECTION_SETTLE_MS);
       } else if (!dismissed && timer === null && frame === null) {
         schedule(0);
       }
@@ -281,7 +292,7 @@ export function observeSelectionActions({
       element.removeEventListener("pointerdown", onSelectionStart);
       view.removeEventListener("pointerup", onPointerUp);
       view.removeEventListener("mouseup", onMouseUp);
-      view.removeEventListener("pointercancel", dismiss);
+      view.removeEventListener("pointercancel", onPointerCancel);
       element.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("focusin", onFocusIn);
