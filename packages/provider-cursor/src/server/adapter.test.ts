@@ -3607,7 +3607,7 @@ describe("CursorAdapterV2", () => {
           ...(nativeSubagents === undefined ? {} : { nativeSubagents }),
         },
         threadId: ThreadId.make("cursor-native-subagents-thread"),
-        mcpSession: undefined,
+        platform: "linux",
       });
 
     assert.deepEqual(optionsFor("blocked").disallowedTools, ["task"]);
