@@ -6,6 +6,7 @@ import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { getMessages, msg } from "gt-react";
 import type { TimelineEntry } from "../../session-logic";
+import { isQuestionCitationSourceId } from "../../lib/assistantTextSelection";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { toastManager } from "../ui/toast";
 import type { AssistantCitationRequest } from "./AssistantCitationSource";
@@ -41,6 +42,7 @@ type HistoryPageResult = Effect.Success<
 >;
 
 const MAX_CITATION_PAGES = 20;
+
 const HISTORY_COMMAND_LABEL = "load cited thread history";
 const HISTORY_LOAD_ERROR = "Could not load history.";
 
@@ -56,6 +58,12 @@ const UNAVAILABLE = {
   _tag: "failed",
   title: msg("The cited response is unavailable"),
   description: msg("It may have been removed. The selected text is still saved in your citation."),
+} as const;
+
+const QUESTION_NOT_NAVIGABLE = {
+  _tag: "failed",
+  title: msg("Questions cannot be jumped to yet"),
+  description: msg("The selected text is still saved in your citation."),
 } as const;
 
 /**
@@ -236,21 +244,25 @@ const citedHistoryAtom = Atom.family(
     return Atom.make((get): CitedHistory => {
       const controller = new AbortController();
       get.addFinalizer(() => controller.abort());
-      void loadCitedHistory({
-        signal: controller.signal,
-        readThread: () => waitForSettledThread(get.registry, settledThreadAtom, controller.signal),
-        loadThrough: async () => {
-          const result = await runAtomCommand(
-            get.registry,
-            threadEnvironment.loadEarlierHistory,
-            { environmentId, input: { threadId, throughEntryId: messageId, detach: true } },
-            { label: HISTORY_COMMAND_LABEL, reportFailure: false },
-          );
-          return result._tag === "Success"
-            ? result.value
-            : { _tag: "error", message: HISTORY_LOAD_ERROR };
-        },
-      }).then(async (outcome) => {
+      const settled: Promise<CitedHistoryOutcome> = isQuestionCitationSourceId(messageId)
+        ? Promise.resolve(QUESTION_NOT_NAVIGABLE)
+        : loadCitedHistory({
+            signal: controller.signal,
+            readThread: () =>
+              waitForSettledThread(get.registry, settledThreadAtom, controller.signal),
+            loadThrough: async () => {
+              const result = await runAtomCommand(
+                get.registry,
+                threadEnvironment.loadEarlierHistory,
+                { environmentId, input: { threadId, throughEntryId: messageId, detach: true } },
+                { label: HISTORY_COMMAND_LABEL, reportFailure: false },
+              );
+              return result._tag === "Success"
+                ? result.value
+                : { _tag: "error", message: HISTORY_LOAD_ERROR };
+            },
+          });
+      void settled.then(async (outcome) => {
         if (outcome._tag === "aborted") return;
         if (outcome._tag === "failed") {
           const m = await getMessages();
