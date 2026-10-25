@@ -100,6 +100,7 @@ interface RightPanelSurfaceContentProps {
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
   ) => void;
+  readonly onSendComposer: () => void;
   readonly onCloseSurface: (surface: RightPanelSurface) => void;
   readonly terminal: RightPanelTerminalProps;
   readonly pullRequest: RightPanelPullRequestProps;
@@ -289,6 +290,7 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
             composerDraftTarget={props.composerDraftTarget}
             workspaceMutationId={props.workspaceRevision}
             visible={visible}
+            onSendComposer={props.onSendComposer}
           />
         </Suspense>
       );
