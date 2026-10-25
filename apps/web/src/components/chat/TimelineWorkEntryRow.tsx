@@ -423,7 +423,12 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const groupView = use(WorkGroupViewCtx);
   const expandedEntries =
     groupView?.state.expandedEntries ?? ctx.workGroupViewState.expandedEntries;
-  const [expanded, setExpanded] = useState(() => expandedEntries.has(workEntry.id));
+  // An unanswered question opens by default so its options and previews are readable and quotable.
+  const [expanded, setExpanded] = useState(
+    () =>
+      expandedEntries.has(workEntry.id) ||
+      (workEntry.itemType === "user_input_request" && !workEntry.questionAnswer),
+  );
   const syncLayout = useSyncLayout();
   const toggleExpanded = () => {
     const next = !expanded;
@@ -871,6 +876,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             <V2ItemInspector
               projectedItem={workEntry.projectedItem}
               environmentId={ctx.activeThreadEnvironmentId}
+              threadRef={ctx.threadRef ?? undefined}
               cwd={ctx.markdownCwd}
               workspaceRoot={workspaceRoot}
               onOpenToolDiff={ctx.onOpenToolDiff}

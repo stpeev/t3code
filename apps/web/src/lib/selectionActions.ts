@@ -1,4 +1,30 @@
+export type SelectionActionPoint = { x: number; y: number };
+
 export const SELECTION_MULTI_CLICK_INTERVAL_MS = 500;
+
+export function resolveSelectionActionPosition(options: {
+  bounds: { left: number; top: number; width: number; height: number };
+  selectionRect: { right: number; bottom: number } | null;
+  pointer: SelectionActionPoint | null;
+  viewport: { width: number; height: number };
+}): SelectionActionPoint {
+  const { bounds, selectionRect, pointer, viewport } = options;
+  const preferred = pointer ?? {
+    x: selectionRect?.right ?? bounds.left + bounds.width - 140,
+    y: selectionRect ? selectionRect.bottom + 4 : bounds.top + 12,
+  };
+  return {
+    x: Math.max(
+      8,
+      Math.min(Math.max(bounds.left, preferred.x), bounds.left + bounds.width, viewport.width - 8),
+    ),
+    y: Math.max(
+      8,
+      Math.min(Math.max(bounds.top, preferred.y), bounds.top + bounds.height, viewport.height - 8),
+    ),
+  };
+}
+
 const SELECTION_SCROLL_SETTLE_MS = 150;
 const SELECTION_TOOLBAR_GAP = 6;
 const SELECTION_TOOLBAR_MARGIN = 8;
@@ -143,7 +169,13 @@ export function observeSelectionActions({
   const onSelectionStart = (event: PointerEvent) => {
     if (!event.isPrimary) return;
     const target = event.target as Element | null;
-    if (target?.closest("button, [role=button]")) return;
+    // A citation source inside a disclosure row is selectable text, not part of the row's button.
+    if (
+      target?.closest("button, [role=button]") &&
+      !target.closest("[data-assistant-citation-source]")
+    ) {
+      return;
+    }
     // A touch selection ends without a mouseup, so selectionChanged shows it once it settles.
     gestureActive = !touch && event.button === 0 && !event.defaultPrevented;
     dismissed = !gestureActive && !touch;
@@ -183,7 +215,6 @@ export function observeSelectionActions({
     cancelPending();
     // Autoscroll during a drag must not cancel that gesture's eventual release.
     if (!pointerDown) {
-      pointer = null;
       if (restoreAfterScroll && !dismissed && restorable) schedule(SELECTION_SCROLL_SETTLE_MS);
       else dismissed = true;
     }
