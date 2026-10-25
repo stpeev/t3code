@@ -104,6 +104,8 @@ interface AnnotatableCodeViewProps {
   /** Git sends no patch for an image, so its row can show the file at this path instead. */
   imagePreviewPath?: (fileDiff: FileDiffMetadata) => string | null;
   renderImagePreview?: (path: string) => ReactNode;
+  onItemCollapsedChange: (fileKey: string, collapsed: boolean) => void;
+  onSendComposer?: () => void;
 }
 
 interface DiffSelectionContext {
@@ -131,6 +133,8 @@ export function AnnotatableCodeView({
   onFileCollapsedChange,
   imagePreviewPath,
   renderImagePreview,
+  onItemCollapsedChange,
+  onSendComposer,
 }: AnnotatableCodeViewProps) {
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const removeReviewComment = useComposerDraftStore((store) => store.removeReviewComment);
@@ -358,6 +362,7 @@ export function AnnotatableCodeView({
                 onDelete={() => removeEntry(entry.id)}
                 {...(entry.id === editingCommentId ? { submitLabel: "Save" } : {})}
                 {...(hasOpenComment ? {} : { onEdit: () => beginEdit(entry) })}
+                {...(hasOpenComment || !onSendComposer ? {} : { onSend: onSendComposer })}
               />
             ))}
           </div>
