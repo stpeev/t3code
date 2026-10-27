@@ -513,4 +513,60 @@ it.layer(layerTest)("GitVcsDriver fork integration", (it) => {
         assert.isTrue(Number.isFinite(Date.parse(commit!.committedAt!)));
       }),
     );
+    it.effect("reviews only the untracked file inside a sparse-index cone", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTmpDir();
+        yield* initRepoWithCommit(cwd);
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        yield* writeTextFile(cwd, "included/tracked.ts", "inside\n");
+        yield* writeTextFile(cwd, "excluded/tracked.ts", "outside\n");
+        yield* git(cwd, ["add", "."]);
+        yield* git(cwd, ["commit", "-m", "add sparse directories"]);
+        yield* git(cwd, ["sparse-checkout", "set", "--cone", "--sparse-index", "included"]);
+        yield* writeTextFile(cwd, "included/new.ts", "inside the cone\n");
+
+        const preview = yield* driver.getReviewDiffPreview({ cwd, ignoreWhitespace: false });
+
+        const source = preview.sources.find((candidate) => candidate.kind === "working-tree")!;
+        assert.deepStrictEqual(source.files, [
+          {
+            path: "included/new.ts",
+            previousPath: null,
+            changeType: "new",
+            additions: 1,
+            deletions: 0,
+          },
+        ]);
+      }),
+    );
+
+    it.effect("widens review patch context when asked", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTmpDir();
+        yield* initRepoWithCommit(cwd);
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        const lines = Array.from({ length: 30 }, (_, index) => `line ${index + 1}`);
+        yield* writeTextFile(cwd, "notes.txt", `${lines.join("\n")}\n`);
+        yield* git(cwd, ["add", "notes.txt"]);
+        yield* git(cwd, ["commit", "-m", "add notes"]);
+        yield* writeTextFile(cwd, "notes.txt", `${lines.with(14, "line 15 changed").join("\n")}\n`);
+
+        const workingTreeDiff = (contextLines?: number) =>
+          driver
+            .getReviewDiffPreview({
+              cwd,
+              ...(contextLines === undefined ? {} : { contextLines }),
+              file: { path: "notes.txt", previousPath: null, sourceKind: "working-tree" },
+            })
+            .pipe(
+              Effect.map(
+                (preview) =>
+                  preview.sources.find((source) => source.kind === "working-tree")?.diff ?? "",
+              ),
+            );
+
+        assert.include(yield* workingTreeDiff(), "@@ -12,7 +12,7 @@");
+        assert.include(yield* workingTreeDiff(10), "@@ -5,21 +5,21 @@");
+      }),
+    );
 });
