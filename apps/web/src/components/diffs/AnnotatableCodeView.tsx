@@ -26,7 +26,9 @@ import {
 } from "~/reviewCommentContext";
 
 import { nextFileCommentId } from "../files/fileCommentAnnotations";
+import type { RemovedLineRun } from "./collapseRemovedLines.fork";
 import { DiffCommentAnnotation } from "./DiffCommentAnnotation";
+import { RemovedLinesBar } from "./RemovedLinesBar.fork";
 import { StyledDiffCodeView, type StyledDiffCodeViewOptions } from "./StyledDiffCodeView";
 
 interface DiffCommentAnnotationEntry {
@@ -40,6 +42,7 @@ interface DiffCommentAnnotationEntry {
 interface DiffCommentAnnotationGroup {
   entries: DiffCommentAnnotationEntry[];
   imagePath?: string;
+  removedRun?: RemovedLineRun;
 }
 
 type DiffCommentLineAnnotation = DiffLineAnnotation<DiffCommentAnnotationGroup>;
@@ -78,6 +81,7 @@ interface DiffCommentDraftComposerProps {
   readonly projectId?: ProjectId | null | undefined;
   readonly ownerKey: string;
   readonly rangeLabel: string;
+  readonly submitLabel?: string | undefined;
   readonly onCancel: (entryId: string) => void;
   readonly onSubmit: (entryId: string, text: string) => void;
 }
@@ -89,6 +93,7 @@ function DiffCommentDraftComposer({
   projectId,
   ownerKey,
   rangeLabel,
+  submitLabel,
   onCancel,
   onSubmit,
 }: DiffCommentDraftComposerProps) {
@@ -105,6 +110,7 @@ function DiffCommentDraftComposer({
       ownerKey={ownerKey}
       kind="draft"
       rangeLabel={rangeLabel}
+      {...(submitLabel === undefined ? {} : { submitLabel })}
       text={text}
       onTextChange={handleTextChange}
       onCancel={() => onCancel(entryId)}
@@ -168,7 +174,9 @@ interface AnnotatableCodeViewProps {
     fileKey: string;
     fileVersion: number;
     collapsed: boolean;
+    removedLineRuns?: ReadonlyArray<RemovedLineRun>;
   }>;
+  onToggleRemovedLines?: (fileKey: string, runKey: string) => void;
   pendingFiles: ReadonlyArray<FileDiffMetadata>;
   sectionId: string;
   sectionTitle: string;
@@ -186,7 +194,6 @@ interface AnnotatableCodeViewProps {
     fileKey: string,
     collapsed: boolean,
   ) => ReactNode;
-  onFileCollapsedChange: (fileKey: string, collapsed: boolean) => void;
   /** Git sends no patch for an image, so its row can show the file at this path instead. */
   imagePreviewPath?: (fileDiff: FileDiffMetadata) => string | null;
   renderImagePreview?: (path: string) => ReactNode;
@@ -203,6 +210,7 @@ export function AnnotatableCodeView({
   projectId,
   codeViewKey,
   files,
+  onToggleRemovedLines,
   pendingFiles,
   sectionId,
   sectionTitle,
@@ -216,12 +224,12 @@ export function AnnotatableCodeView({
   renderHeaderMetadata,
   renderHeaderFilenameSuffix,
   renderHeaderPrefix,
-  onFileCollapsedChange,
   imagePreviewPath,
   renderImagePreview,
   onItemCollapsedChange,
   onSendComposer,
 }: AnnotatableCodeViewProps) {
+  const gt = useGT();
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const removeReviewComment = useComposerDraftStore((store) => store.removeReviewComment);
   const setReviewComments = useComposerDraftStore((store) => store.setReviewComments);
@@ -326,12 +334,17 @@ export function AnnotatableCodeView({
     }
   }
   const items: CodeViewDiffItem<DiffCommentAnnotationGroup>[] = files.map(
-    ({ fileDiff, filePath, fileKey, fileVersion, collapsed }) => {
+    ({ fileDiff, filePath, fileKey, fileVersion, collapsed, removedLineRuns = [] }) => {
       const fileComments = commentsByFilePath?.get(filePath);
       const hasDraftForFile = draftEntry !== null && draft?.fileKey === fileKey;
       const imagePath = imagePreviewPath?.(fileDiff) ?? null;
       let annotations: DiffCommentLineAnnotation[];
-      if (fileComments === undefined && !hasDraftForFile && imagePath === null) {
+      if (
+        fileComments === undefined &&
+        !hasDraftForFile &&
+        imagePath === null &&
+        removedLineRuns.length === 0
+      ) {
         annotations = EMPTY_ANNOTATIONS;
       } else {
         annotations = [];
@@ -358,11 +371,24 @@ export function AnnotatableCodeView({
             metadata: { entries: [], imagePath },
           });
         }
+        for (const run of removedLineRuns) {
+          annotations.push({
+            side: run.side,
+            lineNumber: run.lineNumber,
+            metadata: { entries: [], removedRun: run },
+          });
+        }
       }
       let versionInput = `${fileVersion}:${collapsed ? "1" : "0"}:${imagePath ?? ""}:`;
       if (annotations.length > 0) {
         let firstEntry = true;
         for (const annotation of annotations) {
+          const removedRun = annotation.metadata.removedRun;
+          if (removedRun) {
+            versionInput += `${firstEntry ? "" : ":"}${removedRun.key}:${removedRun.expanded ? "1" : "0"}`;
+            firstEntry = false;
+            continue;
+          }
           for (const entry of annotation.metadata.entries) {
             versionInput += `${firstEntry ? "" : ":"}${entry.id}:${entry.kind}:${entry.rangeLabel}:${entry.text}`;
             firstEntry = false;
@@ -385,6 +411,7 @@ export function AnnotatableCodeView({
     if (draft?.comment.id === entryId) {
       draftTextStore.clear(entryId);
       setDraft(null);
+    } else if (editingCommentId === entryId) {
       setEditingCommentId(null);
       draftTextStore.clear(entryId);
     } else {
@@ -468,8 +495,10 @@ export function AnnotatableCodeView({
         enableGutterUtility: !hasOpenComment,
         enableLineSelection: !hasOpenComment,
         onGutterUtilityClick: beginComment,
-        onItemCollapsedChange: (_item, nextItem) =>
-          onFileCollapsedChange(nextItem.id, nextItem.collapsed === true),
+        onItemCollapsedChange: (item, nextItem) => {
+          if (nextItem.type !== "diff") return;
+          onItemCollapsedChange(item.id, nextItem.collapsed === true);
+        },
       }}
       renderHeaderFilenameSuffix={(item) =>
         item.type === "diff" ? renderHeaderFilenameSuffix(item.fileDiff) : null
@@ -479,9 +508,19 @@ export function AnnotatableCodeView({
           ? renderHeaderPrefix(item.fileDiff, item.id, item.collapsed === true)
           : null
       }
-      renderAnnotation={(...[annotation]) => {
+      renderAnnotation={(...[annotation, , item]) => {
         if (annotation.metadata.imagePath !== undefined) {
           return renderImagePreview?.(annotation.metadata.imagePath) ?? null;
+        }
+        const removedRun = annotation.metadata.removedRun;
+        if (removedRun) {
+          return (
+            <RemovedLinesBar
+              lineCount={removedRun.lineCount}
+              expanded={removedRun.expanded}
+              onToggle={() => onToggleRemovedLines?.(item.id, removedRun.key)}
+            />
+          );
         }
         const hasDraft = annotation.metadata.entries.some((entry) => entry.kind === "draft");
         return (
@@ -505,6 +544,7 @@ export function AnnotatableCodeView({
                     projectId={projectId}
                     ownerKey={ownerKey}
                     rangeLabel={entry.rangeLabel}
+                    submitLabel={entry.id === editingCommentId ? gt`Save` : undefined}
                     onCancel={removeEntryStable}
                     onSubmit={submitEntryStable}
                   />
