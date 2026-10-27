@@ -145,7 +145,7 @@ import { vcsEnvironment } from "../state/vcs";
 import { createGitDiffFileContentsLoader } from "../lib/diffFileContents";
 
 import { observeIntersection } from "~/lib/observeIntersection";
-import { collapseRemovedLines as collapseFileRemovedLines } from "./diffs/collapseRemovedLines";
+import { collapseRemovedLines as collapseFileRemovedLines } from "./diffs/collapseRemovedLines.fork";
 import { useReviewFilePatches } from "./diffs/useReviewFilePatches";
 import { DiffFileLoadingBoundary } from "./diffs/DiffFileLoadingBoundary";
 import { DiffFileStatus } from "./diffs/DiffFileStatus";
