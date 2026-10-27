@@ -1,5 +1,10 @@
 import * as Schema from "effect/Schema";
-import { GitRefName, NonBlankString, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  DiffContextLines,
+  GitRefName,
+  NonBlankString,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { GitCommandError } from "./git.ts";
 import { VcsError } from "./vcs.ts";
 
@@ -37,6 +42,7 @@ export const ReviewDiffPreviewInput = Schema.Struct({
   /** Attach per-file content fingerprints so patch caches survive unchanged refreshes. */
   includeFileFingerprints: Schema.optionalKey(Schema.Boolean),
   metadataOnly: Schema.optionalKey(Schema.Boolean),
+  contextLines: Schema.optionalKey(DiffContextLines),
   file: Schema.optionalKey(
     Schema.Struct({
       path: Schema.NonEmptyString,
