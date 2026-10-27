@@ -67,6 +67,7 @@ function Probe({
     source,
     baseRef: "HEAD",
     ignoreWhitespace: false,
+    contextLines: undefined,
     theme,
     previewInput: { cwd: "/project", metadataOnly: true },
     preview: null,
