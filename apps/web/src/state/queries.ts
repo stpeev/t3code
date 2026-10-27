@@ -575,6 +575,8 @@ export function useCheckpointDiff(
     target.threadId !== null &&
     target.fromTurnCount !== null &&
     target.toTurnCount !== null;
+  const contextLines =
+    target.contextLines === undefined ? {} : { contextLines: target.contextLines };
   const fullThreadTarget =
     enabled && target.fromTurnCount === 0
       ? {
@@ -583,6 +585,7 @@ export function useCheckpointDiff(
             threadId: target.threadId!,
             toTurnCount: target.toTurnCount!,
             ignoreWhitespace: target.ignoreWhitespace,
+            ...contextLines,
           },
         }
       : null;
@@ -595,6 +598,7 @@ export function useCheckpointDiff(
             fromTurnCount: target.fromTurnCount!,
             toTurnCount: target.toTurnCount!,
             ignoreWhitespace: target.ignoreWhitespace,
+            ...contextLines,
           },
         }
       : null;
