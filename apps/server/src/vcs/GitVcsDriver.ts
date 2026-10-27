@@ -30,8 +30,6 @@ import {
   type VcsCreateWorktreeInput,
   type VcsCreateWorktreeResult,
   type VcsInitInput,
-  type VcsListCommitsInput,
-  type VcsListCommitsResult,
   type VcsListRefsInput,
   type VcsListRefsResult,
   type VcsPullResult,
@@ -39,6 +37,7 @@ import {
   type VcsStatusInput,
   type VcsStatusResult,
 } from "@t3tools/contracts/git";
+import type { VcsListCommitsInput, VcsListCommitsResult } from "@t3tools/contracts/git.fork";
 import type {
   ReviewBranchCommitsInput,
   ReviewBranchCommitsResult,
@@ -4754,6 +4753,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           "--submodule=short",
           ...PATCH_RENDER_PREFIX_ARGS,
           ...(input.ignoreWhitespace ? ["--ignore-all-space"] : []),
+          ...(input.contextLines === undefined ? [] : [`--unified=${input.contextLines}`]),
           `${fromRevision}^{commit}`,
           `${input.range?.to ?? input.toCheckpointRef}^{commit}`,
           // Paths are repository-relative, while cwd can be a subdirectory.

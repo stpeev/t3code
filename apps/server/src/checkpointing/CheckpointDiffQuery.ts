@@ -130,6 +130,7 @@ export const make = Effect.gen(function* () {
     readonly toCheckpointRef: CheckpointRef;
     readonly fallbackFromToHead: false;
     readonly ignoreWhitespace: boolean;
+    readonly contextLines?: number;
     readonly excludePaths?: ReadonlyArray<string>;
   }
 
@@ -544,6 +545,7 @@ export const make = Effect.gen(function* () {
           fallbackFromToHead: false,
           ignoreWhitespace,
           ...(excludePaths === undefined ? {} : { excludePaths }),
+          ...(input.contextLines === undefined ? {} : { contextLines: input.contextLines }),
         },
         CHECKPOINT_DIFF_MAX_OUTPUT_BYTES,
       );
@@ -587,6 +589,7 @@ export const make = Effect.gen(function* () {
       fromTurnCount: 0,
       toTurnCount: input.toTurnCount,
       ignoreWhitespace,
+      ...(input.contextLines === undefined ? {} : { contextLines: input.contextLines }),
     });
     if (!isTurnDiffResult(turnDiff)) {
       return yield* new CheckpointDiffResultInvalidError({
