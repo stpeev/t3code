@@ -143,7 +143,7 @@ import {
   getThreadKeysToDeselectAfterDelete,
   useThreadSelectionStore,
 } from "../threadSelectionStore";
-import { publishSidebarThreadOrder } from "../sidebarThreadOrderStore";
+import { publishSidebarThreadOrder } from "../sidebarThreadOrderStore.fork";
 import {
   canTurnThreadIntoProject,
   useMarkThreadVisited,
