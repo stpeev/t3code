@@ -4788,13 +4788,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: `Thread ${command.threadId} is no longer empty.`,
         });
     }
-    // The worktree change below detaches the provider process, which would kill the turn and
+    const changesWorkspace =
+      command.type === "thread.metadata.update" &&
+      command.worktreePath !== undefined &&
+      command.worktreePath !== thread.worktreePath;
+    // The workspace change below detaches the provider process, which would kill the turn and
     // every native subagent inside it. Only the agent's own handoff may do that knowingly.
     if (
       command.type === "thread.metadata.update" &&
       command.interruptActiveTurn !== true &&
-      command.worktreePath !== undefined &&
-      command.worktreePath !== thread.worktreePath
+      changesWorkspace
     ) {
       const { runs } = yield* projectionStore
         .getThreadRecords(command.threadId, ["runs"])
@@ -6270,6 +6273,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         { concurrency: 1, discard: true },
       );
     }
+
+    // Archive and settle stop idle background work; serialized commands prevent starts racing detach.
+    // Settlement rejects active or blocked runs.
 
     if (command.type === "thread.archive") {
       yield* Ref.update(effects, (existing) => [

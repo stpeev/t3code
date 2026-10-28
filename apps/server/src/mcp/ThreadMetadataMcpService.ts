@@ -3,6 +3,9 @@ import {
   OrchestratorMcpFailure,
   type OrchestrationV2AppThread,
   type OrchestrationV2Command,
+  type OrchestrationV2ServerCommand,
+  type OrchestrationV2ThreadShell,
+  ProjectId,
   type ThreadMetadataMcpAction,
   type ThreadMetadataMcpUpdateInput,
   type ThreadMetadataMcpUpdateResult,
@@ -15,7 +18,9 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { firstLineTitle } from "./firstLineTitle.ts";
+import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import { threadNotFound } from "./threadAccess.ts";
 
@@ -60,12 +65,15 @@ function commandId(input: {
   );
 }
 
+type MetadataAction = Exclude<ThreadMetadataMcpAction, "move">;
+
 function metadataCommand(input: {
   readonly commandId: CommandId;
   readonly threadId: ThreadId;
+  readonly action: MetadataAction;
   readonly update: ThreadMetadataMcpUpdateInput;
 }): Extract<OrchestrationV2Command, { readonly type: "thread.metadata.update" }> {
-  switch (input.update.action) {
+  switch (input.action) {
     case "rename":
       return {
         type: "thread.metadata.update",
@@ -83,13 +91,30 @@ function metadataCommand(input: {
   }
 }
 
+function workspaceMoveCommand(input: {
+  readonly commandId: CommandId;
+  readonly threadId: ThreadId;
+  readonly thread: Pick<OrchestrationV2ThreadShell, "projectId" | "worktreePath">;
+  readonly projectId: ProjectId;
+}): Extract<OrchestrationV2ServerCommand, { readonly type: "thread.workspace.move" }> {
+  return {
+    type: "thread.workspace.move",
+    commandId: input.commandId,
+    threadId: input.threadId,
+    projectId: input.projectId,
+    worktreePath: null,
+    expectedProjectId: input.thread.projectId,
+    expectedWorktreePath: input.thread.worktreePath,
+  };
+}
+
 function resultFromThread(input: {
   readonly action: ThreadMetadataMcpAction;
   readonly commandId: CommandId;
   readonly sequence: number;
   readonly thread: Pick<
     OrchestrationV2AppThread,
-    "id" | "title" | "titleRegeneration" | "linkedPullRequest" | "updatedAt"
+    "id" | "projectId" | "title" | "titleRegeneration" | "linkedPullRequest" | "updatedAt"
   >;
 }): ThreadMetadataMcpUpdateResult {
   return {
@@ -97,6 +122,7 @@ function resultFromThread(input: {
     action: input.action,
     commandId: input.commandId,
     sequence: input.sequence,
+    projectId: input.thread.projectId,
     title: input.thread.title,
     titleRegeneration:
       input.thread.titleRegeneration === undefined || input.thread.titleRegeneration === null
@@ -113,6 +139,7 @@ function resultFromThread(input: {
 const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+  const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
 
   const update = Effect.fn("ThreadMetadataMcpService.update")(function* (
     scope: McpInvocationScope,
@@ -160,20 +187,41 @@ const make = Effect.gen(function* () {
     });
     const dispatched = yield* threadManagement
       .dispatch(
-        metadataCommand({
-          commandId: updateCommandId,
-          threadId,
-          update: input,
-        }),
+        input.action === "move"
+          ? workspaceMoveCommand({
+              commandId: updateCommandId,
+              threadId,
+              thread: shell,
+              projectId: input.projectId!,
+            })
+          : metadataCommand({
+              commandId: updateCommandId,
+              threadId,
+              action: input.action,
+              update: input,
+            }),
       )
       .pipe(
         Effect.mapError((error) =>
           failure(
             "orchestration_error",
-            `Unable to ${input.action} for thread ${threadId}: ${errorMessage(error)}`,
+            `Unable to ${input.action} for thread ${threadId}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
           ),
         ),
       );
+    if (input.action === "move") {
+      // The move detaches the thread's sessions; its scheduled tasks follow it to the new project.
+      yield* scheduledTasks
+        .moveThreadTasks({ threadIds: [threadId], projectId: input.projectId! })
+        .pipe(
+          Effect.mapError(() =>
+            failure(
+              "orchestration_error",
+              "The thread moved, but its scheduled tasks could not be updated. Retry the move.",
+            ),
+          ),
+        );
+    }
     const metadataEvent = dispatched.storedEvents.find(
       (stored) => stored.event.type === "thread.metadata-updated",
     );
@@ -204,5 +252,7 @@ const make = Effect.gen(function* () {
 export const layer: Layer.Layer<
   ThreadMetadataMcpService,
   never,
-  SecureRandom.SecureRandom | ThreadManagementService.ThreadManagementService
+  | SecureRandom.SecureRandom
+  | ThreadManagementService.ThreadManagementService
+  | ScheduledTaskService.ScheduledTaskService
 > = Layer.effect(ThreadMetadataMcpService, make);

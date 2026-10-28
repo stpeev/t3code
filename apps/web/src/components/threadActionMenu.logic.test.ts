@@ -90,4 +90,13 @@ describe("buildThreadActionMenuItems", () => {
     const items = buildThreadActionMenuItems({ ...baseState, canRename: false });
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
   });
+
+  it("disables the move dialog while a turn runs", () => {
+    const move = (isRunning: boolean) =>
+      buildThreadActionMenuItems({ ...baseState, canMoveWorkspace: true, isRunning }).find(
+        (item) => item.id === "move-workspace",
+      );
+    expect(move(false)?.disabled).toBe(false);
+    expect(move(true)?.disabled).toBe(true);
+  });
 });
