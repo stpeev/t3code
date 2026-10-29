@@ -33,6 +33,7 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 
@@ -53,9 +54,10 @@ const plan: OrchestrationV2PlanArtifact = {
 
 const layer = (() => {
   const database = SqlitePersistence.layerMemory;
-  const stores = Layer.merge(
+  const stores = Layer.mergeAll(
     EventStore.layer,
     ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer)),
+    ProjectStore.layer,
   ).pipe(Layer.provide(database));
   const git = GitVcsDriver.layer.pipe(
     Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "ingest-plan-" })),

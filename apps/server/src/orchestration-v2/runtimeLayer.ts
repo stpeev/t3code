@@ -135,6 +135,8 @@ const layerProviderEventIngestorProvided = ProviderEventIngestor.layer.pipe(
     Layer.mergeAll(
       layerEventSink,
       IdAllocator.layer,
+      ProjectionStore.layer,
+      ProjectStore.layer,
       ThreadCommandExecutor.layer,
       GitVcsDriver.layer,
     ),
