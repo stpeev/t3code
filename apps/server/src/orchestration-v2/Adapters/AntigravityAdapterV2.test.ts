@@ -63,6 +63,7 @@ import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as EventSink from "../EventSink.ts";
 import * as EventStore from "../EventStore.ts";
 import * as ProjectionStore from "../ProjectionStore.ts";
+import * as ProjectStore from "../ProjectStore.ts";
 import * as ProviderEventIngestor from "../ProviderEventIngestor.ts";
 import * as ThreadCommandExecutor from "../ThreadCommandExecutor.ts";
 import { makeTurnInput } from "./AcpAdapterV2.testkit.ts";
@@ -2971,9 +2972,10 @@ describe("AntigravityAdapterV2 work after the prompt ends", () => {
 
     const layerIngest = (() => {
       const database = SqlitePersistence.layerMemory;
-      const stores = Layer.merge(
+      const stores = Layer.mergeAll(
         EventStore.layer,
         ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer)),
+        ProjectStore.layer,
       ).pipe(Layer.provide(database));
       const eventSink = EventSink.layer.pipe(Layer.provide(Layer.mergeAll(stores, database)));
       const git = GitVcsDriver.layer.pipe(
