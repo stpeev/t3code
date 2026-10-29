@@ -163,6 +163,13 @@ export const ProviderAdapterEvent = Schema.Union([
     /** The run that shows this child, which takes it in even after its root turn ended. */
     runId: Schema.optional(RunId),
   }),
+  /** The agent moved its own live session into another checkout, as Claude's EnterWorktree does. */
+  Schema.Struct({
+    type: Schema.Literal("app_thread.workspace_moved"),
+    driver: ProviderDriverKind,
+    threadId: ThreadId,
+    cwd: Schema.String,
+  }),
   Schema.Struct({
     type: Schema.Literal("provider_session.updated"),
     driver: ProviderDriverKind,

@@ -7195,6 +7195,19 @@ const decodeClaudeForkedSkillResult = Schema.decodeUnknownOption(
     result: Schema.String,
   }),
 );
+
+/** Where Claude's own worktree tools left the live session, or undefined for any other tool. */
+function claudeWorktreeToolCwd(toolName: string, output: unknown): string | undefined {
+  switch (toolName) {
+    case "EnterWorktree":
+      return text(field(output, "worktreePath"));
+    case "ExitWorktree":
+      return text(field(output, "restoredCwd"));
+    default:
+      return undefined;
+  }
+}
+
 const decodeClaudeTaskFile = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({
@@ -15866,6 +15879,17 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 startedAt: now,
                 completedAt: now,
                 finalAnswer: true,
+              });
+            }
+            const movedCwd = isClaudeToolResultError(toolResult)
+              ? undefined
+              : claudeWorktreeToolCwd(toolCall.toolName, claudeNativeToolOutputValue(output));
+            if (movedCwd !== undefined && toolCall.threadId === context.input.threadId) {
+              yield* emitProviderEvent({
+                type: "app_thread.workspace_moved",
+                driver: CLAUDE_PROVIDER,
+                threadId: context.input.threadId,
+                cwd: movedCwd,
               });
             }
             // Subagents write to the session's shared task store, so their
