@@ -11,7 +11,7 @@ const TrimmedNonEmptyStringSchema = TrimmedNonEmptyString;
  * Fork-owned VCS schemas and WS RPCs for the changes-list commit picker. `git.ts` and
  * `rpc.ts` spread these so upstream and fork entries auto-merge on syncs.
  */
-export const VCS_LIST_COMMITS_MAX_CONTEXT = 200;
+const VCS_LIST_COMMITS_MAX_CONTEXT = 200;
 export const VCS_COMMIT_BODY_MAX_LENGTH = 2_000;
 
 export const VcsListCommitsInput = Schema.Struct({
