@@ -2,14 +2,16 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 
 import { EnvironmentAuthorizationError } from "./auth.ts";
-import { PositiveInt, TrimmedNonEmptyStringSchema } from "./baseSchemas.ts";
+import { PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { GitCommandError } from "./git.ts";
+
+const TrimmedNonEmptyStringSchema = TrimmedNonEmptyString;
 
 /**
  * Fork-owned VCS schemas and WS RPCs for the changes-list commit picker. `git.ts` and
  * `rpc.ts` spread these so upstream and fork entries auto-merge on syncs.
  */
-export const VCS_LIST_COMMITS_MAX_CONTEXT = 200;
+const VCS_LIST_COMMITS_MAX_CONTEXT = 200;
 export const VCS_COMMIT_BODY_MAX_LENGTH = 2_000;
 
 export const VcsListCommitsInput = Schema.Struct({
