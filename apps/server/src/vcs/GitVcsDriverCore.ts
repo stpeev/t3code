@@ -7987,25 +7987,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const getReviewDiffFileContents = Effect.fn("getReviewDiffFileContents")(function* (
     input: ReviewDiffFileContentsInput,
   ) {
-    // A commit compares its parent (or the empty tree) with itself; nothing comes from disk.
-    if (input.sourceKind === "commit") {
-      const { baseRef, headRef } = input;
-      if (!baseRef || !headRef) {
-        return yield* reviewDiffFileError(input, "Commit file expansion requires both refs.");
-      }
-      const [oldContents, newContents] = yield* Effect.all(
-        [
-          input.changeType === "new"
-            ? Effect.succeed("")
-            : readReviewFileAtRevision(input, baseRef, input.oldPath),
-          input.changeType === "deleted"
-            ? Effect.succeed("")
-            : readReviewFileAtRevision(input, headRef, input.newPath),
-        ],
-        { concurrency: 2 },
-      );
-      return { oldContents, newContents };
-    }
     const repositoryRoot = yield* runGitStdout(
       "GitVcsDriver.getReviewDiffFileContents.repositoryRoot",
       input.cwd,
