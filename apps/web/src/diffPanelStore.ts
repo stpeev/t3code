@@ -91,7 +91,7 @@ function withGitRepositoryPath(
 
 export const useDiffPanelStore = create<DiffPanelStoreState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       byThreadKey: {},
       keepSelectionOnOpenThreadKey: null,
       branchBaseRefByThreadKey: {},
@@ -144,10 +144,10 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
           const previous = state.byThreadKey[threadKey];
           return {
             byThreadKey:
-              previous?.kind === "branch"
+              previous?.kind === "branch" || previous?.kind === "commit"
                 ? {
                     ...state.byThreadKey,
-                    [threadKey]: { kind: "branch", baseRef: normalizedBaseRef },
+                    [threadKey]: { ...previous, baseRef: normalizedBaseRef },
                   }
                 : state.byThreadKey,
             branchBaseRefByThreadKey: {
