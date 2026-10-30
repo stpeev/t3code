@@ -28,13 +28,21 @@ export function addWorktreeWithPruneFork({
     : addWorktree.pipe(
         Effect.catchIf(
           (error) =>
-            error.reason === undefined || error.reason === "branch_checked_out_in_worktree",
-          () =>
+            error.reason === undefined ||
+            error.reason === "path_already_exists" ||
+            error.reason === "branch_checked_out_in_worktree",
+          (error) =>
             pruneWorktrees({
               cwd: input.cwd,
               path: worktreePath,
               branch: input.newRefName ?? input.refName,
-            }).pipe(Effect.andThen(addWorktree)),
+            }).pipe(
+              Effect.andThen(addWorktree),
+              Effect.catchIf(
+                () => true,
+                () => Effect.fail(error),
+              ),
+            ),
         ),
       );
 }
