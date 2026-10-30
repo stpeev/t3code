@@ -164,10 +164,10 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
           const previous = state.byThreadKey[threadKey];
           return {
             byThreadKey:
-              previous?.kind === "branch"
+              previous?.kind === "branch" || previous?.kind === "commit"
                 ? {
                     ...state.byThreadKey,
-                    [threadKey]: { kind: "branch", baseRef: normalizedBaseRef },
+                    [threadKey]: { ...previous, baseRef: normalizedBaseRef },
                   }
                 : state.byThreadKey,
             branchBaseRefByThreadKey: {
@@ -245,10 +245,13 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
       selectFile: (ref, filePath) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
-          const previous = state.byThreadKey[threadKey] ?? DEFAULT_SELECTION;
-          if (previous.filePath === filePath) return state;
+          const previous = state.byThreadKey[threadKey] ?? DEFAULT_SELECTIONS.branch;
+          if ((previous as { filePath?: string | null }).filePath === filePath) return state;
           return {
-            byThreadKey: { ...state.byThreadKey, [threadKey]: { ...previous, filePath } },
+            byThreadKey: {
+              ...state.byThreadKey,
+              [threadKey]: { ...previous, filePath } as DiffPanelSelection,
+            },
           };
         }),
       selectGitRepository: (ref, repositoryPath) =>
