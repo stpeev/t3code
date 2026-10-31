@@ -9244,7 +9244,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                         },
                       };
               if (form === undefined) return { action: "decline" } as const;
-
               const userInput = yield* requestUserInputWithAdmission(
                 handlerGeneration,
                 (context) =>

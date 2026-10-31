@@ -572,23 +572,26 @@ export class AcpRegistryCatalog extends Context.Service<
 const layer = (options: AcpRegistryCatalogOptions) =>
   Layer.effect(AcpRegistryCatalog, makeAcpRegistryCatalog(options));
 
-export const layerFromHost = Layer.merge(
-  Layer.unwrap(
-    Effect.gen(function* () {
-      const { paths, isBaseDirShared } = yield* ProviderHost.ProviderHost;
-      const path = yield* Path.Path;
-      return layer({
-        cacheDir: paths.providerStatusCacheDir,
-        toolsDir: path.join(paths.baseDir, "tools"),
-        // A host that cannot tell may share the tools with a running server.
-        isToolsDirShared: isBaseDirShared ?? Effect.succeed(true),
-        // Beside the built-in driver's runtime temp, short for Windows' 260-character path limit.
-        runtimeTempDir: path.join(paths.stateDir, "antigravity-tmp", "acp-registry"),
-      });
-    }),
-  ),
-  AcpRegistryRuntimeCoordinator.layer,
+/**
+ * The catalog alone, without the runtime coordinator. Tests that inject `makeRuntime` and never
+ * resolve through the catalog can provide this so the optional coordinator stays absent.
+ */
+export const layerCatalogFromHost = Layer.unwrap(
+  Effect.gen(function* () {
+    const { paths, isBaseDirShared } = yield* ProviderHost.ProviderHost;
+    const path = yield* Path.Path;
+    return layer({
+      cacheDir: paths.providerStatusCacheDir,
+      toolsDir: path.join(paths.baseDir, "tools"),
+      // A host that cannot tell may share the tools with a running server.
+      isToolsDirShared: isBaseDirShared ?? Effect.succeed(true),
+      // Beside the built-in driver's runtime temp, short for Windows' 260-character path limit.
+      runtimeTempDir: path.join(paths.stateDir, "antigravity-tmp", "acp-registry"),
+    });
+  }),
 );
+
+export const layerFromHost = Layer.merge(layerCatalogFromHost, AcpRegistryRuntimeCoordinator.layer);
 
 export interface AcpRegistryCatalogOptions {
   readonly cacheDir: string;
