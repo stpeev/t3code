@@ -28,6 +28,7 @@ import {
   type OrchestrationV2Command,
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts/orchestrationV2";
+import { PIPELINE_RPC_REQUIRED_SCOPES } from "@t3tools/contracts/pipeline";
 import { ProjectMutation } from "@t3tools/contracts/project";
 import { ProviderInstanceMutation } from "@t3tools/contracts/providerInstance";
 import { RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
@@ -278,6 +279,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.subscribeServerConfig]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeServerLifecycle]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeAuthAccess]: AuthAccessReadScope,
+  ...PIPELINE_RPC_REQUIRED_SCOPES,
 } as const satisfies Readonly<Record<WsRpcMethod, AuthEnvironmentScope>>;
 
 export function requiredScopeForRpcMethod(method: string): AuthEnvironmentScope {

@@ -77,6 +77,7 @@ import {
   type WorkflowRunNode,
   workflowRunRefreshKey,
 } from "../workflows.ts";
+import { createPipelinesAtoms } from "./serverPipelines.fork.ts";
 import {
   currentSession,
   isRpcClientError,
@@ -2410,5 +2411,6 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId }) => environmentId,
       },
     }),
+    ...createPipelinesAtoms(runtime, { configScheduler, configConcurrency }),
   };
 }
