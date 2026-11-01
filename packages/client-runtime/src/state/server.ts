@@ -72,6 +72,7 @@ import { runCachePersistence } from "./cachePersistence.ts";
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { sameData } from "./sameData.ts";
 import { workflowRunRefreshKey } from "../workflows.ts";
+import { createPipelinesAtoms } from "./serverPipelines.fork.ts";
 import {
   currentSession,
   isRpcClientError,
@@ -2657,5 +2658,6 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId }) => environmentId,
       },
     }),
+    ...createPipelinesAtoms(runtime, { configScheduler, configConcurrency }),
   };
 }

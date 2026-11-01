@@ -35,9 +35,9 @@ import {
   unlockNotificationAudio,
 } from "../threadNotifications";
 import { resolveBackgroundThreadRequest } from "./backgroundThreadAnnouncement";
-import { PipelineStageChip } from "./pipelineStageChip";
+import { PipelineStageChip } from "./pipelineStageChip.fork";
 import { ProjectFavicon } from "./ProjectFavicon";
-import { readThreadPipelineStageLabels } from "./threadPipelineActions";
+import { readThreadPipelineStageLabels } from "./threadPipelineActions.fork";
 import {
   resolveThreadListStatus,
   type ThreadListStatus,

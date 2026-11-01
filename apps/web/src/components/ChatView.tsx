@@ -479,7 +479,7 @@ import {
   type EnvironmentUnavailableState,
   useSystemComposerBanners,
 } from "./chat/useSystemComposerBanners";
-import { useComposerPipelineBanner } from "./chat/useComposerPipelineBanner";
+import { useComposerPipelineBanner } from "./chat/useComposerPipelineBanner.fork";
 import { useDraftHeroLayoutTransition } from "./chat/useDraftHeroLayoutTransition";
 import { useLocalDispatchState } from "./chat/useLocalDispatchState";
 import { draftFanoutSelectionsAtom, draftSendState } from "./chat/chatViewSend";

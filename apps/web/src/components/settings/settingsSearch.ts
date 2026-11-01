@@ -16,7 +16,13 @@ import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
-import { SETTINGS_SEARCH_ITEMS_FORK } from "./settingsSearch.fork";
+import {
+  FORK_SETTINGS_CATEGORY_SCOPES,
+  FORK_SETTINGS_SECTION_LABELS,
+  FORK_SETTINGS_TOOLS_NAV_PATHS,
+  SETTINGS_SEARCH_ITEMS_FORK,
+  type ForkSettingsPath,
+} from "./settingsSearch.fork";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -34,6 +40,7 @@ export type SettingsPath =
   | "/settings/browser"
   | "/settings/devices"
   | "/settings/scheduled-tasks"
+  | ForkSettingsPath
   | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
@@ -116,6 +123,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/devices": msg("Devices"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
   "/settings/tools": msg("Tools"),
+  ...FORK_SETTINGS_SECTION_LABELS,
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
@@ -165,6 +173,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/browser",
       "/settings/devices",
       "/settings/scheduled-tasks",
+      ...FORK_SETTINGS_TOOLS_NAV_PATHS,
     ],
   },
   {
@@ -362,48 +371,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       msg("new thread default runtime mode supervised approvals auto accept edits full access"),
     ],
-  },
-  {
-    id: "subagent-model-implementation",
-    title: "Implementation subagent model",
-    to: "/settings/threads",
-    scope: "project-defaults",
-    searchTerms: ["delegate delegated task child agent role provider code changes"],
-  },
-  {
-    id: "subagent-model-research",
-    title: "Research subagent model",
-    to: "/settings/threads",
-    scope: "project-defaults",
-    searchTerms: ["delegate delegated task child agent role provider investigate"],
-  },
-  {
-    id: "subagent-model-review",
-    title: "Review subagent model",
-    to: "/settings/threads",
-    scope: "project-defaults",
-    searchTerms: ["delegate delegated task child agent role provider code review"],
-  },
-  {
-    id: "subagent-model-design",
-    title: "Design subagent model",
-    to: "/settings/threads",
-    scope: "project-defaults",
-    searchTerms: ["delegate delegated task child agent role provider plan architecture"],
-  },
-  {
-    id: "subagent-model-test",
-    title: "Test subagent model",
-    to: "/settings/threads",
-    scope: "project-defaults",
-    searchTerms: ["delegate delegated task child agent role provider unit e2e tests"],
-  },
-  {
-    id: "subagent-model-general",
-    title: "General subagent model",
-    to: "/settings/threads",
-    scope: "project-defaults",
-    searchTerms: ["delegate delegated task child agent role provider default"],
   },
   {
     id: "color-scheme",
@@ -910,12 +877,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("output token paragraph buffered wait turn legacy")],
   },
   {
-    id: "fold-completed-turns",
-    title: "Fold finished turns",
-    to: "/settings/general",
-    searchTerms: ["worked for collapse hide tool calls work commands timeline expand"],
-  },
-  {
     id: "hide-whitespace-changes",
     title: msg("Hide whitespace changes"),
     to: "/settings/diffs",
@@ -932,12 +893,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Diff layout"),
     to: "/settings/diffs",
     searchTerms: [msg("stacked split side by side unified inline view")],
-  },
-  {
-    id: "collapse-removed-lines",
-    title: "Collapse removed lines",
-    to: "/settings/general",
-    searchTerms: ["deleted deletions hide fold stacked diff new code context"],
   },
   {
     id: "proactive-panels",
@@ -1699,6 +1654,7 @@ const SEARCH_ITEMS_BY_ID = new Map(SETTINGS_SEARCH_ITEMS.map((item) => [item.id,
 
 const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScope | null>> = {
   "/settings/diagnostics": "environment",
+  ...FORK_SETTINGS_CATEGORY_SCOPES,
   "/settings/projects": "project",
   "/settings/general": null,
   "/settings/voice": null,
@@ -1823,7 +1779,7 @@ export function isSettingsSearchScopeAvailable(
   }
 }
 
-function searchableSetting(id: SettingsSearchItemId): {
+export function searchableSetting(id: SettingsSearchItemId): {
   readonly id: string;
   readonly title: string | Msg;
 } {

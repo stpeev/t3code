@@ -124,6 +124,10 @@
       "types": "./src/userMessage.ts",
       "default": "./src/userMessage.ts"
     },
+    "./pipelines": {
+      "types": "./src/pipelines.fork.ts",
+      "default": "./src/pipelines.fork.ts"
+    },
     "./prompt-links": {
       "types": "./src/promptLinks.ts",
       "default": "./src/promptLinks.ts"
