@@ -294,6 +294,81 @@ function setup(failedBaseRef: string | null) {
   };
 }
 
+it.each([
+  {
+    name: "a saved unrelated branch",
+    failedBaseRef: "origin/orphan",
+    recovery: "Automatic",
+    baseRef: null,
+  },
+  {
+    name: "an automatic base with unrelated history",
+    failedBaseRef: null,
+    recovery: "main",
+    baseRef: "main",
+  },
+])(
+  "recovers from $name without leaving the diff panel",
+  async ({ failedBaseRef, recovery, baseRef }) => {
+    using context = setup(failedBaseRef);
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <DiffPanel
+          threadRef={context.threadRef}
+          projectId={null}
+          worktreePath={null}
+          composerDraftTarget={context.threadRef}
+          workspaceMutationId={null}
+          visible
+        />
+      </RegistryContext.Provider>,
+    );
+    await expect.element(screen.getByText(errorMessage, { exact: true })).toBeVisible();
+    const selector = screen.getByRole("combobox", { name: /Change comparison target/ });
+    await vi.waitFor(() => expect(selector.query()).not.toBeNull());
+    await userEvent.click(selector);
+    await expect.element(page.getByRole("option", { name: "main", exact: true })).toBeVisible();
+    await userEvent.click(page.getByRole("option", { name: recovery, exact: true }));
+    await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+    await expect.element(screen.getByText(errorMessage, { exact: true })).not.toBeInTheDocument();
+    const key = scopedThreadKey(context.threadRef);
+    await vi.waitFor(() => {
+      expect(useDiffPanelStore.getState().byThreadKey[key]).toEqual({ kind: "branch", baseRef });
+      expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe(baseRef);
+    });
+  },
+);
+
+it("opens a repository-relative file from a nested project without a remote", async () => {
+  using context = setup("origin/orphan");
+  state.thread = { ...state.thread!, worktreePath: null };
+  const path = "project/back\\slash.txt";
+  const metadata = preview();
+  const source = {
+    ...metadata.sources[0]!,
+    files: [{ path, previousPath: null, additions: 1, deletions: 0 }],
+  };
+  state.previews.set("main", Atom.make(AsyncResult.success({ ...metadata, sources: [source] })));
+  state.status = Atom.make(
+    AsyncResult.success({
+      ...AsyncResult.getOrElse(context.registry.get(state.status), () => {
+        throw new Error("Missing status");
+      }),
+      workingTree: { rootPath: "/", files: [], insertions: 0, deletions: 0 },
+    }),
+  );
+  useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+    </RegistryContext.Provider>,
+  );
+  await userEvent.click(screen.getByText(path, { exact: true }));
+  expect(
+    selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, context.threadRef),
+  ).toMatchObject({ activeSurfaceId: "file:back\\slash.txt" });
+});
+
 // The file panel reads below the thread's folder; anything else goes to the editor.
 it.each([
   { repository: `${cwd}/api`, surface: "file:api/notes.txt" },
