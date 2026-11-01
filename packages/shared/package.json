@@ -188,6 +188,7 @@
     "./fileLinks": "./src/fileLinks.ts",
     "./inlineSkills": "./src/inlineSkills.ts",
     "./mcpApp": "./src/mcpApp.ts",
+    "./pipelines": "./src/pipelines.fork.ts",
     "./atomicWrite": "./src/atomicWrite.ts",
     "./mcpResponsePayloads": "./src/mcpResponsePayloads.ts",
     "./PtyAdapter": "./src/PtyAdapter.ts",

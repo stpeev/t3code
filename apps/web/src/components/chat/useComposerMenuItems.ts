@@ -45,6 +45,7 @@ import {
   type EnvironmentQueryTarget,
 } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
 import { useComposerPathSearch, useDebouncedValue, useThreadSearch } from "~/state/queries";
 import {
   matchesPullRequestQuery,
@@ -162,6 +163,11 @@ export function useComposerMenuItems({
     },
     messages,
   );
+  const pipelines = useEnvironmentQuery(
+    composerTriggerKind === "slash-command"
+      ? serverEnvironment.pipelinesLive({ environmentId, input: {} })
+      : null,
+  ).data?.pipelines;
 
   const pullRequestListTargets =
     composerTriggerKind !== "pull-request" ||
@@ -378,8 +384,20 @@ export function useComposerMenuItems({
           item.command.name !== "fork" &&
           (item.command.name !== "clear" || !freshSessionAvailable),
       );
+      const pipelineItems = (pipelines ?? []).map((pipeline) => ({
+        id: `pipeline:${pipeline.id}`,
+        type: "pipeline" as const,
+        pipelineId: pipeline.id,
+        label: `/pipeline ${pipeline.id}`,
+        description: `${pipeline.name}: ${pipeline.stages.map((stage) => stage.name).join(" → ")}`,
+      }));
       const slashCommandItems = slashCommandItemsForPromptPosition(
-        [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
+        [
+          ...builtInSlashCommandItems,
+          ...pipelineItems,
+          ...visibleProviderSlashCommandItems,
+          ...skillItems,
+        ],
         slashCommandAtPromptStart,
       );
       return dedupeSlashMenuItems(searchSlashCommandItems(slashCommandItems, query));

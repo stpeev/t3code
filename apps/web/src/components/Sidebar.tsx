@@ -210,7 +210,10 @@ import {
   isThreadTriageAction,
   threadActionRequiresOperate,
 } from "./threadActionMenu.logic";
-import { readThreadPipelineMenuState, runThreadPipelineMenuAction } from "./threadPipelineActions";
+import {
+  readThreadPipelineMenuState,
+  runThreadPipelineMenuAction,
+} from "./threadPipelineActions.fork";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { popOutThread } from "../threadPopoutActions";
 import {

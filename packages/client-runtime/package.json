@@ -50,6 +50,7 @@
     "./project-favicon-cache": "./src/projectFaviconCache.ts",
     "./project-content-search": "./src/projectContentSearch.ts",
     "./user-message": "./src/userMessage.ts",
+    "./pipelines": "./src/pipelines.fork.ts",
     "./prompt-links": "./src/promptLinks.ts",
     "./secret-request": "./src/secretRequest.ts",
     "./feedback-request": "./src/feedbackRequest.ts",

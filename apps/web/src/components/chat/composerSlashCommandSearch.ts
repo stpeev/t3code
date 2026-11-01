@@ -9,7 +9,7 @@ import { scoreProviderSkill } from "../../providerSkillSearch";
 
 type SlashSearchItem = Extract<
   ComposerCommandItem,
-  { type: "slash-command" | "provider-slash-command" | "skill" }
+  { type: "slash-command" | "provider-slash-command" | "skill" | "pipeline" }
 >;
 
 /** Only skills, the model picker and /secret work inside a message. */
@@ -43,7 +43,9 @@ function scoreSlashCommandItem(item: SlashSearchItem, query: string): number | n
   const primaryValue =
     item.type === "slash-command"
       ? item.command.toLowerCase()
-      : item.command.name.normalize("NFC").toLowerCase();
+      : item.type === "pipeline"
+        ? `pipeline ${item.pipelineId}`.normalize("NFC").toLowerCase()
+        : item.command.name.normalize("NFC").toLowerCase();
   const description = item.description.normalize("NFC").toLowerCase();
   const commandQuery = query.normalize("NFC");
 
@@ -104,9 +106,11 @@ export function searchSlashCommandItems(
         tieBreaker:
           item.type === "slash-command"
             ? `0\u0000${item.command}`
-            : item.type === "provider-slash-command"
-              ? `1\u0000${item.command.name}\u0000${item.provider}`
-              : `2\u0000${item.skill.name}\u0000${item.provider}`,
+            : item.type === "pipeline"
+              ? `0\u0000pipeline ${item.pipelineId}`
+              : item.type === "provider-slash-command"
+                ? `1\u0000${item.command.name}\u0000${item.provider}`
+                : `2\u0000${item.skill.name}\u0000${item.provider}`,
       },
       Number.POSITIVE_INFINITY,
     );
