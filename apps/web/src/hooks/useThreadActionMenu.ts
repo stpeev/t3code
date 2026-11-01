@@ -27,6 +27,10 @@ import {
   type ThreadActionMenuId,
 } from "../components/threadActionMenu.logic";
 import { titleRegenerationToast } from "../components/threadTitleRegenerationToast";
+import {
+  readThreadPipelineMenuState,
+  runThreadPipelineMenuAction,
+} from "../components/threadPipelineActions";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { m } from "../i18n/messages";
@@ -154,6 +158,7 @@ export function useThreadActionMenu(input: {
       hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
       supports,
       snoozePresets,
+      pipeline: readThreadPipelineMenuState(thread),
       canShareWithGuest,
       canMoveWorkspace:
         thread.lineage.relationshipToParent !== "subagent" &&
@@ -178,6 +183,18 @@ export function useThreadActionMenu(input: {
         );
         return;
       }
+      if (
+        await runThreadPipelineMenuAction(
+          thread,
+          action,
+          () =>
+            void router.navigate({
+              to: "/$environmentId/$threadId",
+              params: { environmentId: thread.environmentId, threadId: thread.id },
+            }),
+        )
+      )
+        return;
       if (action.startsWith("snooze:")) {
         const preset =
           action === "snooze:custom"

@@ -1,8 +1,9 @@
 import type { ContextMenuItem } from "@t3tools/contracts";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
-import { msg } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import { pipelineMenuItems, type ThreadPipelineMenuState } from "./threadPipelineActions";
+import { msg } from "gt-react";
+import { m } from "~/i18n/messages";
 
 export type ThreadActionMenuId =
   | "find"
@@ -26,6 +27,12 @@ export type ThreadActionMenuId =
   | "share-guest"
   | "move-workspace"
   | "continue-elsewhere"
+  | "pipeline-next"
+  | "pipeline-stage"
+  | `pipeline-stage:${string}`
+  | "pipeline-start"
+  | `pipeline-start:${string}`
+  | "pipeline-leave"
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -41,18 +48,15 @@ export type DraftActionMenuId =
   | "project-settings"
   | "discard";
 
-export function buildDraftActionMenuItems(
-  options: {
-    readonly hasPath: boolean;
-    readonly hasBranch: boolean;
-    readonly hasProject: boolean;
-  },
-  resolve: MessageResolver = m,
-): ReadonlyArray<ContextMenuItem<DraftActionMenuId>> {
+export function buildDraftActionMenuItems(options: {
+  readonly hasPath: boolean;
+  readonly hasBranch: boolean;
+  readonly hasProject: boolean;
+}): ReadonlyArray<ContextMenuItem<DraftActionMenuId>> {
   return [
     {
       id: "copy",
-      label: resolve(msg({ context: "submenu of things to copy" })`Copy`),
+      label: m(msg({ context: "submenu of things to copy" })`Copy`),
       icon: "copy",
       disabled: !options.hasPath && !options.hasBranch,
       children: [
@@ -60,7 +64,7 @@ export function buildDraftActionMenuItems(
           ? [
               {
                 id: "copy-path" as const,
-                label: resolve(msg({ context: "copy the file path" })`Path`),
+                label: m(msg({ context: "copy the file path" })`Path`),
                 icon: "folder",
               },
             ]
@@ -69,7 +73,7 @@ export function buildDraftActionMenuItems(
           ? [
               {
                 id: "copy-branch" as const,
-                label: resolve(msg({ context: "copy the git branch name" })`Branch`),
+                label: m(msg({ context: "copy the git branch name" })`Branch`),
                 icon: "git-branch",
               },
             ]
@@ -77,17 +81,11 @@ export function buildDraftActionMenuItems(
       ],
     },
     ...(options.hasProject
-      ? [
-          {
-            id: "project-settings" as const,
-            label: resolve(msg("Project settings")),
-            icon: "settings",
-          },
-        ]
+      ? [{ id: "project-settings" as const, label: m(msg("Project settings")), icon: "settings" }]
       : []),
     {
       id: "discard",
-      label: resolve(msg("Discard draft")),
+      label: m(msg("Discard draft")),
       icon: "trash",
       destructive: true,
       separatorBefore: true,
@@ -100,7 +98,6 @@ export interface ThreadActionMenuState {
   /** Settle, snooze and their undo stay available until the host denies the operate scope. */
   readonly canTriage?: boolean;
   readonly canFind?: boolean;
-  /** False where no inline title editor is rendered, such as sidebar search results. */
   readonly canRename?: boolean;
   readonly branch: string | null;
   readonly projectFilter: {
@@ -132,6 +129,8 @@ export interface ThreadActionMenuState {
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  /** Absent until the thread's server reports its pipelines. */
+  readonly pipeline?: ThreadPipelineMenuState | undefined;
 }
 
 /** Local navigation, read markers, and copying remain available to read-only clients. */
@@ -172,17 +171,16 @@ export function isThreadTriageAction(action: string): boolean {
 
 export function buildThreadActionMenuItems(
   state: ThreadActionMenuState,
-  resolve: MessageResolver = m,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   const items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.canFind
-      ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
+      ? [{ id: "find" as const, label: m(msg("Find in thread")), icon: "text-search" }]
       : []),
     ...(state.branch
       ? [
           {
             id: "new-thread-on-branch" as const,
-            label: resolve(msg`New thread on ${{ branch: state.branch }}`),
+            label: m(msg`New thread on ${{ branch: state.branch }}`),
             icon: "message-square-plus",
           },
         ]
@@ -190,28 +188,24 @@ export function buildThreadActionMenuItems(
     ...(state.supports.pinning
       ? [
           state.isPinned
-            ? { id: "unpin" as const, label: resolve(msg("Unpin thread")), icon: "pin-off" }
-            : { id: "pin" as const, label: resolve(msg("Pin thread")), icon: "pin" },
+            ? { id: "unpin" as const, label: m(msg("Unpin thread")), icon: "pin-off" }
+            : { id: "pin" as const, label: m(msg("Pin thread")), icon: "pin" },
         ]
       : []),
     ...(state.supports.settlement
       ? [
           state.isSettled
-            ? {
-                id: "unsettle" as const,
-                label: resolve(msg("Un-settle thread")),
-                icon: "circle-check",
-              }
-            : { id: "settle" as const, label: resolve(msg("Settle thread")), icon: "circle-check" },
+            ? { id: "unsettle" as const, label: m(msg("Un-settle thread")), icon: "circle-check" }
+            : { id: "settle" as const, label: m(msg("Settle thread")), icon: "circle-check" },
         ]
       : []),
     ...(state.supports.snooze
       ? [
           state.isSnoozed
-            ? { id: "unsnooze" as const, label: resolve(msg("Wake thread")), icon: "clock" }
+            ? { id: "unsnooze" as const, label: m(msg("Wake thread")), icon: "clock" }
             : {
                 id: "snooze" as const,
-                label: resolve(msg({ context: "verb, snooze the thread" })`Snooze`),
+                label: m(msg({ context: "verb, snooze the thread" })`Snooze`),
                 icon: "clock",
                 disabled: !state.canSnoozeNow,
                 children: [
@@ -222,43 +216,42 @@ export function buildThreadActionMenuItems(
                   })),
                   {
                     id: "snooze:custom" as const,
-                    label: resolve(msg("Custom…")),
+                    label: m(msg("Custom…")),
                     separatorBefore: state.snoozePresets.length > 0,
                   },
                 ],
               },
         ]
       : []),
+    ...pipelineMenuItems(state.pipeline),
     {
       id: "rename",
-      label: resolve(msg("Rename thread")),
+      label: m(msg("Rename thread")),
       icon: "pencil",
-      disabled: state.canRename === false,
       separatorBefore: true,
+      disabled: state.canRename === false,
     },
     ...(state.supports.titleRegeneration
       ? [
           {
             id: "regenerate-title" as const,
-            label: state.isRegeneratingTitle
-              ? resolve(msg("Regenerating…"))
-              : resolve(msg("Regenerate title")),
+            label: state.isRegeneratingTitle ? m(msg("Regenerating…")) : m(msg("Regenerate title")),
             icon: "refresh-cw",
             disabled: state.isRegeneratingTitle,
           },
         ]
       : []),
     ...(state.hasCompletedRun && !state.isRunning
-      ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "mail-open" }]
+      ? [{ id: "mark-unread" as const, label: m(msg("Mark unread")), icon: "mail-open" }]
       : []),
     ...(state.canShareWithGuest
-      ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]
+      ? [{ id: "share-guest" as const, label: m(msg("Share with guest")), icon: "user-plus" }]
       : []),
     ...(state.canMoveWorkspace
       ? [
           {
             id: "move-workspace" as const,
-            label: resolve(msg("Move to project…")),
+            label: m(msg("Move to project…")),
             icon: "folder",
             disabled: state.isRunning,
           },
@@ -268,7 +261,7 @@ export function buildThreadActionMenuItems(
       ? [
           {
             id: "continue-elsewhere" as const,
-            label: resolve(msg("Continue on another machine…")),
+            label: m(msg("Continue on another machine…")),
             icon: "monitor-up",
             // A move waits for nothing: the server refuses one while a turn runs.
             disabled: state.isRunning,
@@ -280,8 +273,8 @@ export function buildThreadActionMenuItems(
           {
             id: "filter-by-project" as const,
             label: state.projectFilter.isActive
-              ? resolve(msg("Show all projects"))
-              : resolve(msg`Filter by ${{ project: state.projectFilter.label }}`),
+              ? m(msg("Show all projects"))
+              : m(msg`Filter by ${{ project: state.projectFilter.label }}`),
             icon: "folder-tree",
           },
         ]
@@ -290,7 +283,7 @@ export function buildThreadActionMenuItems(
       ? [
           {
             id: "turn-into-project" as const,
-            label: resolve(msg("Turn into project")),
+            label: m(msg("Turn into project")),
             icon: "folder-plus",
             disabled: state.isRunning,
           },
@@ -300,17 +293,17 @@ export function buildThreadActionMenuItems(
       ? [
           {
             id: "auto-settle" as const,
-            label: resolve(msg("Auto-settle behavior")),
+            label: m(msg("Auto-settle behavior")),
             icon: "timer",
             children: [
               {
                 id: "auto-settle:enabled" as const,
-                label: resolve(msg("Follow settings")),
+                label: m(msg("Follow settings")),
                 checked: state.autoSettleEnabled,
               },
               {
                 id: "auto-settle:disabled" as const,
-                label: resolve(msg({ context: "auto-settle never" })`Never`),
+                label: m(msg({ context: "auto-settle never" })`Never`),
                 checked: !state.autoSettleEnabled,
               },
             ],
@@ -319,43 +312,43 @@ export function buildThreadActionMenuItems(
       : []),
     {
       id: "copy",
-      label: resolve(msg({ context: "submenu of things to copy" })`Copy`),
+      label: m(msg({ context: "submenu of things to copy" })`Copy`),
       icon: "copy",
       separatorBefore: true,
       children: [
         {
           id: "copy-path",
-          label: resolve(msg({ context: "copy the file path" })`Path`),
+          label: m(msg({ context: "copy the file path" })`Path`),
           icon: "folder",
         },
         ...(state.branch
           ? [
               {
                 id: "copy-branch" as const,
-                label: resolve(msg({ context: "copy the git branch name" })`Branch`),
+                label: m(msg({ context: "copy the git branch name" })`Branch`),
                 icon: "git-branch",
               },
             ]
           : []),
         {
           id: "copy-thread",
-          label: resolve(msg({ context: "copy the thread contents" })`Thread`),
+          label: m(msg({ context: "copy the thread contents" })`Thread`),
           icon: "message-square",
         },
-        { id: "copy-thread-id", label: resolve(msg("Thread ID")), icon: "hash" },
+        { id: "copy-thread-id", label: m(msg("Thread ID")), icon: "hash" },
       ],
     },
-    { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
+    { id: "project-settings", label: m(msg("Project settings")), icon: "settings" },
     {
       id: "archive",
-      label: resolve(msg("Archive thread")),
+      label: m(msg("Archive thread")),
       icon: "archive",
       disabled: state.isRunning,
       separatorBefore: true,
     },
     {
       id: "delete",
-      label: resolve(msg({ context: "verb, delete the thread" })`Delete`),
+      label: m(msg({ context: "verb, delete the thread" })`Delete`),
       destructive: true,
       icon: "trash",
     },

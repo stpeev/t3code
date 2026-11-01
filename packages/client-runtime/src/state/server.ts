@@ -58,6 +58,7 @@ import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
 import { workflowRunRefreshKey } from "../workflows.ts";
+import { createPipelinesAtoms } from "./serverPipelines.ts";
 import {
   currentSession,
   isRpcClientError,
@@ -2162,5 +2163,6 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId }) => environmentId,
       },
     }),
+    ...createPipelinesAtoms(runtime, { configScheduler, configConcurrency }),
   };
 }
