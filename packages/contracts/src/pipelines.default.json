@@ -1,0 +1,30 @@
+{
+  "pipelines": [
+    {
+      "id": "ticket",
+      "name": "Ticket",
+      "stages": [
+        {
+          "id": "plan",
+          "name": "Plan",
+          "prompt": "Plan {input}. Change no code yet."
+        },
+        {
+          "id": "develop",
+          "name": "Develop",
+          "prompt": "Implement the plan, tests first."
+        },
+        {
+          "id": "review",
+          "name": "Review",
+          "prompt": "/code-review"
+        },
+        {
+          "id": "pr",
+          "name": "PR",
+          "prompt": "/pr-push"
+        }
+      ]
+    }
+  ]
+}

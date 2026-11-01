@@ -2,12 +2,14 @@ import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@t3tools/c
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
-import type { MessageResolver } from "../i18n/messages";
+import { pipelineMenuItems, type ThreadPipelineMenuState } from "./threadPipelineActions.fork";
+import { m, type MessageResolver } from "~/i18n/messages";
 
 export type ThreadActionMenuId =
   | "find"
   | "popout"
   | "new-thread-on-branch"
+  | "filter-by-project"
   | "turn-into-project"
   | "project-settings"
   | "pin"
@@ -29,6 +31,12 @@ export type ThreadActionMenuId =
   | "share-guest"
   | "move-workspace"
   | "continue-elsewhere"
+  | "pipeline-next"
+  | "pipeline-stage"
+  | `pipeline-stage:${string}`
+  | "pipeline-start"
+  | `pipeline-start:${string}`
+  | "pipeline-leave"
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -47,14 +55,10 @@ export type DraftActionMenuId =
   | "project-settings"
   | "discard";
 
-export function buildDraftActionMenuItems(
-  options: {
-    readonly hasPath: boolean;
-    readonly hasBranch: boolean;
-    readonly hasProject: boolean;
-  },
-  resolve: MessageResolver = mSource,
-): ReadonlyArray<ContextMenuItem<DraftActionMenuId>> {
+import { mSource, msg } from "gt-react";
+
+import { pipelineMenuItems, type ThreadPipelineMenuState } from "./threadPipelineActions.fork";
+import { m, type MessageResolver } from "~/i18n/messages";
   return [
     {
       id: "copy",
@@ -114,6 +118,10 @@ export interface ThreadActionMenuState {
   readonly grouped?: boolean;
   /** The groups this thread can join. */
   readonly groups?: ReadonlyArray<ThreadGroup>;
+  readonly projectFilter?: {
+    readonly label: string;
+    readonly isActive: boolean;
+  } | null;
   readonly branch: string | null;
   readonly isPinned: boolean;
   readonly isSettled: boolean;
@@ -142,6 +150,8 @@ export interface ThreadActionMenuState {
   readonly canTurnIntoProject?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
+  /** Absent until the thread's server reports its pipelines. */
+  readonly pipeline?: ThreadPipelineMenuState | undefined;
 }
 
 /**
@@ -603,6 +613,7 @@ export function buildThreadActionMenuItems(
     ...(state.grouped !== undefined
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),
+    ...pipelineMenuItems(state.pipeline, resolve),
     {
       id: "rename",
       label: resolve(msg("Rename thread")),
@@ -646,6 +657,17 @@ export function buildThreadActionMenuItems(
             icon: "monitor-up",
             // A move waits for nothing: the server refuses one while a turn runs.
             disabled: state.isRunning,
+          },
+        ]
+      : []),
+    ...(state.projectFilter
+      ? [
+          {
+            id: "filter-by-project" as const,
+            label: state.projectFilter.isActive
+              ? resolve(msg("Show all projects"))
+              : resolve(msg`Filter by ${{ project: state.projectFilter.label }}`),
+            icon: "folder-tree",
           },
         ]
       : []),
