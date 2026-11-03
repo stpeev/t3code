@@ -57,12 +57,4 @@ export function handleSlashCommandFork({
     }
     return;
   }
-  if (!planModeUiEnabled) return;
-  void handleInteractionModeChange(item.command === "plan" ? "plan" : "default");
-  const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
-    expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
-  });
-  if (applied) {
-    setComposerHighlightedItemId(null);
-  }
 }
