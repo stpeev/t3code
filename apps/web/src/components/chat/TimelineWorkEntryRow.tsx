@@ -297,6 +297,7 @@ type WorkEntryRowProps = {
   workspaceRoot: string | undefined;
   displayLabel?: string | undefined;
   onToggleEntry?: (() => void) | undefined;
+  onContentReady?: (() => void) | undefined;
 };
 
 export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEntryRowProps) {
@@ -375,12 +376,36 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       : undefined;
   const groupView = use(WorkGroupViewCtx);
   // An unanswered question opens by default so its options and previews are readable and quotable.
+  const isPendingQuestion =
+    workEntry.itemType === "user_input_request" && !workEntry.questionAnswer;
   const [expanded, setExpanded] = useState(
-    () =>
-      (groupView?.state.expandedEntries.has(workEntry.id) ?? false) ||
-      (workEntry.itemType === "user_input_request" && !workEntry.questionAnswer),
+    () => (groupView?.state.expandedEntries.has(workEntry.id) ?? false) || isPendingQuestion,
   );
   const syncLayout = useSyncLayout();
+  const noticeMessage =
+    workEntry.structuredPayload?.type === "system_notice"
+      ? workEntry.structuredPayload.message
+      : null;
+  const noticeRef = useRef<HTMLSpanElement>(null);
+  const [noticeCutOff, setNoticeCutOff] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- only layout knows whether a notice fits its row
+  useLayoutEffect(() => {
+    const label = noticeRef.current;
+    if (!label || noticeMessage === null) return;
+    const measure = () => setNoticeCutOff(label.scrollWidth > label.clientWidth);
+    measure();
+    return observeResize(label, measure);
+  }, [noticeMessage]);
+  const onInitialOutputReady = () => {
+    if (groupView)
+      (groupView as unknown as { onContentReady?: (id: string) => void }).onContentReady?.(
+        workEntry.id,
+      );
+    else props.onContentReady?.();
+  };
+  // A pending question's body (options and previews) stays visible in the chat until answered,
+  // so drafted content attached to the question is never hidden behind a collapsed row.
+  const showDetails = expanded || isPendingQuestion;
   const toggleExpanded = () => {
     const next = !expanded;
     if (groupView) {
@@ -458,11 +483,13 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           </span>
         }
         trailing={
-          <TimelineRowTimestamp
-            createdAt={workEntry.createdAt}
-            timestampFormat={timestampFormat}
-            alwaysVisible
-          />
+          noticeMessage === null ? (
+            <TimelineRowTimestamp
+              createdAt={workEntry.createdAt}
+              timestampFormat={timestampFormat}
+              alwaysVisible
+            />
+          ) : null
         }
       >
         {!warning ? (
@@ -583,15 +610,17 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     plainOutput !== undefined &&
     workEntry.projectedItem !== undefined &&
     turnItemNeedsDetailFetch(workEntry.projectedItem.item);
-  const canExpandProjectedItem = labelOnly
-    ? expanded || labelCutOff
-    : plainOutput !== undefined
-      ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || plainOutputFetches)
-      : item === undefined
-        ? canExpand
-        : isReasoning
-          ? Boolean(workEntry.detail?.trim())
-          : Boolean(viewedImage || workEntry.questionAnswer || inspectorHasDetail(item));
+  const canExpandProjectedItem =
+    (noticeMessage === null || noticeCutOff) &&
+    (labelOnly
+      ? expanded || labelCutOff
+      : plainOutput !== undefined
+        ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || plainOutputFetches)
+        : item === undefined
+          ? canExpand
+          : isReasoning
+            ? Boolean(workEntry.detail?.trim())
+            : Boolean(viewedImage || workEntry.questionAnswer || inspectorHasDetail(item)));
   const iconWrapperClass = cn(
     "flex size-4 items-center justify-center",
     showWarningIndicator
@@ -779,7 +808,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         </>
       }
     >
-      {expanded && viewedImage && threadRef ? (
+      {showDetails && viewedImage && threadRef ? (
         <WorkLogDetails kind="media">
           <ChatMarkdownAssetImage
             environmentId={threadRef.environmentId}
@@ -792,14 +821,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           />
         </WorkLogDetails>
       ) : null}
-      {expanded && workEntry.questionAnswer ? (
+      {showDetails && workEntry.questionAnswer ? (
         <QuestionAnswerHistory
           answer={workEntry.questionAnswer}
           questions={userInputRequestQuestions(workEntry.structuredPayload)}
         />
       ) : null}
-      {expanded && isReasoning ? <ReasoningTraceContent entries={[workEntry]} /> : null}
-      {expanded &&
+      {showDetails && isReasoning ? <ReasoningTraceContent entries={[workEntry]} /> : null}
+      {showDetails &&
       !isReasoning &&
       !labelOnly &&
       !workEntry.questionAnswer &&
@@ -810,6 +839,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         <WorkLogDetails kind={item?.type === "file_change" ? "compact-panel" : "panel"}>
           {workEntry.projectedItem && plainOutput === undefined ? (
             <V2ItemInspector
+              onInitialOutputReady={onInitialOutputReady}
               projectedItem={workEntry.projectedItem}
               environmentId={ctx.activeThreadEnvironmentId}
               threadRef={ctx.threadRef ?? undefined}
@@ -826,6 +856,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               ) : null}
               {plainOutputFetches && workEntry.projectedItem ? (
                 <FetchedToolOutput
+                  onInitialOutputReady={onInitialOutputReady}
                   projectedItem={workEntry.projectedItem}
                   environmentId={ctx.activeThreadEnvironmentId}
                   onImageExpand={expandImage}
