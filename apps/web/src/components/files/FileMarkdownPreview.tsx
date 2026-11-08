@@ -2,6 +2,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
+import type { DiagramSection } from "~/components/chat/MermaidDiagram";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 
@@ -15,6 +16,9 @@ export function FileMarkdownPreview(props: {
   readonly extensions?: MarkdownExtensions | undefined;
   readonly onTaskListChange?:
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
+    | undefined;
+  readonly onDiagramComment?:
+    | ((diagramSource: string, section: DiagramSection | null, text: string) => void)
     | undefined;
 }) {
   const lastSeparator = Math.max(
@@ -36,6 +40,7 @@ export function FileMarkdownPreview(props: {
       className={props.className ?? "mx-auto max-w-4xl px-6 py-5"}
       {...(props.extensions ? { extensions: props.extensions } : {})}
       onTaskListChange={props.onTaskListChange}
+      onDiagramComment={props.onDiagramComment}
     />
   );
 }

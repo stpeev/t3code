@@ -147,7 +147,6 @@ export function useComposerMenuItems({
     ...identity,
     machine: environmentMachines.get(identity.environmentId) ?? ("server" as const),
   }));
-<<<<<<< HEAD
   const workspaceEntries = useComposerPathSearch(
     {
       environmentId,
@@ -156,18 +155,11 @@ export function useComposerMenuItems({
     },
     messages,
   );
-=======
-  const workspaceEntries = useComposerPathSearch({
-    environmentId,
-    cwd: isPathTrigger ? gitCwd : null,
-    query: isPathTrigger ? pathTriggerQuery : null,
-  });
   const pipelines = useEnvironmentQuery(
     composerTriggerKind === "slash-command"
       ? serverEnvironment.pipelinesLive({ environmentId, input: {} })
       : null,
   ).data?.pipelines;
->>>>>>> 0f5346df34 (feat: thread pipelines — stages run in one thread, defined in pipelines.json)
 
   const pullRequestListTargets =
     composerTriggerKind !== "pull-request" ||

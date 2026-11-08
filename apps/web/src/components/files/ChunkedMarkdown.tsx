@@ -5,6 +5,7 @@ import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 import { normalizeMarkdownFragmentId } from "~/components/chat/markdownFragments";
 import { Spinner } from "~/components/ui/spinner";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
+import type { DiagramSection } from "../chat/MermaidDiagram";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
@@ -70,6 +71,9 @@ export function ChunkedMarkdown(props: {
   readonly workspaceMutationId: string | null;
   readonly onTaskListChange?:
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
+    | undefined;
+  readonly onDiagramComment?:
+    | ((diagramSource: string, section: DiagramSection | null, text: string) => void)
     | undefined;
 }) {
   const { chunks, onTaskListChange } = props;
@@ -236,6 +240,7 @@ export function ChunkedMarkdown(props: {
                   workspaceMutationId={props.workspaceMutationId}
                   className="mx-auto max-w-4xl px-6"
                   extensions={CHUNK_FOOTNOTES_ONLY}
+                  onDiagramComment={props.onDiagramComment}
                   onTaskListChange={
                     onTaskListChange &&
                     ((input) => {
@@ -281,6 +286,7 @@ export function ChunkedMarkdown(props: {
                 workspaceMutationId={props.workspaceMutationId}
                 className="mx-auto max-w-4xl px-6"
                 extensions={extensions}
+                onDiagramComment={props.onDiagramComment}
                 onTaskListChange={
                   onTaskListChange &&
                   ((input) =>
