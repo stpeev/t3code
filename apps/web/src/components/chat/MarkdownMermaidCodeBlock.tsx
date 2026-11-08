@@ -6,7 +6,7 @@ import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { Button } from "../ui/button";
 import { MarkdownCodeBlock } from "./MarkdownCodeBlock";
 import { findRevealRef, MarkdownFindContext } from "./markdownFindContext";
-import { MermaidDiagram } from "./MermaidDiagram";
+import { MermaidDiagram, type DiagramSection } from "./MermaidDiagram";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function MarkdownMermaidCodeBlock({
@@ -16,6 +16,7 @@ export function MarkdownMermaidCodeBlock({
   theme,
   isStreaming,
   onExpand,
+  onCommentSection,
   children,
 }: {
   code: string;
@@ -24,6 +25,8 @@ export function MarkdownMermaidCodeBlock({
   theme: "light" | "dark";
   isStreaming: boolean;
   onExpand: (imageUrl: string) => void;
+  /** Enables marking diagram sections and sending a comment on one via this callback. */
+  onCommentSection?: ((section: DiagramSection, text: string) => void) | undefined;
   children: ReactNode;
 }) {
   const gt = useGT();
@@ -71,7 +74,7 @@ export function MarkdownMermaidCodeBlock({
               </pre>
             }
           >
-            <MermaidDiagram source={code} onExpand={onExpand} />
+            <MermaidDiagram source={code} onExpand={onExpand} onCommentSection={onCommentSection} />
           </Suspense>
           {searching ? (
             <pre ref={sourceRevealRef} hidden aria-hidden>

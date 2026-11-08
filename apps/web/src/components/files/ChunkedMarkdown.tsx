@@ -23,6 +23,7 @@ import { countLineBreaks } from "./fullFileText";
 import { findMarkdownFragment, type MarkdownPiece } from "./markdownPieces";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
+import type { DiagramSection } from "../chat/MermaidDiagram";
 
 const ESTIMATED_LINE_PX = 24;
 
@@ -250,6 +251,9 @@ export function ChunkedMarkdown(props: {
   readonly onTaskListChange?:
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
+  readonly onDiagramComment?:
+    | ((diagramSource: string, section: DiagramSection | null, text: string) => void)
+    | undefined;
 }) {
   const { text, pieces } = props;
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -409,6 +413,7 @@ export function ChunkedMarkdown(props: {
                 threadRef={props.threadRef}
                 workspaceMutationId={props.workspaceMutationId}
                 onTaskListChange={props.onTaskListChange}
+                onDiagramComment={props.onDiagramComment}
               />
             ) : (
               <pre className="mx-auto max-w-4xl overflow-x-auto px-6 font-mono text-xs whitespace-pre">

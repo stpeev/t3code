@@ -10,14 +10,16 @@ const OpenXmlOfficeViewer = lazyPanel(
   <FileSurfaceLoading />,
 );
 
-export function OfficeFilePreview(props: {
+export interface OfficeFilePreviewProps {
   readonly src: string;
   readonly name: string;
   readonly kind: OfficePreviewKind;
   readonly sizeBytes?: number;
   readonly isLocalFile?: boolean;
   readonly onLoad?: () => void;
-}) {
+}
+
+export function OfficeFilePreview(props: OfficeFilePreviewProps) {
   const [loadAnyway, setLoadAnyway] = useState(false);
   const allowLargeFile = props.isLocalFile === true || loadAnyway;
   const key = JSON.stringify([props.src, props.kind, props.sizeBytes, allowLargeFile]);

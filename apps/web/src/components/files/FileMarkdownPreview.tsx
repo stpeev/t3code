@@ -3,6 +3,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { MarkdownFindContext } from "~/components/chat/markdownFindContext";
+import type { DiagramSection } from "~/components/chat/MermaidDiagram";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { isWindowsAbsolutePath } from "@t3tools/shared/path";
 import type { MarkdownPiece } from "./markdownPieces";
@@ -28,6 +29,9 @@ export function FileMarkdownPreview(props: {
   readonly onTaskListChange?:
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
+  readonly onDiagramComment?:
+    | ((diagramSource: string, section: DiagramSection | null, text: string) => void)
+    | undefined;
 }) {
   const { piece, onTaskListChange } = props;
   // Every edit makes the pieces again. Keeping a tree that came out the same leaves the
@@ -50,6 +54,7 @@ export function FileMarkdownPreview(props: {
         (({ markerOffset, checked }) =>
           onTaskListChange({ markerOffset: piece.start + markerOffset, checked }))
       }
+      onDiagramComment={props.onDiagramComment}
     />
   );
 }

@@ -3,7 +3,14 @@ import { WorkerPoolManager } from "@pierre/diffs/worker";
 import DiffsWorker from "@pierre/diffs/worker/worker.js?worker";
 import * as Schema from "effect/Schema";
 import { T } from "gt-react";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { getRenderedAppearance, subscribeRenderedAppearance } from "../hooks/useTheme";
 import { resolveDiffThemeName } from "../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../lib/syntaxHighlighting";
@@ -49,9 +56,12 @@ function applyDiffWorkerTheme(pool: WorkerPoolManager) {
   })();
 }
 
+/** Optional host-owned pool; the default remains the shared lazily acquired pool below. */
+export const DiffWorkerPoolOverrideContext = createContext<WorkerPoolManager | null>(null);
+
 // The pool follows the rendered appearance for as long as it lives, so it never depends on a
 // mounted provider to carry a theme change across.
-function createDiffWorkerPool(poolSize: number) {
+export function createDiffWorkerPool(poolSize: number) {
   const themeName = resolveDiffThemeName(getRenderedAppearance());
   const pool = new WorkerPoolManager(
     {
@@ -149,11 +159,14 @@ function subscribeSharedWorkerPool(onStoreChange: () => void) {
   };
 }
 
+const subscribeWithoutSharedPool = () => () => {};
+
 export function useDiffWorkerPool() {
+  const override = useContext(DiffWorkerPoolOverrideContext);
   return useSyncExternalStore(
-    subscribeSharedWorkerPool,
-    () => sharedWorkerPool?.pool,
-    () => undefined,
+    override === null ? subscribeSharedWorkerPool : subscribeWithoutSharedPool,
+    () => override ?? sharedWorkerPool?.pool,
+    () => override ?? undefined,
   );
 }
 
