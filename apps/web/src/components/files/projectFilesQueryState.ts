@@ -328,6 +328,9 @@ export function useProjectFileQuery(
   const data = canReadFiles ? (optimisticFile?.data ?? (isMissing ? null : readData)) : null;
   const isNotFile = readError?.failure === "path_not_file";
 
+  if (relativePath === "large.md") {
+    console.log("DEBUG file hook", { result, data, optimisticFile, fileAccess });
+  }
   return {
     data,
     error:

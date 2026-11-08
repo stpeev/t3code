@@ -64,8 +64,6 @@ export function formatReviewCommentFence(language: string, contents: string): st
   return [`${fence}${language}`, contents.trimEnd(), fence].join("\n");
 }
 
-export { inferReviewCommentFenceLanguage };
-
 export function buildFileReviewComment(input: {
   id: string;
   filePath: string;
@@ -101,7 +99,41 @@ export function buildFileReviewComment(input: {
   };
 }
 
-export function isFileReviewComment(comment: ReviewCommentContext): boolean {
+/**
+ * A comment on a marked section of a rendered diagram (node, edge, subgraph or
+ * the whole diagram). It anchors to the source line the section was found on,
+ * so it reuses the file-comment section and reveals that line in the editor.
+ */
+export function buildDiagramReviewComment(input: {
+  id: string;
+  filePath: string;
+  startLine: number;
+  endLine: number;
+  /** What was marked, e.g. `node "Login"`; becomes the section title. */
+  sectionLabel: string;
+  text: string;
+  contents: string;
+}): ReviewCommentContext {
+  const startLine = Math.max(1, Math.min(input.startLine, input.endLine));
+  const endLine = Math.max(startLine, Math.max(input.startLine, input.endLine));
+  const selectedLines = input.contents.split("\n").slice(startLine - 1, endLine);
+  return {
+    id: input.id,
+    sectionId: `file:${input.filePath}`,
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- stored in the review comment record sent to the agent
+    sectionTitle: `Diagram ${input.sectionLabel}`,
+    filePath: input.filePath,
+    startIndex: startLine - 1,
+    endIndex: endLine - 1,
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- stored in the review comment record sent to the agent
+    rangeLabel: startLine === endLine ? `L${startLine}` : `L${startLine} to L${endLine}`,
+    text: input.text.trim(),
+    diff: selectedLines.join("\n"),
+    fenceLanguage: "mermaid",
+  };
+}
+
+function isFileReviewComment(comment: ReviewCommentContext): boolean {
   return comment.sectionId === `file:${comment.filePath}`;
 }
 
@@ -116,19 +148,6 @@ export function reviewCommentFileLine(comment: ReviewCommentContext): number | n
   if (selection.side === "additions") return selection.start;
   if (selection.endSide === "additions") return selection.end;
   return null;
-}
-
-export function inferReviewCommentFenceLanguage(filePath: string): string {
-  const normalizedPath = filePath.replaceAll("\\", "/");
-  const fileName = normalizedPath.slice(normalizedPath.lastIndexOf("/") + 1).toLowerCase();
-  const extensionIndex = fileName.lastIndexOf(".");
-  if (extensionIndex > 0 && extensionIndex < fileName.length - 1) {
-    return fileName.slice(extensionIndex + 1);
-  }
-  if (fileName.startsWith(".") && fileName.length > 1) {
-    return fileName.slice(1);
-  }
-  return "text";
 }
 
 function stripTrailingNewline(value: string): string {

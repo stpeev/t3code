@@ -31,7 +31,7 @@ import {
   Table2Icon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { useEffectEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffectEvent, lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -65,6 +65,7 @@ import {
   selectRenderedContentOnSelectAll,
 } from "./fileSurfaceChrome";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
+import { OfficeFilePreviewOverrideContext } from "./officePreviewContext";
 
 const LargeTextViewer = lazy(() => import("./LargeTextViewer"));
 
@@ -155,6 +156,7 @@ export function AttachmentFilePreview(props: {
   const embedded = props.actionsTarget !== undefined;
   const kind = filePreviewKind(props);
   const officeKind = officePreviewKind(props);
+  const renderOfficePreview = useContext(OfficeFilePreviewOverrideContext);
   const delimiter = filePreviewDelimiter(props);
   const renderedMode = props.sourceOnly
     ? null
@@ -459,13 +461,23 @@ export function AttachmentFilePreview(props: {
     </Suspense>
   ) : officeKind ? (
     <Suspense fallback={<FileSurfaceLoading />}>
-      <OfficeFilePreview
-        src={url}
-        name={props.name}
-        kind={officeKind}
-        sizeBytes={props.sizeBytes}
-        isLocalFile={isLocalFile}
-      />
+      {renderOfficePreview === null ? (
+        <OfficeFilePreview
+          src={url}
+          name={props.name}
+          kind={officeKind}
+          sizeBytes={props.sizeBytes}
+          isLocalFile={isLocalFile}
+        />
+      ) : (
+        renderOfficePreview({
+          src: url,
+          name: props.name,
+          kind: officeKind,
+          sizeBytes: props.sizeBytes,
+          isLocalFile,
+        })
+      )}
     </Suspense>
   ) : kind === "pdf" || (kind === "html" && rendered) ? (
     <BrowserDocumentFrame

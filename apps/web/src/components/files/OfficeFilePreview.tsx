@@ -5,13 +5,15 @@ import { FileSurfaceLoading } from "./fileSurfaceChrome";
 
 const OfficeViewer = lazy(() => import("./OfficeViewer"));
 
-export function OfficeFilePreview(props: {
+export interface OfficeFilePreviewProps {
   readonly src: string;
   readonly name: string;
   readonly kind: OfficePreviewKind;
   readonly sizeBytes?: number;
   readonly isLocalFile?: boolean;
-}) {
+}
+
+export function OfficeFilePreview(props: OfficeFilePreviewProps) {
   const [loadAnyway, setLoadAnyway] = useState(false);
   const allowLargeFile = props.isLocalFile === true || loadAnyway;
   return (

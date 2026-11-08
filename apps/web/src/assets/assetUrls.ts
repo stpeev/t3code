@@ -15,7 +15,7 @@ import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connect
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { AssetResource, EnvironmentId } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 
 import { assetEnvironment } from "~/state/assets";
 import { useFilesystemReadAccess } from "~/state/filesystem";
@@ -26,6 +26,24 @@ import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 export { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
 
 export type AssetUrlState = RuntimeAssetUrlState & { readonly waiting?: boolean };
+
+/**
+ * Optional host boundary for asset authorization. The default remains the environment query
+ * atoms; an embedding can supply its own signed-URL source without replacing the preview UI.
+ */
+export interface AssetUrlDependencies {
+  readonly getState: (
+    environmentId: EnvironmentId | null,
+    resource: AssetResource | null,
+    revision?: string | null,
+  ) => AssetUrlState;
+  readonly getRefresh: (
+    environmentId: EnvironmentId | null,
+    resource: AssetResource | null,
+  ) => () => Promise<string | null>;
+}
+
+export const AssetUrlDependenciesContext = createContext<AssetUrlDependencies | null>(null);
 
 const revisionedAssetUrl = makeRevisionedAssetUrlFamily(assetEnvironment.createUrl);
 
@@ -38,18 +56,20 @@ export function useAssetUrlState(
   resource: AssetResource | null,
   revision?: string | null,
 ): AssetUrlState {
+  const dependencies = useContext(AssetUrlDependenciesContext);
   const blocked = blockedAssetUrlState(
     resource,
     useFilesystemReadAccess(environmentId, useMessages()),
   );
   const preparedConnection = usePreparedConnection(environmentId);
   const result = useAtomValue(
-    blocked !== null || environmentId === null || resource === null
+    dependencies !== null || blocked !== null || environmentId === null || resource === null
       ? EMPTY_ASSET_URL_ATOM
       : revision === undefined
         ? assetEnvironment.createUrl({ environmentId, input: { resource } })
         : revisionedAssetUrl({ environmentId, input: { resource }, revision }),
   );
+  if (dependencies !== null) return dependencies.getState(environmentId, resource, revision);
   if (blocked !== null) return blocked;
   return {
     ...assetUrlStateFromResult(
@@ -92,12 +112,14 @@ export function useAssetUrlRefresh(
   environmentId: EnvironmentId | null,
   resource: AssetResource | null,
 ): () => Promise<string | null> {
+  const dependencies = useContext(AssetUrlDependenciesContext);
   const connection = usePreparedConnection(environmentId);
   const httpBaseUrl = connection._tag === "Some" ? connection.value.httpBaseUrl : null;
   const refresh = useAtomQueryRunner(assetEnvironment.createUrl, {
     reportFailure: false,
     refresh: true,
   });
+  if (dependencies !== null) return dependencies.getRefresh(environmentId, resource);
   return async () => {
     if (environmentId === null || resource === null || httpBaseUrl === null) return null;
     const result = await refresh({ environmentId, input: { resource } });

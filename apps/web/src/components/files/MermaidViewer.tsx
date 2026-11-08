@@ -1,10 +1,14 @@
-import { T, useGT } from "gt-react";
 import { useState } from "react";
+import { T, useGT } from "gt-react";
 
-import { MermaidDiagram } from "../chat/MermaidDiagram";
+import { MermaidDiagram, type DiagramSection } from "../chat/MermaidDiagram";
 import { ExpandedImageDialog } from "../chat/ExpandedImageDialog";
 
-export default function MermaidViewer(props: { readonly text: string }) {
+export default function MermaidViewer(props: {
+  readonly text: string;
+  /** Enables marking diagram sections and commenting on them (sent via this callback). */
+  readonly onCommentSection?: ((section: DiagramSection, text: string) => void) | undefined;
+}) {
   const gt = useGT();
   const [expanded, setExpanded] = useState<string | null>(null);
   // Mermaid lays out DOM before sanitizing its SVG. Refuse resource and config
@@ -29,7 +33,11 @@ export default function MermaidViewer(props: { readonly text: string }) {
       aria-keyshortcuts="Space Shift+Space"
       className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto p-6 outline-none [&_*]:animate-none!"
     >
-      <MermaidDiagram source={props.text} onExpand={setExpanded} />
+      <MermaidDiagram
+        source={props.text}
+        onExpand={setExpanded}
+        onCommentSection={props.onCommentSection}
+      />
       {expanded ? (
         <ExpandedImageDialog
           preview={{ images: [{ src: expanded, name: gt`Mermaid diagram` }], index: 0 }}

@@ -16,6 +16,7 @@ import { Spinner } from "~/components/ui/spinner";
 import { useClientSettings } from "~/hooks/useSettings";
 import { serverEnvironment } from "~/state/server";
 import { type MarkdownExtensions, wordsHast } from "~/markdown/wordsHast";
+import type { DiagramSection } from "../chat/MermaidDiagram";
 import {
   type MarkdownFileLinkMeta,
   normalizeMarkdownLinkHrefKey,
@@ -454,6 +455,9 @@ export function ChunkedMarkdown(props: {
   readonly onTaskListChange?:
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
+  readonly onDiagramComment?:
+    | ((diagramSource: string, section: DiagramSection | null, text: string) => void)
+    | undefined;
 }) {
   const { chunks, onTaskListChange } = props;
   const items: ChunkItem[] = [];
@@ -694,6 +698,7 @@ export function ChunkedMarkdown(props: {
                   workspaceMutationId={props.workspaceMutationId}
                   className="mx-auto max-w-4xl px-6"
                   extensions={CHUNK_FOOTNOTES_ONLY}
+                  onDiagramComment={props.onDiagramComment}
                   onTaskListChange={
                     onTaskListChange &&
                     ((input) => {
@@ -733,6 +738,7 @@ export function ChunkedMarkdown(props: {
                 workspaceMutationId={props.workspaceMutationId}
                 className="mx-auto max-w-4xl px-6"
                 extensions={chunkExtensions(prepared.footnotesMode)}
+                onDiagramComment={props.onDiagramComment}
                 onTaskListChange={
                   onTaskListChange &&
                   ((input) =>
