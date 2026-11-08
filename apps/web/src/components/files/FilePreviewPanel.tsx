@@ -78,8 +78,12 @@ import { isHostPath } from "@t3tools/shared/path";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import type { DraftId } from "~/composerDraftStore";
-import type { ReviewCommentContext } from "~/reviewCommentContext";
+import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import {
+  buildDiagramReviewComment,
+  buildFileReviewComment,
+  type ReviewCommentContext,
+} from "~/reviewCommentContext";
 import { assetEnvironment } from "~/state/assets";
 import { useFileDownload } from "./useFileDownload";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
@@ -101,9 +105,17 @@ import FileBrowserPanel from "./FileBrowserPanel";
 import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
+import { diagramSectionLabel, type DiagramSection } from "../chat/MermaidDiagram";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
+import { MarkdownViewCommentToolbar } from "./MarkdownViewCommentToolbar.fork";
 import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
+import {
+  extractMermaidCodeBlocks,
+  findDiagramSectionLines,
+  mermaidSourcesMatch,
+  type MermaidCodeBlock,
+} from "@t3tools/shared/mermaidBlocks";
 import { type FileCommentAnnotationGroup, nextFileCommentId } from "./fileCommentAnnotations";
 import { EditableFileSurface, type EditableFileSurfaceProps } from "./FilePreviewPanel.fork";
 import {
@@ -174,10 +186,17 @@ const MermaidFilePreview = lazy(() =>
   import("./MermaidFilePreview").then((module) => ({ default: module.MermaidFilePreview })),
 );
 
+const MermaidBlocksPreview = lazy(() =>
+  import("./MermaidBlocksPreview.fork").then((module) => ({
+    default: module.MermaidBlocksPreview,
+  })),
+);
+
 const FILE_EXPLORER_STORAGE_KEY = "t3code.fileExplorerOpen";
 const RENDER_MARKDOWN_STORAGE_KEY = "t3code.renderMarkdown";
 const RENDER_BROWSER_FILE_STORAGE_KEY = "t3code.renderBrowserFile";
 const RENDER_TABLE_STORAGE_KEY = "t3code.renderTable";
+const RENDER_DIAGRAMS_STORAGE_KEY = "t3code.renderDiagrams";
 type FilePostRender = <LAnnotation>(
   fileContainer: HTMLElement,
   instance: FileInstance<LAnnotation, undefined>,
@@ -915,11 +934,12 @@ function RenderedMarkdownSurface({
   threadRef,
   workspaceMutationId,
   readOnly,
+  composerDraftTarget,
+  onDiagramComment,
   onPendingChange,
 }: Omit<
   EditableFileSurfaceProps,
   | "resolvedTheme"
-  | "composerDraftTarget"
   | "revealLine"
   | "revealRequestId"
   | "wordWrap"
@@ -929,10 +949,15 @@ function RenderedMarkdownSurface({
   threadRef: ScopedThreadRef;
   readOnly: boolean;
   workspaceMutationId: string | null;
+  onDiagramComment?:
+    | ((diagramSource: string, section: DiagramSection | null, text: string) => void)
+    | undefined;
 }) {
   const saveTarget = { environmentId, cwd, relativePath };
   useFileSaveSession(saveTarget, onPendingChange);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
+  const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
+  const [markdownViewport, setMarkdownViewport] = useState<HTMLDivElement | null>(null);
   const onTaskListChange = readOnly
     ? undefined
     : ({ markerOffset, checked }: { readonly markerOffset: number; readonly checked: boolean }) => {
@@ -945,27 +970,54 @@ function RenderedMarkdownSurface({
       };
 
   return (
-    <ChunkedMarkdown
-      {...splitMarkdown(contents, undefined, { math, mathHtmlBlocks: true })}
-      cwd={cwd}
-      relativePath={relativePath}
-      threadRef={threadRef}
-      workspaceMutationId={workspaceMutationId}
-      onTaskListChange={onTaskListChange}
-    />
+    <div ref={setMarkdownViewport} className="relative flex min-h-0 flex-1 flex-col">
+      <ChunkedMarkdown
+        {...splitMarkdown(contents, undefined, { math, mathHtmlBlocks: true })}
+        cwd={cwd}
+        relativePath={relativePath}
+        threadRef={threadRef}
+        workspaceMutationId={workspaceMutationId}
+        onTaskListChange={onTaskListChange}
+        onDiagramComment={onDiagramComment}
+      />
+      {markdownViewport ? (
+        <MarkdownViewCommentToolbar
+          viewport={markdownViewport}
+          contents={contents}
+          onComment={({ startLine, endLine, text }) =>
+            addReviewComment(
+              composerDraftTarget,
+              buildFileReviewComment({
+                id: nextFileCommentId(),
+                filePath: relativePath,
+                startLine,
+                endLine,
+                text,
+                contents,
+              }),
+            )
+          }
+        />
+      ) : null}
+    </div>
   );
 }
 
 function renderedToggleLabel(
-  mode: "markdown" | "mermaid" | "html" | "table",
+  mode: "markdown" | "mermaid" | "html" | "table" | "diagrams",
   rendered: boolean,
   resolve: MessageResolver,
+  diagramCount = 0,
 ): string {
   if (mode === "mermaid")
     return rendered ? resolve(msg("Show Mermaid source")) : resolve(msg("Show rendered diagram"));
   if (mode === "markdown")
     return rendered ? resolve(msg("Show markdown source")) : resolve(msg("Show rendered markdown"));
   if (mode === "table") return rendered ? resolve(msg("Show source")) : resolve(msg("Show table"));
+  if (mode === "diagrams")
+    return rendered
+      ? resolve(msg("Show source"))
+      : resolve(msg("Show diagrams ({diagramCount})", { diagramCount }));
   return rendered ? resolve(msg("Show HTML source")) : resolve(msg("Show rendered page"));
 }
 
@@ -1038,6 +1090,37 @@ function FilePreviewPanelContent({
     );
   };
   const gt = useGT();
+  const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
+  // Sends a comment on a marked diagram section to the chat composer as a review
+  // comment anchored to the section's line in the source file.
+  const handleDiagramComment = (
+    path: string,
+    contents: string,
+    block: { readonly startLine: number; readonly endLine: number },
+    section: DiagramSection | null,
+    text: string,
+  ) => {
+    const lines = section
+      ? findDiagramSectionLines({
+          contents,
+          sectionId: section.id,
+          blockStartLine: block.startLine,
+          blockEndLine: block.endLine,
+        })
+      : { startLine: block.startLine, endLine: block.endLine };
+    addReviewComment(
+      composerDraftTarget,
+      buildDiagramReviewComment({
+        id: nextFileCommentId(),
+        filePath: path,
+        startLine: lines.startLine,
+        endLine: lines.endLine,
+        sectionLabel: diagramSectionLabel(section),
+        text,
+        contents,
+      }),
+    );
+  };
   const sizeFormat = new Intl.NumberFormat(useFormattingLocale());
   const m = useMessages();
   const { resolvedTheme } = useTheme();
@@ -1131,6 +1214,11 @@ function FilePreviewPanelContent({
     true,
     Schema.Boolean,
   );
+  const [renderDiagramsPreferred, setRenderDiagramsPreferred] = useLocalStorage(
+    RENDER_DIAGRAMS_STORAGE_KEY,
+    true,
+    Schema.Boolean,
+  );
   // Reveal ids restart at one per file; pair with the path so dismissal cannot swallow another file's reveal.
   const [handledReveal, setHandledReveal] = useState<{ path: string; requestId: number } | null>(
     null,
@@ -1153,6 +1241,19 @@ function FilePreviewPanelContent({
   const renderMermaid = isMermaid && renderMermaidPreferred && revealHandled;
   const renderBrowserFile = isPdf || (isHtml && renderBrowserFilePreferred && revealHandled);
   const renderTable = tableDelimiter !== null && renderTablePreferred && revealHandled;
+  // Mermaid blocks embedded in a source file (e.g. fenced blocks in JS/TS doc
+  // comments). Markdown and mermaid files already render their diagrams inline.
+  const mermaidBlocks: MermaidCodeBlock[] =
+    file.data !== null &&
+    !isMermaid &&
+    !isMarkdown &&
+    tableDelimiter === null &&
+    !isHtml &&
+    !isDocument &&
+    !isMedia
+      ? extractMermaidCodeBlocks(file.data.contents)
+      : [];
+  const renderDiagrams = mermaidBlocks.length > 0 && renderDiagramsPreferred && revealHandled;
   const renderedMode = isMermaid
     ? ("mermaid" as const)
     : isMarkdown
@@ -1161,7 +1262,9 @@ function FilePreviewPanelContent({
         ? ("table" as const)
         : isHtml
           ? ("html" as const)
-          : null;
+          : mermaidBlocks.length > 0
+            ? ("diagrams" as const)
+            : null;
   // Document and binary file previews render their own actions, including the rendered toggle.
   const rendersDocumentPreview =
     !isMedia && !renderBrowserFile && (isDocument || file.readError?.failure === "binary_file");
@@ -1180,6 +1283,7 @@ function FilePreviewPanelContent({
     !renderMermaid &&
     !(tableDelimiter && renderTable) &&
     !renderBrowserFile &&
+    !renderDiagrams &&
     !isDocument;
   const mayOpenEditor =
     previewPath !== null &&
@@ -1272,14 +1376,18 @@ function FilePreviewPanelContent({
       ? renderMarkdown
       : tableDelimiter
         ? renderTable
-        : renderBrowserFile;
+        : isHtml
+          ? renderBrowserFile
+          : renderDiagrams;
   const setRenderedPreferred = isMermaid
     ? setRenderMermaidPreferred
     : isMarkdown
       ? setRenderMarkdownPreferred
       : tableDelimiter
         ? setRenderTablePreferred
-        : setRenderBrowserFilePreferred;
+        : isHtml
+          ? setRenderBrowserFilePreferred
+          : setRenderDiagramsPreferred;
   const canOpenInBrowser =
     canOperatePreview &&
     previewPath !== null &&
@@ -1461,7 +1569,7 @@ function FilePreviewPanelContent({
           ) : null}
           {canToggleRendered && renderedMode ? (
             <FileSurfaceAction
-              label={renderedToggleLabel(renderedMode, rendered, m)}
+              label={renderedToggleLabel(renderedMode, rendered, m, mermaidBlocks.length)}
               pressed={rendered}
               onPress={() => {
                 const pressed = !rendered;
@@ -1700,7 +1808,19 @@ function FilePreviewPanelContent({
           ) : relativePath && file.data ? (
             renderMermaid ? (
               <Suspense fallback={<FileSurfaceLoading />}>
-                <MermaidFilePreview text={file.data.contents} />
+                <MermaidFilePreview
+                  text={file.data.contents}
+                  onCommentSection={(section, text) => {
+                    const contents = file.data?.contents ?? "";
+                    handleDiagramComment(
+                      relativePath,
+                      contents,
+                      { startLine: 1, endLine: contents.split("\n").length },
+                      section,
+                      text,
+                    );
+                  }}
+                />
               </Suspense>
             ) : isMarkdown && renderMarkdown ? (
               <RenderedMarkdownSurface
@@ -1715,7 +1835,20 @@ function FilePreviewPanelContent({
                 readOnly={
                   file.data.truncated || file.data.readOnly === true || isHostFile || !canWriteFiles
                 }
+                composerDraftTarget={composerDraftTarget}
                 onPendingChange={handlePendingChange}
+                onDiagramComment={(diagramSource, section, text) => {
+                  const markdownContents = file.data?.contents ?? "";
+                  // Anchor the comment to the fenced block in the file that matches the diagram.
+                  const block = extractMermaidCodeBlocks(markdownContents).find((candidate) =>
+                    mermaidSourcesMatch(candidate.source, diagramSource),
+                  ) ?? {
+                    source: diagramSource,
+                    startLine: 1,
+                    endLine: markdownContents.split("\n").length,
+                  };
+                  handleDiagramComment(relativePath, markdownContents, block, section, text);
+                }}
               />
             ) : tableDelimiter && renderTable ? (
               <DelimitedTablePreview
@@ -1725,6 +1858,23 @@ function FilePreviewPanelContent({
                 truncated={file.data.truncated}
                 delimiter={tableDelimiter}
               />
+            ) : renderDiagrams ? (
+              <Suspense fallback={<FileSurfaceLoading />}>
+                <MermaidBlocksPreview
+                  key={relativePath}
+                  filePath={relativePath}
+                  blocks={mermaidBlocks}
+                  onCommentSection={(block, section, text) =>
+                    handleDiagramComment(
+                      relativePath,
+                      file.data?.contents ?? "",
+                      block,
+                      section,
+                      text,
+                    )
+                  }
+                />
+              </Suspense>
             ) : file.data.truncated ||
               file.data.readOnly === true ||
               isHostFile ||
