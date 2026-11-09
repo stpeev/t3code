@@ -91,9 +91,13 @@ export async function resolveComposerPipeline(input: {
       start.pipeline.id,
       start.stage,
       task,
+      m,
     );
     if (recorded) {
-      input.setDraftPrompt(input.draftTarget, renderPipelineStagePrompt(start.stage.prompt, task));
+      input.setDraftPrompt(
+        input.draftTarget,
+        renderPipelineStagePrompt(start.stage.prompt, task, start.stage.id),
+      );
     }
     return { type: "handled" };
   }
