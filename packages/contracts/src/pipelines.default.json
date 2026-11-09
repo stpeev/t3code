@@ -26,5 +26,6 @@
         }
       ]
     }
-  ]
+  ],
+  "stageSuffix": "\n\nPipeline rule: this stage is finished only when its work is complete and verified, not when it has been started. Don't end your turn while anything it depends on still runs: run tests, builds and checks in the foreground and wait for their result. Before your verdict, read the earlier reports in pipeline-reports/ and write a short report of this stage to pipeline-reports/{stageId}.md (what you did, decisions, open questions, how to verify). End your final reply with exactly one of these lines:\n`PIPELINE: DONE` (all of it is finished and verified)\n`PIPELINE: FAILED: <why>` (it can't be finished)\n`PIPELINE: WAITING` (it can't go on until someone acts: my answer to a question, or a reviewer, an author or a merge)"
 }
