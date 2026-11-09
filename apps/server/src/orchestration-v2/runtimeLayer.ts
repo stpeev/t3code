@@ -470,7 +470,9 @@ export const layerProduction = Layer.mergeAll(
   // Terminal launch restores through it, so turn start still runs setup.
   layerThreadWorktreeRestore,
   EffectOutbox.layerPruneWorker.pipe(Layer.provide(EffectOutbox.layer)),
-  PipelineService.layer.pipe(Layer.provide(layerThreadManagementProvided)),
+  PipelineService.layer.pipe(
+    Layer.provide(Layer.merge(layerThreadManagementProvided, layerOrchestratorProvided)),
+  ),
 ).pipe(
   Layer.provide(ResourceCleanupService.layer.pipe(Layer.provide(layerScheduledTaskProvided))),
   Layer.provideMerge(layerProjectService),
