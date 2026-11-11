@@ -3,7 +3,7 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { mSource, msg } from "gt-react";
 
 import { pipelineMenuItems, type ThreadPipelineMenuState } from "./threadPipelineActions.fork";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
   | "find"
@@ -55,10 +55,14 @@ export type DraftActionMenuId =
   | "project-settings"
   | "discard";
 
-import { mSource, msg } from "gt-react";
-
-import { pipelineMenuItems, type ThreadPipelineMenuState } from "./threadPipelineActions.fork";
-import { m, type MessageResolver } from "~/i18n/messages";
+export function buildDraftActionMenuItems(
+  options: {
+    readonly hasPath: boolean;
+    readonly hasBranch: boolean;
+    readonly hasProject: boolean;
+  },
+  resolve: MessageResolver = mSource,
+): ReadonlyArray<ContextMenuItem<DraftActionMenuId>> {
   return [
     {
       id: "copy",
@@ -475,6 +479,7 @@ export function buildSidebarThreadMenuItems(
   const groupedItems = joinMenuGroups([
     status,
     [
+      ...pipelineMenuItems(state.pipeline, resolve),
       {
         id: "rename",
         label: resolve(msg("Rename…")),

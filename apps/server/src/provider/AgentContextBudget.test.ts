@@ -22,6 +22,7 @@ import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as CloudManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
 import * as ServerConfig from "../config.ts";
+import * as PipelineDefinitions from "../pipelines/PipelineDefinitions.fork.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as EnvironmentThemeService from "../environmentTheme.ts";
@@ -195,6 +196,8 @@ const layerSecrets = Layer.mergeAll(
   VcsProcess.layer,
   WorkspacePaths.layer,
   T3ProjectFileLoader.layer,
+  // Fork: the pipelines toolkit registered in McpHttpServer.layerTools reads this.
+  PipelineDefinitions.layer,
 ).pipe(Layer.provideMerge(layerBase));
 
 const layerIdentityAndStores = Layer.mergeAll(
