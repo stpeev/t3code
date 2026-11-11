@@ -59,7 +59,6 @@ import {
   useRef,
   useState,
   type ComponentProps,
-  type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
 } from "react";
 
@@ -76,7 +75,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "~/hooks/useLocalStorage";
 import { useDiffThemeName } from "~/lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
-import { cn, isMacPlatform } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import type { ChatFileAttachment } from "~/types";
 import { isHostPath } from "@t3tools/shared/path";
@@ -111,7 +110,9 @@ import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { diagramSectionLabel, type DiagramSection } from "../chat/MermaidDiagram";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
+import { MarkdownFindBar } from "./MarkdownFindBar";
 import { MarkdownViewCommentToolbar } from "./MarkdownViewCommentToolbar";
+import { useMarkdownFind } from "./useMarkdownFind";
 import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 import {
@@ -123,7 +124,6 @@ import {
 import {
   type FileCommentAnnotationEntry,
   type FileCommentAnnotationGroup,
-  type FileCommentLineAnnotation,
   formatFileCommentRange,
   groupFileCommentEntries,
   nextFileCommentId,
@@ -938,8 +938,6 @@ interface FileSelectionOverride {
   range: SelectedLineRange | null;
 }
 
-const EMPTY_REVIEW_COMMENTS: ReadonlyArray<ReviewCommentContext> = [];
-
 function EditableFileSurface({
   environmentId,
   projectId,
@@ -1176,25 +1174,6 @@ function EditableFileSurface({
   );
 }
 
-function selectRenderedContentOnSelectAll(event: ReactKeyboardEvent<HTMLElement>) {
-  const mac = isMacPlatform(navigator.platform);
-  const selectAll =
-    event.key.toLowerCase() === "a" &&
-    (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
-    !event.shiftKey &&
-    !event.altKey;
-  // React bubbles keys from portaled children (the image dialog) through this surface.
-  if (
-    !selectAll ||
-    !(event.target instanceof Node) ||
-    !event.currentTarget.contains(event.target)
-  ) {
-    return;
-  }
-  event.preventDefault();
-  window.getSelection()?.selectAllChildren(event.currentTarget);
-}
-
 function RenderedMarkdownSurface({
   environmentId,
   cwd,
@@ -1226,6 +1205,8 @@ function RenderedMarkdownSurface({
   useFileSaveSession(saveTarget, onPendingChange);
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const [markdownViewport, setMarkdownViewport] = useState<HTMLDivElement | null>(null);
+  const [findContainer, setFindContainer] = useState<HTMLDivElement | null>(null);
+  const find = useMarkdownFind(findContainer);
   const onTaskListChange = readOnly
     ? undefined
     : ({ markerOffset, checked }: { readonly markerOffset: number; readonly checked: boolean }) => {
@@ -1238,16 +1219,38 @@ function RenderedMarkdownSurface({
       };
 
   return (
-    <div ref={setMarkdownViewport} className="relative flex min-h-0 flex-1 flex-col">
-      <ChunkedMarkdown
-        {...splitMarkdown(contents)}
-        cwd={cwd}
-        relativePath={relativePath}
-        threadRef={threadRef}
-        workspaceMutationId={workspaceMutationId}
-        onTaskListChange={onTaskListChange}
-        onDiagramComment={onDiagramComment}
-      />
+    <div
+      ref={setMarkdownViewport}
+      className="relative flex min-h-0 flex-1 flex-col outline-none"
+      data-markdown-find-scope="true"
+      tabIndex={0}
+      onKeyDownCapture={find.onKeyDownCapture}
+    >
+      <div ref={setFindContainer} className="flex min-h-0 flex-1 flex-col">
+        <ChunkedMarkdown
+          {...splitMarkdown(contents)}
+          cwd={cwd}
+          relativePath={relativePath}
+          threadRef={threadRef}
+          workspaceMutationId={workspaceMutationId}
+          onTaskListChange={onTaskListChange}
+          onDiagramComment={onDiagramComment}
+        />
+      </div>
+      {find.open ? (
+        <div className="absolute top-2 right-3 z-40">
+          <MarkdownFindBar
+            query={find.query}
+            matchCount={find.matchCount}
+            activeIndex={find.activeIndex}
+            focusToken={find.focusToken}
+            onQueryChange={find.setQuery}
+            onNext={find.next}
+            onPrevious={find.previous}
+            onClose={find.close}
+          />
+        </div>
+      ) : null}
       {markdownViewport ? (
         <MarkdownViewCommentToolbar
           viewport={markdownViewport}
@@ -1285,7 +1288,7 @@ function renderedToggleLabel(
   if (mode === "diagrams")
     return rendered
       ? resolve(msg("Show source"))
-      : resolve(msg("Show diagrams ({diagramCount})", { diagramCount }));
+      : resolve(msg`Show diagrams (${{ diagramCount }})`);
   return rendered ? resolve(msg("Show HTML source")) : resolve(msg("Show rendered page"));
 }
 
