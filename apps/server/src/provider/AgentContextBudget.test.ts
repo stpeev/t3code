@@ -22,6 +22,9 @@ import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as CloudManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
 import * as ServerConfig from "../config.ts";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as PipelineDefinitions from "../pipelines/PipelineDefinitions.fork.ts";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as EnvironmentThemeService from "../environmentTheme.ts";
@@ -98,6 +101,20 @@ import * as TaskFolders from "../workspace/TaskFolders.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
+import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
+import { ProviderAdapterRegistryV2 } from "../orchestration-v2/ProviderAdapterRegistry.ts";
+import { ThreadLaunchService } from "../orchestration-v2/ThreadLaunchService.ts";
+import { ThreadImportService } from "../orchestration-v2/ThreadImportService.ts";
+import { ThreadManagementService } from "../orchestration-v2/ThreadManagementService.ts";
+import { PipelineService } from "../pipelines/PipelineService.fork.ts";
+import { Workflows } from "../workflows/Workflows.ts";
+import { ManagedProjectFolders } from "../project/ManagedProjectFolders.ts";
+import { ProjectService } from "../project/ProjectService.ts";
+import { ProjectSetupScriptRunner } from "../project/ProjectSetupScriptRunner.ts";
+import { ScheduledTaskService } from "../scheduledTasks/ScheduledTaskService.ts";
+import { SecretRequests } from "../secrets/SecretRequests.ts";
+import { FeedbackStore } from "../feedback/FeedbackStore.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
 import { buildCodexAdditionalContext } from "./CodexDeveloperInstructions.ts";
 import * as DocumentText from "./DocumentText.ts";
 import * as ModelManifest from "./ModelManifest.ts";
@@ -178,6 +195,29 @@ const layerRoot = Layer.mergeAll(
   NativeTelemetryClient.layerTest(),
   layerCloudManagedEndpointRuntime,
   Layer.succeed(WorkflowForge.WorkflowForge, WorkflowForge.unavailable),
+  Layer.mock(OrchestratorV2)({}),
+  Layer.mock(PeerForwarding.PeerForwarding)({}),
+  Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
+  Layer.mock(PeerLinks.PeerLinks)({}),
+  Layer.mock(PipelineService)({}),
+  Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
+  Layer.mock(PreviewBrowser.PreviewBrowser)({}),
+  Layer.mock(PreviewManager.PreviewManager)({}),
+  Layer.mock(Workflows)({}),
+  Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
+  Layer.mock(ProjectService)({}),
+  Layer.mock(ProjectSetupScriptRunner)({}),
+  Layer.mock(ProviderAdapterRegistryV2)({}),
+  Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+  Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
+  Layer.mock(PullRequestService.PullRequestService)({}),
+  Layer.mock(GitManager.GitManager)({}),
+  Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+  Layer.mock(ScheduledTaskService)({}),
+  Layer.mock(SecretRequests)({}),
+  Layer.mock(FeedbackStore)({}),
+  NodeSqliteClient.layer({ filename: ":memory:" }),
+  ServerConfig.layerTest(process.cwd(), { prefix: "t3-agent-context-budget-" }),
 );
 
 const layerBase = Layer.mergeAll(
@@ -185,7 +225,6 @@ const layerBase = Layer.mergeAll(
   SqlitePersistence.layerMemory,
   BackgroundPolicy.layer.pipe(Layer.provide(layerHostPowerMonitor)),
   SecretResolverCore.layer({ drivers: [], secretProviders: Effect.succeed({}) }),
-  ServerConfig.layerTest(process.cwd(), { prefix: "t3-agent-context-budget-" }),
 ).pipe(Layer.provideMerge(layerRoot));
 
 const layerSecrets = Layer.mergeAll(
@@ -305,7 +344,9 @@ const layerPeersAndHandoff = Layer.mergeAll(
 
 const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-  Layer.provide(layerPeersAndHandoff),
+  Layer.provide(
+    Layer.mergeAll(layerPeersAndHandoff, PipelineDefinitions.layer, NodeFileSystem.layer),
+  ),
 );
 
 const utf8Bytes = (text: string) => Buffer.byteLength(text, "utf8");
@@ -334,57 +375,60 @@ const codexAdditionalContext = () =>
     .map((entry) => entry.value)
     .join("");
 
-it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
-  // Claude Code loads these tools up front instead of behind ToolSearch, outside this budget.
-  it.effect(
-    "only t3_background_wait, request_secret, and send_to_user ask Claude Code to load them up front",
-    () =>
+it.layer(layerAdvertisedTools as unknown as Layer.Layer<any, any, never>)(
+  "AgentContextBudget",
+  (it) => {
+    // Claude Code loads these tools up front instead of behind ToolSearch, outside this budget.
+    it.effect(
+      "only t3_background_wait, request_secret, and send_to_user ask Claude Code to load them up front",
+      () =>
+        Effect.gen(function* () {
+          const mcp = yield* McpServer.McpServer;
+          const alwaysLoad = mcp.tools
+            .filter(({ tool }) => tool._meta?.["anthropic/alwaysLoad"] !== undefined)
+            .map(({ tool }) => [tool.name, tool._meta]);
+          expect(alwaysLoad).toEqual([
+            ["t3_background_wait", { "anthropic/alwaysLoad": true }],
+            ["request_secret", { "anthropic/alwaysLoad": true }],
+            ["send_to_user", { "anthropic/alwaysLoad": true }],
+          ]);
+        }),
+    );
+
+    // CI rejects a PR that raises any value above main's agentContextBudget.json, so growth
+    // needs the agent-context-increase label. Lower the values when the text shrinks.
+    it.effect("agent context matches the committed budget", () =>
       Effect.gen(function* () {
         const mcp = yield* McpServer.McpServer;
-        const alwaysLoad = mcp.tools
-          .filter(({ tool }) => tool._meta?.["anthropic/alwaysLoad"] !== undefined)
-          .map(({ tool }) => [tool.name, tool._meta]);
-        expect(alwaysLoad).toEqual([
-          ["t3_background_wait", { "anthropic/alwaysLoad": true }],
-          ["request_secret", { "anthropic/alwaysLoad": true }],
-          ["send_to_user", { "anthropic/alwaysLoad": true }],
-        ]);
-      }),
-  );
-
-  // CI rejects a PR that raises any value above main's agentContextBudget.json, so growth
-  // needs the agent-context-increase label. Lower the values when the text shrinks.
-  it.effect("agent context matches the committed budget", () =>
-    Effect.gen(function* () {
-      const mcp = yield* McpServer.McpServer;
-      const measured = {
-        claudeSystemAppendBytes: utf8Bytes(claudeSystemAppend()),
-        codexAdditionalContextBytes: utf8Bytes(codexAdditionalContext()),
-        // The model sees these fields. outputSchema and annotations are protocol metadata.
-        mcpToolListJsonBytes: utf8Bytes(
-          JSON.stringify(
-            mcp.tools
-              // No agent in a thread is offered these, so they cost no agent any context.
-              .filter(({ annotations }) => {
-                const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
-                return (
-                  enabledWhen !== McpInvocationContext.hiddenFromThreads &&
-                  enabledWhen !== McpInvocationContext.linkedCallersOnly
-                );
-              })
-              .map(({ tool }) => ({
-                name: tool.name,
-                description: tool.description,
-                inputSchema: tool.inputSchema,
-              })),
+        const measured = {
+          claudeSystemAppendBytes: utf8Bytes(claudeSystemAppend()),
+          codexAdditionalContextBytes: utf8Bytes(codexAdditionalContext()),
+          // The model sees these fields. outputSchema and annotations are protocol metadata.
+          mcpToolListJsonBytes: utf8Bytes(
+            JSON.stringify(
+              mcp.tools
+                // No agent in a thread is offered these, so they cost no agent any context.
+                .filter(({ annotations }) => {
+                  const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
+                  return (
+                    enabledWhen !== McpInvocationContext.hiddenFromThreads &&
+                    enabledWhen !== McpInvocationContext.linkedCallersOnly
+                  );
+                })
+                .map(({ tool }) => ({
+                  name: tool.name,
+                  description: tool.description,
+                  inputSchema: tool.inputSchema,
+                })),
+            ),
           ),
-        ),
-      };
+        };
 
-      expect(
-        measured,
-        "Set agentContextBudget.json to the measured values. Before you cut text to fit, run the evals that cover it (evals/README.md).",
-      ).toEqual(budget);
-    }),
-  );
-});
+        expect(
+          measured,
+          "Set agentContextBudget.json to the measured values. Before you cut text to fit, run the evals that cover it (evals/README.md).",
+        ).toEqual(budget);
+      }),
+    );
+  },
+);
