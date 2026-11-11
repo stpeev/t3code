@@ -133,8 +133,10 @@ import * as PullRequestsHandlers from "./toolkits/pullRequests/handlers.ts";
 import * as ToolSearchHandlers from "./toolkits/toolSearch/handlers.ts";
 import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { PullRequestsToolkit } from "./toolkits/pullRequests/tools.ts";
-import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
+import * as PipelinesHandlers from "./toolkits/pipelines/handlers.fork.ts";
+import { PipelinesToolkit } from "./toolkits/pipelines/tools.fork.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
+import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
 import * as DeviceHandlers from "./toolkits/device/handlers.ts";
 import {
   DeviceScreenshotTool,
@@ -1294,6 +1296,7 @@ const HANDOFF_TOOLS: ReadonlySet<string> = new Set([
   "t3_thread_send_attachments",
   "schedule_task",
   "run_scheduled_task_now",
+  "pipeline_start",
 ]);
 
 /** Tool actions that hand work over with a result that names no thread; the input does. */
@@ -1873,6 +1876,7 @@ export const layerPullRequestsToolkit = servedToolkitRegistration(
 ).pipe(Layer.provide(PullRequestWatchService.layer));
 
 const layerIssuesToolkit = servedToolkitRegistration(IssuesToolkit, IssuesHandlers.layer);
+const layerPipelinesToolkit = toolkitRegistration(PipelinesToolkit, PipelinesHandlers.layer);
 
 const layerDeviceStandardToolkitRegistration = servedToolkitRegistration(
   DeviceStandardToolkit,
@@ -1934,6 +1938,7 @@ export const layerTools = Layer.mergeAll(
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
+  layerPipelinesToolkit,
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
