@@ -57,7 +57,7 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
       const state = yield* definitions.current;
 
       assert.deepEqual(result, { path: definitions.configPath, created: true });
-      assert.deepEqual(pipelineIds(state), ["ticket"]);
+      assert.deepEqual(pipelineIds(state), ["abi-pipeline","hub-ticket","goal","epic","epic-story"]);
       assert.deepEqual(state.issues, []);
     }).pipe(Effect.provide(layerDefinitions())),
   );
