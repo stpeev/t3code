@@ -21,6 +21,8 @@ const LEGACY_PERSISTED_STATE_KEYS = [
   "codething:renderer-state:v1",
 ] as const;
 
+const THREAD_CHANGED_FILES_EXPANSION_VERSION = 2;
+
 export interface PersistedUiState {
   projectExpandedById?: Record<string, boolean>;
   projectOrder?: string[];
@@ -32,6 +34,9 @@ export interface PersistedUiState {
   sidebarProjectScopeKey?: string | null;
   sidebarProjectScopeKeys?: string[];
   sidebarExcludedEnvironmentIds?: string[];
+  sidebarEnvironmentScopeIds?: string[];
+  threadChangedFilesExpansionVersion?: number;
+  threadChangedFilesExpandedById?: Record<string, Record<string, boolean>>;
   pullRequestMergeMethod?: string;
 }
 
@@ -42,8 +47,15 @@ export interface UiProjectState {
   sidebarExcludedEnvironmentIds: EnvironmentId[];
 }
 
+export interface UiEnvironmentState {
+  // Legacy inclusion scope, present only until the canonical exclusion key is saved.
+  // It wins when both keys exist because the conflicted sync wrote both.
+  sidebarEnvironmentScopeIds?: EnvironmentId[] | undefined;
+}
+
 export interface UiThreadState {
   threadLastVisitedAtById: Record<string, string>;
+  threadChangedFilesExpandedById: Record<string, Record<string, boolean>>;
 }
 
 export interface UiEndpointState {
@@ -55,7 +67,7 @@ export interface UiPullRequestState {
 }
 
 export interface UiState
-  extends UiProjectState, UiThreadState, UiEndpointState, UiPullRequestState {}
+  extends UiProjectState, UiEnvironmentState, UiThreadState, UiEndpointState, UiPullRequestState {}
 
 const initialState: UiState = {
   projectExpandedById: {},
@@ -63,6 +75,7 @@ const initialState: UiState = {
   sidebarProjectScopeKeys: [],
   sidebarExcludedEnvironmentIds: [],
   threadLastVisitedAtById: {},
+  threadChangedFilesExpandedById: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
 };
@@ -102,6 +115,13 @@ function sanitizeOptionalKey(value: unknown): string | null {
 }
 
 const isPullRequestMergeMethod = Schema.is(PullRequestMergeMethod);
+
+function sanitizeEnvironmentIdArray(value: unknown): EnvironmentId[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return [...new Set(value.filter((entry): entry is EnvironmentId => isEnvironmentId(entry)))];
+}
 
 function sanitizeTimestampRecord(value: unknown): Record<string, string> {
   if (!value || typeof value !== "object") {
@@ -146,6 +166,10 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     projectExpandedById,
     projectOrder,
     threadLastVisitedAtById: sanitizeTimestampRecord(parsed.threadLastVisitedAtById),
+    threadChangedFilesExpandedById:
+      parsed.threadChangedFilesExpansionVersion === THREAD_CHANGED_FILES_EXPANSION_VERSION
+        ? sanitizePersistedThreadChangedFilesExpanded(parsed.threadChangedFilesExpandedById)
+        : {},
     defaultAdvertisedEndpointKey: sanitizeOptionalKey(parsed.defaultAdvertisedEndpointKey),
     sidebarExcludedEnvironmentIds: sanitizeStringArray(parsed.sidebarExcludedEnvironmentIds).filter(
       isEnvironmentId,
@@ -153,6 +177,11 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
     ),
+    ...(parsed.sidebarEnvironmentScopeIds === undefined
+      ? {}
+      : {
+          sidebarEnvironmentScopeIds: sanitizeEnvironmentIdArray(parsed.sidebarEnvironmentScopeIds),
+        }),
     pullRequestMergeMethod: isPullRequestMergeMethod(parsed.pullRequestMergeMethod)
       ? parsed.pullRequestMergeMethod
       : initialState.pullRequestMergeMethod,
@@ -209,10 +238,42 @@ function readInitialState(): UiState {
   return shared;
 }
 
+function sanitizePersistedThreadChangedFilesExpanded(
+  value: PersistedUiState["threadChangedFilesExpandedById"],
+): Record<string, Record<string, boolean>> {
+  if (!value || typeof value !== "object") {
+    return {};
+  }
+
+  const nextState: Record<string, Record<string, boolean>> = {};
+  for (const [threadId, turns] of Object.entries(value)) {
+    if (!threadId || !turns || typeof turns !== "object") {
+      continue;
+    }
+
+    const nextTurns: Record<string, boolean> = {};
+    for (const [turnId, expanded] of Object.entries(turns)) {
+      if (turnId && typeof expanded === "boolean") {
+        nextTurns[turnId] = expanded;
+      }
+    }
+
+    if (Object.keys(nextTurns).length > 0) {
+      nextState[threadId] = nextTurns;
+    }
+  }
+
+  return nextState;
+}
+
 export function persistState(state: UiState): boolean {
   if (typeof window === "undefined") {
     return false;
   }
+  const environmentFilter =
+    state.sidebarEnvironmentScopeIds === undefined
+      ? { sidebarExcludedEnvironmentIds: state.sidebarExcludedEnvironmentIds }
+      : { sidebarEnvironmentScopeIds: state.sidebarEnvironmentScopeIds };
   try {
     window.localStorage.setItem(
       PERSISTED_STATE_KEY,
@@ -222,12 +283,14 @@ export function persistState(state: UiState): boolean {
         threadLastVisitedAtById: state.threadLastVisitedAtById,
         defaultAdvertisedEndpointKey: state.defaultAdvertisedEndpointKey,
         sidebarProjectScopeKeys: state.sidebarProjectScopeKeys,
-        sidebarExcludedEnvironmentIds: state.sidebarExcludedEnvironmentIds,
+        ...environmentFilter,
         // Older clients read only this field.
         sidebarProjectScopeKey:
           state.sidebarProjectScopeKeys.length === 1
             ? (state.sidebarProjectScopeKeys[0] ?? null)
             : null,
+        threadChangedFilesExpansionVersion: THREAD_CHANGED_FILES_EXPANSION_VERSION,
+        threadChangedFilesExpandedById: state.threadChangedFilesExpandedById,
         pullRequestMergeMethod: state.pullRequestMergeMethod,
       } satisfies PersistedUiState),
     );
@@ -285,6 +348,29 @@ export function markThreadUnread(
     threadLastVisitedAtById: {
       ...state.threadLastVisitedAtById,
       [threadId]: unreadVisitedAt,
+    },
+  };
+}
+
+function setThreadChangedFilesExpanded(
+  state: UiState,
+  threadId: string,
+  turnId: string,
+  expanded: boolean,
+): UiState {
+  const currentThreadState = state.threadChangedFilesExpandedById[threadId] ?? {};
+  if (currentThreadState[turnId] === expanded) {
+    return state;
+  }
+
+  return {
+    ...state,
+    threadChangedFilesExpandedById: {
+      ...state.threadChangedFilesExpandedById,
+      [threadId]: {
+        ...currentThreadState,
+        [turnId]: expanded,
+      },
     },
   };
 }
@@ -391,6 +477,7 @@ interface UiStateStore extends UiState {
   markThreadVisited: (threadId: string, visitedAt: string) => void;
   markThreadUnread: (threadId: string, latestTurnCompletedAt: string | null | undefined) => void;
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
+  setThreadChangedFilesExpanded: (threadId: string, turnId: string, expanded: boolean) => void;
   setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
   setProjectExpanded: (projectIds: string | readonly string[], expanded: boolean) => void;
@@ -446,6 +533,8 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
     }),
   setDefaultAdvertisedEndpointKey: (key) =>
     set((state) => setDefaultAdvertisedEndpointKey(state, key)),
+  setThreadChangedFilesExpanded: (threadId, turnId, expanded) =>
+    set((state) => setThreadChangedFilesExpanded(state, threadId, turnId, expanded)),
   setSidebarProjectScopeKeys: (projectKeys) =>
     set((state) => setSidebarProjectScopeKeys(state, projectKeys)),
   setPullRequestMergeMethod: (method) => set((state) => setPullRequestMergeMethod(state, method)),
@@ -466,6 +555,9 @@ useUiStateStore.subscribe((state, previous) => {
   }
   if (state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds) {
     pendingPreferences.sidebarExcludedEnvironmentIds = state.sidebarExcludedEnvironmentIds;
+  }
+  if (state.sidebarEnvironmentScopeIds !== previous.sidebarEnvironmentScopeIds) {
+    pendingPreferences.sidebarEnvironmentScopeIds = state.sidebarEnvironmentScopeIds;
   }
   if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
     pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;

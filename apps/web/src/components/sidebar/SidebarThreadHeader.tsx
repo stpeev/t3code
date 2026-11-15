@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -22,7 +22,9 @@ import {
 
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
+  environmentScope?: ReactNode;
   projectScope: ReactNode;
+  onNewProject: () => void;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -41,7 +43,9 @@ export interface SidebarThreadHeaderProps {
 
 export function SidebarThreadHeader({
   hasProjects,
+  environmentScope = null,
   projectScope,
+  onNewProject,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -93,7 +97,15 @@ export function SidebarThreadHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center">
-        {hasProjects ? projectScope : null}
+        {environmentScope}
+        {hasProjects ? (
+          <>
+            {projectScope}
+            <SidebarHeaderIconButton label={gt`Add project`} onClick={onNewProject}>
+              <FolderPlusIcon />
+            </SidebarHeaderIconButton>
+          </>
+        ) : null}
         <SidebarHeaderIconButton
           label={gt`New thread`}
           tooltip={

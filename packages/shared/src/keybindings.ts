@@ -10,7 +10,10 @@ import {
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts/keybindings";
-import { FORK_DEFAULT_KEYBINDINGS } from "./keybindings.fork.ts";
+import {
+  FORK_DEFAULT_KEYBINDINGS,
+  FORK_DEFAULT_KEYBINDINGS_SIDEBAR_ENVIRONMENTS,
+} from "./keybindings.fork.ts";
 
 export {
   createKeybindingShortcutMatcher,
@@ -181,6 +184,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
     command,
     when: "modelPickerOpen && isDesktop",
   })),
+  ...FORK_DEFAULT_KEYBINDINGS_SIDEBAR_ENVIRONMENTS,
   { key: "c", command: "usage.cost", when: "usagePageOpen" },
   { key: "t", command: "usage.tokens", when: "usagePageOpen" },
   { key: "l", command: "usage.limits", when: "usagePageOpen" },
