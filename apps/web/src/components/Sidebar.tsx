@@ -240,11 +240,13 @@ import {
   type SidebarListItem,
   type SidebarSection,
   reduceSidebarProjectScopeMenuState,
+} from "./Sidebar.logic";
+import {
   resolveSidebarEnvironmentScopeIds,
   resolveSidebarEnvironmentScopeToggle,
   resolveSidebarRowThreadId,
-} from "./Sidebar.logic";
-import { SidebarEnvironmentToggleGroup } from "./sidebar/SidebarEnvironmentToggleGroup";
+} from "./Sidebar.logic.fork";
+import { SidebarEnvironmentToggleGroup } from "./sidebar/SidebarEnvironmentToggleGroup.fork";
 import {
   createSidebarCollisionDetection,
   createSidebarSortingStrategy,

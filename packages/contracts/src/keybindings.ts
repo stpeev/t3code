@@ -1,6 +1,9 @@
 import * as Schema from "effect/Schema";
 import { ForwardCompatibleArray, TrimmedString } from "./baseSchemas.ts";
-import { FORK_STATIC_KEYBINDING_COMMANDS } from "./keybindings.fork.ts";
+import {
+  FORK_SIDEBAR_ENVIRONMENT_KEYBINDING_COMMANDS,
+  FORK_STATIC_KEYBINDING_COMMANDS,
+} from "./keybindings.fork.ts";
 
 const MAX_KEYBINDING_VALUE_LENGTH = 64;
 const MAX_KEYBINDING_WHEN_LENGTH = 256;
@@ -60,6 +63,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "workspace.focusNext",
   "workspace.focusPrevious",
   "sidebar.toggle",
+  ...FORK_SIDEBAR_ENVIRONMENT_KEYBINDING_COMMANDS,
   "navigation.back",
   "navigation.forward",
   "terminal.toggle",

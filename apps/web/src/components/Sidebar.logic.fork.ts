@@ -1,4 +1,8 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import type { AttentionHighlight } from "@t3tools/contracts/settings";
+import { threadKey as threadEntityKey } from "@t3tools/client-runtime/state/entities";
+import { isShownUnderParent, movedThreadCopyKeys } from "@t3tools/client-runtime/state/threads";
+import type { SidebarThreadSummary } from "../types";
 
 /** A sweep cannot read on a 9px dot, so "slide" falls back to the soft pulse there. */
 export function attentionHighlightClass(
@@ -8,4 +12,75 @@ export function attentionHighlightClass(
   if (animation === "none") return "";
   if (animation === "blink") return "motion-safe:animate-status-blink";
   return shape === "text" ? "status-sheen font-semibold" : "motion-safe:animate-status-pulse";
+}
+
+/**
+ * `delegatedUnderParent` holds the tasks linked environments run for a thread
+ * the sidebar lists, by thread key; they show under that thread, as subagents do.
+ */
+export function filterSidebarV2VisibleThreads<
+  T extends Pick<SidebarThreadSummary, "archivedAt" | "environmentId" | "id" | "lineage"> & {
+    projectId: string;
+    handoff?: SidebarThreadSummary["handoff"];
+  },
+>(
+  threads: readonly T[],
+  scopedProjectKeys: ReadonlySet<string> | null,
+  delegatedUnderParent: ReadonlySet<string>,
+  scopedEnvironmentIds: ReadonlySet<EnvironmentId> | null = null,
+): T[] {
+  const listed = threads.filter(
+    (thread) =>
+      thread.archivedAt === null &&
+      !isShownUnderParent(
+        { environmentId: thread.environmentId, threadId: thread.id },
+        thread.lineage,
+        delegatedUnderParent,
+      ) &&
+      (scopedEnvironmentIds === null || scopedEnvironmentIds.has(thread.environmentId)) &&
+      (scopedProjectKeys === null ||
+        scopedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`)),
+  );
+  // Only a continuation the sidebar lists hides its source; otherwise both would vanish.
+  const movedCopies = movedThreadCopyKeys(listed);
+  return listed.filter(
+    (thread) =>
+      !movedCopies.has(
+        threadEntityKey({ environmentId: thread.environmentId, threadId: thread.id }),
+      ),
+  );
+}
+
+/**
+ * The persisted environment scope resolves against the catalog: a stored id whose
+ * environment is gone reads as unscoped, but the stored value is kept, so the scope
+ * returns with the environment.
+ */
+export function resolveSidebarEnvironmentScopeIds(input: {
+  readonly environmentIds: ReadonlyArray<EnvironmentId>;
+  readonly persistedIds: ReadonlyArray<EnvironmentId>;
+}): EnvironmentId[] {
+  const known = new Set(input.environmentIds);
+  return [...new Set(input.persistedIds.filter((id) => known.has(id)))];
+}
+
+/**
+ * Clicking an environment icon shows only that environment (radio semantics; the
+ * All button is the way back). Shift-click toggles membership for multi-select.
+ * An empty scope means all environments, so a full selection collapses to it.
+ */
+export function resolveSidebarEnvironmentScopeToggle(input: {
+  readonly scopedIds: ReadonlyArray<EnvironmentId>;
+  readonly allIds: ReadonlyArray<EnvironmentId>;
+  readonly target: EnvironmentId;
+  readonly additive: boolean;
+}): EnvironmentId[] {
+  if (!input.additive) {
+    return [input.target];
+  }
+  const effective = input.scopedIds.length === 0 ? [...input.allIds] : [...input.scopedIds];
+  const next = effective.includes(input.target)
+    ? effective.filter((id) => id !== input.target)
+    : [...effective, input.target];
+  return next.length === input.allIds.length ? [] : next;
 }

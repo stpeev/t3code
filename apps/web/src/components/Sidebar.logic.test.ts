@@ -1006,6 +1006,7 @@ describe("resolveSidebarRouteReveal", () => {
         routeKeyInPlace: false,
         isSearching: false,
         scopedProjectKeys,
+        scopedEnvironmentIds: null,
         delegatedUnderParent: new Set(),
         findThread,
       }),
