@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { isListedThreadLineage, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import type { AttentionHighlight } from "@t3tools/contracts/settings";
 import { threadKey as threadEntityKey } from "@t3tools/client-runtime/state/entities";
 import { isShownUnderParent, movedThreadCopyKeys } from "@t3tools/client-runtime/state/threads";
@@ -12,6 +12,30 @@ export function attentionHighlightClass(
   if (animation === "none") return "";
   if (animation === "blink") return "motion-safe:animate-status-blink";
   return shape === "text" ? "status-sheen font-semibold" : "motion-safe:animate-status-pulse";
+}
+
+function isSidebarHiddenThread(thread: Pick<SidebarThreadSummary, "lineage">): boolean {
+  return !isListedThreadLineage(thread.lineage);
+}
+
+// Subagent and side-chat threads have no sidebar row, so an open one is represented by
+// its nearest listed ancestor. A broken chain (missing parent, cycle,
+// other environment) resolves to the thread itself, which then matches no row.
+export function resolveSidebarRowThreadId(
+  threadId: ThreadId,
+  environmentId: EnvironmentId,
+  threads: readonly Pick<SidebarThreadSummary, "id" | "environmentId" | "lineage">[],
+): ThreadId {
+  const findThread = (id: ThreadId) =>
+    threads.find((thread) => thread.id === id && thread.environmentId === environmentId);
+  const visited = new Set<ThreadId>();
+  let thread = findThread(threadId);
+  while (thread !== undefined && isSidebarHiddenThread(thread)) {
+    if (thread.lineage.parentThreadId === null || visited.has(thread.id)) return threadId;
+    visited.add(thread.id);
+    thread = findThread(thread.lineage.parentThreadId);
+  }
+  return thread?.id ?? threadId;
 }
 
 /**
