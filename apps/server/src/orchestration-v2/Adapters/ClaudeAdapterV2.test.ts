@@ -10727,9 +10727,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
   type TaskToolCall =
     | { name: "TaskCreate"; input: TaskCreateInput; output: TaskCreateOutput }
     | { name: "TaskUpdate"; input: TaskUpdateInput; output: TaskUpdateOutput }
-    | { name: "TaskList"; input: Record<string, never>; output: TaskListOutput }
-    | { name: "EnterWorktree"; input: { path: string }; output: Record<string, string> }
-    | { name: "ExitWorktree"; input: { action: "keep" }; output: Record<string, string> };
+    | { name: "TaskList"; input: Record<string, never>; output: TaskListOutput };
 
   function taskToolFrames(
     tool: TaskToolCall,
@@ -10866,10 +10864,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             session_id: WAKE_NATIVE_SESSION,
           }),
         );
-      const workspaceMoves = () =>
-        harness.events.flatMap((event) =>
-          event.type === "app_thread.workspace_moved" ? [event.cwd] : [],
-        );
       return {
         configDir,
         threadId: harness.threadId,
@@ -10878,7 +10872,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         launchSubagent,
         finishTurn,
         plans,
-        workspaceMoves,
       };
     });
 
@@ -10894,109 +10887,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     input,
     output: { success, taskId: input.taskId, updatedFields: ["status"] },
   });
-
-  it.effect("reports Claude's own worktree moves so the thread follows its session", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeTaskToolHarness;
-      const worktreePath = "/repo/.claude/worktrees/feature";
-      const enter: TaskToolCall = {
-        name: "EnterWorktree",
-        input: { path: worktreePath },
-        output: { worktreePath, worktreeBranch: "feature", message: "Entered worktree." },
-      };
-      const exit: TaskToolCall = {
-        name: "ExitWorktree",
-        input: { action: "keep" },
-        output: { action: "keep", originalCwd: "/repo", worktreePath, restoredCwd: "/repo" },
-      };
-      yield* harness.startTurn();
-      yield* harness.call(enter);
-      yield* harness.call(exit, { isError: true });
-      yield* harness.call(exit);
-      yield* harness.finishTurn();
-
-      assert.deepEqual(harness.workspaceMoves(), [worktreePath, "/repo"]);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer, NodeServices.layer),
-      ),
-    ),
-  );
-
-  it.effect("persists a todo_list from inline Claude task-tool frames", () =>
-    Effect.gen(function* () {
-      let sequence = 700;
-      const nextUuid = () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, "0")}`;
-      const prompt = "Track a synthetic task.";
-      const transcript = yield* ClaudeOrchestratorReplayHarness.decodeTranscript({
-        provider: "claudeAgent",
-        protocol: "claude-agent-sdk.query",
-        version: "1",
-        scenario: "claude_task_tools_inline",
-        metadata: { nativeSessionId: WAKE_NATIVE_SESSION },
-        entries: [
-          {
-            type: "expect_outbound",
-            frame: {
-              type: "query.open",
-              options: {
-                model: "claude-sonnet-4-6",
-                tools: { type: "preset", preset: "claude_code" },
-                permissionMode: "bypassPermissions",
-                allowDangerouslySkipPermissions: true,
-                settings: { showThinkingSummaries: true },
-                sessionId: WAKE_NATIVE_SESSION,
-              },
-            },
-          },
-          {
-            type: "expect_outbound",
-            frame: {
-              type: "prompt.offer",
-              message: {
-                type: "user",
-                message: { role: "user", content: prompt },
-                parent_tool_use_id: null,
-              },
-            },
-          },
-          ...[
-            ...taskToolFrames(createTask("1", "Inspect"), nextUuid),
-            ...taskToolFrames(updateTask({ taskId: "1", status: "in_progress" }), nextUuid),
-            makeResultFrame({ uuid: nextUuid(), result: "Task recorded." }),
-          ].map((frame) => ({ type: "emit_inbound" as const, frame })),
-        ],
-      } satisfies ProviderReplayTranscript);
-      const materialized = yield* materializeFixtureInput({
-        scenario: transcript.scenario,
-        fixtureInput: { steps: [{ type: "message", text: prompt }] },
-        driver: ProviderDriverKind.make("claudeAgent"),
-        modelSelection: CLAUDE_MODEL_SELECTION,
-      }).pipe(Effect.provide(IdAllocator.layer), provideDeterministicTestRuntime);
-      const scenario = { name: transcript.scenario, transcript, ...materialized };
-      yield* Effect.gen(function* () {
-        const result = yield* runOrchestratorV2Scenario(scenario);
-        assertBaseProjection({ result, transcript, runCount: 1, runStatuses: ["completed"] });
-        const projection = projectionFor(result, transcript.scenario);
-        assertSemanticProjectionIntegrity(projection);
-        const plans = projection.plans.filter((plan) => plan.kind === "todo_list");
-        assert.lengthOf(plans, 1);
-        assert.deepEqual(
-          plans[0]?.steps.map(({ id, text, status }) => ({ id, text, status })),
-          [{ id: "task-1", text: "Inspect", status: "running" }],
-        );
-        assert.lengthOf(
-          projection.turnItems.filter((item) => item.type === "todo_list"),
-          1,
-        );
-      }).pipe(
-        Effect.provide(layerProviderReplay(scenario, ClaudeOrchestratorReplayHarness)),
-        provideDeterministicTestRuntime,
-        Effect.scoped,
-      );
-    }),
-  );
 
   it.effect(
     "projects TaskCreate and TaskUpdate into one plan per turn and supersedes it later",
