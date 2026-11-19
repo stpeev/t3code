@@ -26,6 +26,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as PipelineDefinitions from "./PipelineDefinitions.fork.ts";
 import * as PipelineService from "./PipelineService.fork.ts";
+import * as PipelineReportsExclude from "./pipelineReportsExclude.fork.ts";
 
 const threadId = ThreadId.make("thread-1");
 const ticket = PipelineId.make("ticket");
@@ -111,6 +112,7 @@ const withService = <A, E, R>(
         current: Effect.succeed(definitions),
         changes: Stream.make(definitions),
       }),
+      Layer.mock(PipelineReportsExclude.PipelineReportsExclude)({ ensure: Effect.void }),
       Layer.mock(Orchestrator.OrchestratorV2)({
         streamDomainEvents: Stream.fromPubSub(events),
         streamStoredEventsFrom: () => Stream.empty,
