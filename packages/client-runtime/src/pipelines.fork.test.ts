@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   labelThreadPipelineStage,
+  planPipelineAutomationCommand,
   planPipelineCommand,
   resolveThreadPipelineProgress,
 } from "./pipelines.fork.ts";
@@ -80,7 +81,9 @@ describe("resolveThreadPipelineProgress", () => {
     };
     const labels = labelThreadPipelineStage(resolveThreadPipelineProgress(waiting, threadId)!);
     expect(labels.detail).toBe("waiting for PR #12 review");
-    expect(labels.spoken).toBe("pipeline Ticket, stage Develop, waiting: waiting for PR #12 review");
+    expect(labels.spoken).toBe(
+      "pipeline Ticket, stage Develop, waiting: waiting for PR #12 review",
+    );
     expect(resolveThreadPipelineProgress(savedAt("ticket", "plan"), ThreadId.make("other"))).toBe(
       null,
     );
@@ -108,6 +111,17 @@ describe("resolveThreadPipelineProgress", () => {
       expect([progress?.stage, progress?.next]).toEqual([null, null]);
       expect(progress && labelThreadPipelineStage(progress).short).toBe(stageId);
     }
+  });
+});
+
+describe("planPipelineAutomationCommand", () => {
+  it("reads auto and manual, case-insensitively, and leaves other prompts alone", () => {
+    expect(planPipelineAutomationCommand("/pipeline-automation auto")).toBe("auto");
+    expect(planPipelineAutomationCommand("  /pipeline-automation MANUAL  ")).toBe("manual");
+    expect(planPipelineAutomationCommand("/pipeline-automation")).toBe(null);
+    expect(planPipelineAutomationCommand("/pipeline-automation sometimes")).toBe(null);
+    expect(planPipelineAutomationCommand("/pipeline ticket do it")).toBe(null);
+    expect(planPipelineAutomationCommand("/pipeline-automation auto extra")).toBe(null);
   });
 });
 
