@@ -373,6 +373,37 @@ index 0e1cb35543f50839777a8347d3270e82e2e80d2d..0a56a04287f6ebd15b8e7c0d15f2a940
  function areTokensEqual(a, b) {
  	if (a === b) return true;
  	if (a.length !== b.length) return false;
+diff --git a/dist/managers/InteractionManager.js b/dist/managers/InteractionManager.js
+index fdf127abf7907e1597005a59ee5b54a9ae29fee6..c5ac7d82beba5163f16731595882ca73200996df 100644
+--- a/dist/managers/InteractionManager.js
++++ b/dist/managers/InteractionManager.js
+@@ -639,16 +639,20 @@ var InteractionManager = class {
+ 	}
+ 	attachDocumentPointerListeners() {
+ 		if (this.hasDocumentPointerListeners) return;
+-		document.addEventListener("pointermove", this.handleDocumentPointerMove);
+-		document.addEventListener("pointerup", this.handleDocumentPointerUp);
+-		document.addEventListener("pointercancel", this.handleDocumentPointerCancel);
++		// T3 patch: the viewer can be portaled into a popout window's document, so listen on the
++		// document that owns the viewer instead of the main window's document.
++		this.pointerEventDocument = this.pre?.ownerDocument ?? document;
++		this.pointerEventDocument.addEventListener("pointermove", this.handleDocumentPointerMove);
++		this.pointerEventDocument.addEventListener("pointerup", this.handleDocumentPointerUp);
++		this.pointerEventDocument.addEventListener("pointercancel", this.handleDocumentPointerCancel);
+ 		this.hasDocumentPointerListeners = true;
+ 	}
+ 	detachDocumentPointerListeners() {
+ 		if (!this.hasDocumentPointerListeners) return;
+-		document.removeEventListener("pointermove", this.handleDocumentPointerMove);
+-		document.removeEventListener("pointerup", this.handleDocumentPointerUp);
+-		document.removeEventListener("pointercancel", this.handleDocumentPointerCancel);
++		this.pointerEventDocument?.removeEventListener("pointermove", this.handleDocumentPointerMove);
++		this.pointerEventDocument?.removeEventListener("pointerup", this.handleDocumentPointerUp);
++		this.pointerEventDocument?.removeEventListener("pointercancel", this.handleDocumentPointerCancel);
++		this.pointerEventDocument = void 0;
+ 		this.hasDocumentPointerListeners = false;
+ 	}
+ 	clearPointerSession() {
 diff --git a/dist/utils/parsePatchFiles.js b/dist/utils/parsePatchFiles.js
 index 48568bd6f669ba4826de17ba03caad466e1f0000..9c45bcd30c4423e9f28513cb5782d1518be3cff5 100644
 --- a/dist/utils/parsePatchFiles.js
