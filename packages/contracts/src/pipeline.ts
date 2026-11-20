@@ -17,7 +17,7 @@ import {
 } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { OrchestrationV2CreationSource } from "./orchestrationV2.ts";
-import { DEFAULT_STAGE_SUFFIX } from "./pipelines.default.ts";
+import { DEFAULT_STAGE_SUFFIX, DEFAULT_AUTO_STAGE_SUFFIX } from "./pipelines.default.ts";
 export { DEFAULT_PIPELINES_CONFIG_TEXT } from "./pipelines.default.ts";
 
 export const PIPELINES_FILE_NAME = "pipelines.json";
@@ -251,11 +251,13 @@ export function renderPipelineStagePrompt(
   prompt: string,
   input: string,
   stageId?: PipelineStageId,
+  auto?: boolean,
 ): string {
   const body = prompt.replaceAll("{input}", input);
   const rule = DEFAULT_STAGE_SUFFIX.replaceAll("{stageId}", stageId ?? "");
+  const autoRule = auto === true ? DEFAULT_AUTO_STAGE_SUFFIX : "";
 
-  return `${body}\n${rule}`;
+  return `${body}\n${rule}${autoRule}`;
 }
 
 /** The verifier turn sent after a stage reports DONE on a stage with verifyPrompt. */
@@ -267,9 +269,9 @@ export function renderPipelineVerifyPrompt(
 ): string {
   return (
     `Verify the "${stageName}" stage of this pipeline, which just reported DONE. ` +
-    "Read pipeline-reports/ (especially the stage's own report and any earlier ones) and the " +
+    "Read .pipeline-reports/ (especially the stage's own report and any earlier ones) and the " +
     `diff this stage produced. Acceptance criteria: ${verifyPrompt.replaceAll("{input}", input)}\n\n` +
-    `Append your verdict to pipeline-reports/${stageId}.verify.md. End your final reply with ` +
+    `Append your verdict to .pipeline-reports/${stageId}.verify.md. End your final reply with ` +
     "exactly one of these lines:\n`PIPELINE: VERIFIED` (the stage meets the criteria)\n" +
     "`PIPELINE: REJECTED: <what is missing or wrong>`"
   );
