@@ -271,7 +271,8 @@ export function renderPipelineContinuationPrompt(stageName: string): string {
     "Continue where you left off: don't repeat work that already took effect, finish what " +
     "remains (running tests, builds and checks in the foreground), and end your final reply " +
     "with exactly one of these lines:\n`PIPELINE: DONE`\n`PIPELINE: FAILED: <why>`\n" +
-    "`PIPELINE: WAITING` (only if a person or something outside this session must act first)"
+    "`PIPELINE: WAITING: <what you're waiting for, and who or what must act first>` (only if a " +
+    "person or something outside this session must act first)"
   );
 }
 
@@ -286,7 +287,7 @@ export type PipelineVerdict = typeof PipelineVerdict.Type;
 
 export interface PipelineVerdictReading {
   readonly verdict: PipelineVerdict;
-  /** The text after `FAILED:` / `REJECTED:`, empty for the others. */
+  /** The text after `FAILED:` / `REJECTED:` / `WAITING:`, empty for DONE / VERIFIED. */
   readonly detail: string;
 }
 
