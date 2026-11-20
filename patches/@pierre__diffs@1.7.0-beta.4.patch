@@ -313,6 +313,37 @@ index 96d4fb137ea683b66381b1ce6e47e8708a89366c..13f2564897a5bf53a8f311300003b3ea
  	}
  	/**
  	* Re-measure the '0' character width against the font that is loaded right
+diff --git a/dist/managers/InteractionManager.js b/dist/managers/InteractionManager.js
+index fdf127abf7907e1597005a59ee5b54a9ae29fee6..c5ac7d82beba5163f16731595882ca73200996df 100644
+--- a/dist/managers/InteractionManager.js
++++ b/dist/managers/InteractionManager.js
+@@ -639,16 +639,20 @@ var InteractionManager = class {
+ 	}
+ 	attachDocumentPointerListeners() {
+ 		if (this.hasDocumentPointerListeners) return;
+-		document.addEventListener("pointermove", this.handleDocumentPointerMove);
+-		document.addEventListener("pointerup", this.handleDocumentPointerUp);
+-		document.addEventListener("pointercancel", this.handleDocumentPointerCancel);
++		// T3 patch: the viewer can be portaled into a popout window's document, so listen on the
++		// document that owns the viewer instead of the main window's document.
++		this.pointerEventDocument = this.pre?.ownerDocument ?? document;
++		this.pointerEventDocument.addEventListener("pointermove", this.handleDocumentPointerMove);
++		this.pointerEventDocument.addEventListener("pointerup", this.handleDocumentPointerUp);
++		this.pointerEventDocument.addEventListener("pointercancel", this.handleDocumentPointerCancel);
+ 		this.hasDocumentPointerListeners = true;
+ 	}
+ 	detachDocumentPointerListeners() {
+ 		if (!this.hasDocumentPointerListeners) return;
+-		document.removeEventListener("pointermove", this.handleDocumentPointerMove);
+-		document.removeEventListener("pointerup", this.handleDocumentPointerUp);
+-		document.removeEventListener("pointercancel", this.handleDocumentPointerCancel);
++		this.pointerEventDocument?.removeEventListener("pointermove", this.handleDocumentPointerMove);
++		this.pointerEventDocument?.removeEventListener("pointerup", this.handleDocumentPointerUp);
++		this.pointerEventDocument?.removeEventListener("pointercancel", this.handleDocumentPointerCancel);
++		this.pointerEventDocument = void 0;
+ 		this.hasDocumentPointerListeners = false;
+ 	}
+ 	clearPointerSession() {
 diff --git a/dist/utils/parsePatchFiles.js b/dist/utils/parsePatchFiles.js
 index 48568bd6f669ba4826de17ba03caad466e1f0000..f27123f7c812c728ee8393792665ba288141771c 100644
 --- a/dist/utils/parsePatchFiles.js
