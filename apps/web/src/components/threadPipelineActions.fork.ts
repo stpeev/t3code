@@ -14,13 +14,15 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import {
+  type PipelineAutomation,
   type PipelineDefinition,
   type PipelineId,
   type PipelinesSnapshot,
   type PipelineStage,
   renderPipelineStagePrompt,
 } from "@t3tools/contracts/pipeline";
-import { AsyncResult } from "effect/reactivity";
+import type { M } from "gt-react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { useComposerDraftStore } from "../composerDraftStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -186,6 +188,22 @@ export function leaveThreadPipeline(
       appAtomRegistry,
       serverEnvironment.leavePipeline,
       { environmentId: thread.environmentId, input: { threadId: thread.id } },
+      { reportFailure: false },
+    ),
+    m,
+  );
+}
+
+export function setThreadPipelineAutomation(
+  thread: Pick<EnvironmentThreadShell, "environmentId" | "id">,
+  automation: PipelineAutomation,
+): Promise<boolean> {
+  return reportFailure(
+    "Could not switch the pipeline's automation mode",
+    runAtomCommand(
+      appAtomRegistry,
+      serverEnvironment.setPipelineAutomation,
+      { environmentId: thread.environmentId, input: { threadId: thread.id, automation } },
       { reportFailure: false },
     ),
     m,
