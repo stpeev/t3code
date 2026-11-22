@@ -426,7 +426,6 @@ export function useComposerSend(input: ComposerSendInput) {
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
   const clientSettingsHydrated = useClientSettingsHydrated();
-  const planModeEnabled = useEnvironmentSettings(environmentId, selectPlanModeEnabled);
   const pipelinesSnapshot = useEnvironmentQuery(
     serverEnvironment.pipelinesLive({ environmentId, input: {} }),
   ).data;
@@ -861,9 +860,10 @@ export function useComposerSend(input: ComposerSendInput) {
       hasNonPromptDraftContent: draftHasNonPromptContent(composerDraftTarget),
       promptRef,
       setDraftPrompt: setComposerDraftPrompt,
+      m,
     });
     if (pipelineResolution.type === "handled") return;
-    // `/pipeline-automation <auto|manual>` switches the thread's pipeline mode; like `/pipeline` it only works at the prompt start.
+    // `/pipeline-automation <auto|manual>` (or true/false) switches the thread's pipeline mode; like `/pipeline` it only works at the prompt start.
     const automationResolution = await resolveComposerPipelineAutomation({
       skip: Boolean(directAnnotation) || queuedRunEdit.isEditing,
       snapshot: pipelinesSnapshot,
@@ -1150,11 +1150,11 @@ export function useComposerSend(input: ComposerSendInput) {
           type: "warning",
           title: m(msg("Dropped an invalid review comment")),
           description: m(
-            msg("{arg0} failed validation and was removed from this message.", {
+            msg`${{
               arg0: droppedReviewComments
                 .map((comment) => `${comment.filePath} ${comment.rangeLabel}`)
                 .join(", "),
-            }),
+            }} failed validation and was removed from this message.`,
           ),
         }),
       );
@@ -1645,7 +1645,10 @@ export function useComposerSend(input: ComposerSendInput) {
       composerRef.current?.resetCursorState();
     }
 
-    const title = deriveComposerSendTitle(sendSnapshot, m);
+    const title = deriveComposerSendTitle(
+      pipelineStart ? { ...sendSnapshot, messageText: pipelineStart.task } : sendSnapshot,
+      m,
+    );
     const threadCreateModelSelection = createModelSelection(
       ctxSelectedModelSelection.instanceId,
       ctxSelectedModel || activeProjectDefaultModelSelection?.model || DEFAULT_MODEL,

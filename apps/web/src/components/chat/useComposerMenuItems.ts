@@ -1,4 +1,6 @@
 import { msg, useGT, useMessages } from "gt-react";
+import { m } from "~/i18n/messages";
+import { useGT, useMessages, msg } from "gt-react";
 import {
   legacyThreadPullRequestKey,
   threadPullRequestKeyOf,
@@ -324,7 +326,11 @@ export function useComposerMenuItems({
                 type: "slash-command",
                 command: "pipeline-automation",
                 label: "/pipeline-automation",
-                description: "Set this thread's pipeline mode: /pipeline-automation auto|manual",
+                description: messages(
+                  msg(
+                    "Set this thread's pipeline mode: /pipeline-automation auto|manual (or true|false)",
+                  ),
+                ),
               },
             ] as const)
           : []),
