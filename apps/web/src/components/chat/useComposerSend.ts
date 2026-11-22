@@ -23,7 +23,6 @@ import {
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
 import { isContextUsageCommand } from "@t3tools/client-runtime/context-window";
-import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
   AuthOrchestrationOperateScope,
   type ComposerContextRecord,
@@ -116,10 +115,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
 import { recordThreadPipelineStage } from "../threadPipelineActions";
-import {
-  resolveComposerPipeline,
-  resolveComposerPipelineAutomation,
-} from "./composerPipelineSend";
+import { resolveComposerPipeline, resolveComposerPipelineAutomation } from "./composerPipelineSend";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -416,7 +412,6 @@ export function useComposerSend(input: ComposerSendInput) {
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
   const clientSettingsHydrated = useClientSettingsHydrated();
-  const planModeEnabled = useEnvironmentSettings(environmentId, selectPlanModeEnabled);
   const pipelinesSnapshot = useEnvironmentQuery(
     serverEnvironment.pipelinesLive({ environmentId, input: {} }),
   ).data;
@@ -856,7 +851,7 @@ export function useComposerSend(input: ComposerSendInput) {
       setDraftPrompt: setComposerDraftPrompt,
     });
     if (pipelineResolution.type === "handled") return;
-    // `/pipeline-automation <auto|manual>` switches the thread's pipeline mode; like `/pipeline` it only works at the prompt start.
+    // `/pipeline-automation <auto|manual>` (or true/false) switches the thread's pipeline mode; like `/pipeline` it only works at the prompt start.
     const automationResolution = await resolveComposerPipelineAutomation({
       skip: Boolean(directAnnotation) || queuedRunEdit.isEditing,
       snapshot: pipelinesSnapshot,
@@ -1134,11 +1129,11 @@ export function useComposerSend(input: ComposerSendInput) {
           type: "warning",
           title: m(msg("Dropped an invalid review comment")),
           description: m(
-            msg("{arg0} failed validation and was removed from this message.", {
+            msg`${{
               arg0: droppedReviewComments
                 .map((comment) => `${comment.filePath} ${comment.rangeLabel}`)
                 .join(", "),
-            }),
+            }} failed validation and was removed from this message.`,
           ),
         }),
       );
@@ -1621,11 +1616,9 @@ export function useComposerSend(input: ComposerSendInput) {
       composerRef.current?.resetCursorState();
     }
 
-    const title = deriveThreadTitleSeed({
-      text: pipelineStart?.task ?? messageTextForSend,
-      attachments: composerAttachmentsSnapshot,
-      fallbackLabels: sendTitleFallbackLabels(sendSnapshot),
-    });
+    const title = deriveComposerSendTitle(
+      pipelineStart ? { ...sendSnapshot, messageText: pipelineStart.task } : sendSnapshot,
+    );
 
     const threadCreateModelSelection = createModelSelection(
       ctxSelectedModelSelection.instanceId,
