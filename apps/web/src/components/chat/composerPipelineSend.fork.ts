@@ -17,6 +17,8 @@ import {
   setThreadPipelineAutomation,
 } from "../threadPipelineActions.fork";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { msg } from "gt-react";
+import { m } from "~/i18n/messages";
 
 export interface ComposerPipelineStart {
   readonly pipeline: PipelineDefinition;
@@ -36,7 +38,7 @@ function blockPipeline(reason: string): ComposerPipelineResolution {
   toastManager.add(
     stackedThreadToast({
       type: "warning",
-      title: "Pipeline not started",
+      title: m(msg("Pipeline not started")),
       description: reason,
     }),
   );
@@ -112,7 +114,7 @@ export async function resolveComposerPipeline(input: {
 }
 
 /**
- * The `/pipeline-automation <auto|manual>` interception: switches the open
+ * The `/pipeline-automation <auto|manual>` interception (true/false also work): switches the open
  * thread's pipeline mode and stops the send. Anything else passes through.
  */
 export async function resolveComposerPipelineAutomation(input: {
@@ -129,8 +131,8 @@ export async function resolveComposerPipelineAutomation(input: {
     toastManager.add(
       stackedThreadToast({
         type: "warning",
-        title: "Automation is per thread",
-        description: "Run /pipeline-automation in a thread that is in a pipeline.",
+        title: m(msg("Automation is per thread")),
+        description: m(msg("Run /pipeline-automation in a thread that is in a pipeline.")),
       }),
     );
     return "handled";
@@ -140,8 +142,8 @@ export async function resolveComposerPipelineAutomation(input: {
     toastManager.add(
       stackedThreadToast({
         type: "warning",
-        title: "Not in a pipeline",
-        description: "Start one first: /pipeline <id> <task>",
+        title: m(msg("Not in a pipeline")),
+        description: m(msg("Start one first: /pipeline <id> <task>")),
       }),
     );
     return "handled";
@@ -151,8 +153,8 @@ export async function resolveComposerPipelineAutomation(input: {
     toastManager.add(
       stackedThreadToast({
         type: "success",
-        title: `Pipeline automation: ${automation}`,
-        description: `This thread's pipeline now runs ${automation}.`,
+        title: m(msg`Pipeline automation: ${{ automation }}`),
+        description: m(msg`This thread's pipeline now runs ${{ automation }}.`),
       }),
     );
   }
