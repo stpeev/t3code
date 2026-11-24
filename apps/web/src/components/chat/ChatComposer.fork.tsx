@@ -1,3 +1,5 @@
+import { extendReplacementRangeForTrailingSpace } from "../../composer-logic";
+
 /** The fork's extra slash-command handling, run after the upstream commands. */
 export function handleSlashCommandFork({
   item,
@@ -21,12 +23,28 @@ export function handleSlashCommandFork({
   planModeUiEnabled: boolean;
   handleInteractionModeChange: (mode: "plan" | "default") => void;
 }) {
-  if (!planModeUiEnabled) return;
-  void handleInteractionModeChange(item.command === "plan" ? "plan" : "default");
-  const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
-    expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+  if (planModeUiEnabled) {
+    void handleInteractionModeChange(item.command === "plan" ? "plan" : "default");
+    const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+      expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+    });
+    if (applied) {
+      setComposerHighlightedItemId(null);
+    }
+    return;
+  }
+  // Any other slash command (e.g. /pipeline-automation) just inserts its text.
+  const replacement = `/${item.command} `;
+  const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
+    snapshot.value,
+    trigger.rangeEnd,
+    replacement,
+  );
+  const applied = applyPromptReplacement(trigger.rangeStart, replacementRangeEnd, replacement, {
+    expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
   });
   if (applied) {
     setComposerHighlightedItemId(null);
   }
+  return;
 }
