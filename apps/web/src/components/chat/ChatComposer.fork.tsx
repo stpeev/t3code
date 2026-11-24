@@ -3,6 +3,8 @@ import {
   type ContextWindowSnapshot,
 } from "@t3tools/client-runtime/context-window";
 
+import { extendReplacementRangeForTrailingSpace } from "../../composer-logic";
+
 declare module "./ChatComposer" {
   interface ChatComposerProps {
     /** Offers /context-usage; picking it opens the summary and leaves the draft empty. */
@@ -57,4 +59,18 @@ export function handleSlashCommandFork({
     }
     return;
   }
+  // Any other slash command (e.g. /pipeline-automation) just inserts its text.
+  const replacement = `/${item.command} `;
+  const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
+    snapshot.value,
+    trigger.rangeEnd,
+    replacement,
+  );
+  const applied = applyPromptReplacement(trigger.rangeStart, replacementRangeEnd, replacement, {
+    expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
+  });
+  if (applied) {
+    setComposerHighlightedItemId(null);
+  }
+  return;
 }
