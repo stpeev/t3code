@@ -650,4 +650,46 @@ it.layer(layerTest)("GitVcsDriver fork integration", (it) => {
         assert.notProperty(error, "reason");
       }),
     );
+        const relative = yield* driver.createWorktree(
+          { cwd, path: null, refName: initialBranch, newRefName: "feature/relative-dir" },
+          { worktreesDirectory: "relative/worktrees" },
+        );
+        assert.equal(
+          relative.worktree.path,
+          pathService.join(cwd, "relative", "worktrees", "feature+relative-dir"),
+        );
+        assert.equal(yield* fileSystem.exists(relative.worktree.path), true);
+    it.effect("names repo-local worktree folders after the branch, like /create-branch", () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const pathService = yield* Path.Path;
+        const cwd = yield* makeTmpDir();
+        const { initialBranch } = yield* initRepoWithCommit(cwd);
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+
+        const created = yield* driver.createWorktree(
+          { cwd, path: null, refName: initialBranch, newRefName: "feat/speev/260929-ABC-1-thing" },
+          { worktreesDirectory: ".claude/worktrees" },
+        );
+        assert.equal(
+          created.worktree.path,
+          pathService.join(cwd, ".claude", "worktrees", "feat+speev+260929-ABC-1-thing"),
+        );
+        assert.equal(yield* fileSystem.exists(created.worktree.path), true);
+        assert.equal(
+          yield* git(created.worktree.path, ["branch", "--show-current"]),
+          "feat/speev/260929-ABC-1-thing",
+        );
+
+        // A leftover folder on the same branch gets a suffix instead of blocking creation.
+        yield* git(cwd, ["worktree", "remove", "--force", created.worktree.path]);
+        yield* git(cwd, ["branch", "-D", "feat/speev/260929-ABC-1-thing"]);
+        yield* fileSystem.makeDirectory(created.worktree.path, { recursive: true });
+        const recreated = yield* driver.createWorktree(
+          { cwd, path: null, refName: initialBranch, newRefName: "feat/speev/260929-ABC-1-thing" },
+          { worktreesDirectory: ".claude/worktrees" },
+        );
+        assert.equal(recreated.worktree.path, `${created.worktree.path}-2`);
+      }),
+    );
 });
