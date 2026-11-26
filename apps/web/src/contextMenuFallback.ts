@@ -4,7 +4,7 @@ import { type M, mSource, msg } from "gt-react";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 import { focusedThreadPopout } from "./threadPopoutStore";
 
-import { getFocusedRightPanelPopout } from "./rightPanelPopoutWindow";
+import { getFocusedRightPanelPopout } from "./rightPanelPopoutWindow.fork";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -225,11 +225,12 @@ function createIconElement(name: string, tone: "neutral" | "destructive"): SVGSV
   return svg;
 }
 
-    // Pop-outs (thread or right panel) run in their own document, so the menu opens there.
-    const popout = getFocusedRightPanelPopout()?.window ?? focusedThreadPopout()?.window ?? null;
-    const view = popout ?? window;
-    const ownerDocument = popout?.document ?? document;
-    let focusedElement = ownerDocument.activeElement;
+function clampMenuPosition(
+  menu: HTMLDivElement,
+  preferredLeft: number,
+  preferredTop: number,
+  view: Window,
+) {
   const rect = menu.getBoundingClientRect();
   const left = Math.min(Math.max(4, preferredLeft), Math.max(4, view.innerWidth - rect.width - 4));
   const top = Math.min(Math.max(4, preferredTop), Math.max(4, view.innerHeight - rect.height - 4));

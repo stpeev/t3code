@@ -20,7 +20,7 @@ import {
   MessageCircleQuestionIcon,
   ShieldQuestionIcon,
 } from "lucide-react";
-import { isAppFocused } from "../rightPanelPopoutWindow";
+import { isAppFocused } from "../rightPanelPopoutWindow.fork";
 import * as ClientTracer from "../observability/clientTracer";
 
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
@@ -61,8 +61,6 @@ import {
 import { useUiStateStore } from "../uiStateStore";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
 
 /** Base UI's default toast timeout, applied as focused time for toasts raised in the background. */
 const BACKGROUND_TOAST_VISIBLE_MS = 5_000;

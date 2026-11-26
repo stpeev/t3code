@@ -33,7 +33,7 @@ import {
   getFocusedRightPanelPopout,
   getRightPanelPopout,
   subscribeRightPanelPopout,
-} from "~/rightPanelPopoutWindow";
+} from "~/rightPanelPopoutWindow.fork";
 import {
   buildVisibleToastLayout,
   hasVisibleToastAction,
@@ -658,6 +658,7 @@ function ToastWindowPortal({
 }
 function useFocusedPopoutRoot(): HTMLElement | null {
   const [root, setRoot] = useState<HTMLElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- toasts follow focus, so feedback for an action taken in the popout shows up there
   useEffect(() => {
     const sync = () => setRoot(getFocusedRightPanelPopout()?.root ?? null);
     let detachPopout = () => {};
@@ -684,6 +685,7 @@ function useFocusedPopoutRoot(): HTMLElement | null {
     };
   }, []);
   return root;
+}
 
 // Falls back to the main window once the popout closes, so its toasts are not lost.
 function PopoutToasts({ position, limit }: { position: ToastPosition; limit: number }) {
@@ -735,7 +737,10 @@ function Toasts({
   }, [toasts]);
 
   return (
-    <ToastWindowPortal data-slot="toast-portal" container={container ?? workingPopout?.popups ?? popoutRoot}>
+    <ToastWindowPortal
+      data-slot="toast-portal"
+      container={container ?? workingPopout?.popups ?? popoutRoot ?? undefined}
+    >
       <Toast.Viewport
         aria-label={gt({ context: "screen reader name of the toast area" })`Notifications`}
         className={cn(
