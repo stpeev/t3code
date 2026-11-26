@@ -22,3 +22,10 @@ export const FORK_DEFAULT_KEYBINDINGS_SIDEBAR_ENVIRONMENTS: readonly KeybindingR
   })),
   { key: "mod+alt+0", command: SIDEBAR_ENVIRONMENT_ALL_KEYBINDING_COMMAND, when: "!terminalFocus" },
 ];
+
+/** Spread into `DEFAULT_KEYBINDINGS` after the rightPanel.close binding. Chorded keys reach the
+ * renderer even from the popped-out panel window and its terminal. */
+export const FORK_DEFAULT_KEYBINDINGS_PANEL_TABS: readonly KeybindingRule[] = [
+  { key: "ctrl+tab", command: "rightPanel.nextTab" },
+  { key: "ctrl+shift+tab", command: "rightPanel.previousTab" },
+];
