@@ -78,10 +78,13 @@ function CommandDialogPopup({
   className,
   children,
   finalFocus,
+  container,
   onBackdropPointerDown,
   ...props
 }: CommandDialogPrimitive.Popup.Props & {
   onBackdropPointerDown?: React.PointerEventHandler<HTMLDivElement>;
+  /** Where the portal renders; the focused popout's body while the panel window has focus. */
+  container?: HTMLElement | null;
 }) {
   const popupRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -107,7 +110,7 @@ function CommandDialogPopup({
     return canFocus(trigger) ? trigger : (target ?? true);
   };
   return (
-    <CommandDialogPortal>
+    <CommandDialogPortal container={container ?? undefined}>
       <CloseOpenPopups triggerRef={triggerRef} />
       <CommandDialogBackdrop onPointerDown={onBackdropPointerDown} />
       <CommandDialogViewport>

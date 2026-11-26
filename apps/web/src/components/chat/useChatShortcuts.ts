@@ -30,6 +30,8 @@ export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcu
 const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.toggle",
   "rightPanel.close",
+  "rightPanel.nextTab",
+  "rightPanel.previousTab",
   "rightPanel.toggleMaximized",
 ]);
 /** A side chat's own commands, run from anywhere in its pane: its find and its queue. */
