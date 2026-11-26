@@ -107,6 +107,7 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { usePanelAnimationSettings, usePanelPresence } from "~/panelAnimations";
 import {
   ISSUES_PANEL_REF,
+  cycleRightPanelSurface,
   selectActiveRightPanelSurface,
   selectSelectedRightPanelSurface,
   selectThreadRightPanelState,
@@ -558,7 +559,13 @@ export function IssuesPage() {
       return;
     }
     if (command === "rightPanel.close" && !rightPanelState.isOpen) return;
-    if (command !== "rightPanel.toggle" && command !== "rightPanel.close") return;
+    if (
+      command !== "rightPanel.toggle" &&
+      command !== "rightPanel.close" &&
+      command !== "rightPanel.nextTab" &&
+      command !== "rightPanel.previousTab"
+    )
+      return;
     if (isRightPanelShortcutBlockedByContextMenu(command)) return;
     if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null) return;
     event.preventDefault();
@@ -566,6 +573,15 @@ export function IssuesPage() {
     if (event.repeat) return;
     if (command === "rightPanel.close") {
       if (!rightPanelTabsRef.current?.closeSelectedTabs()) closeSurfaces([panelSurface]);
+    } else if (command === "rightPanel.nextTab" || command === "rightPanel.previousTab") {
+      const next = cycleRightPanelSurface(
+        rightPanelState,
+        command === "rightPanel.nextTab" ? 1 : -1,
+      );
+      if (next && rightPanelRef !== null) {
+        useRightPanelStore.getState().activateSurface(rightPanelRef, next.id);
+        selectSurfaceInUrl(next.kind === "issue" || next.kind === "pull-request" ? next : null);
+      }
     } else toggleRightPanel();
   });
 
