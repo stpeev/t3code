@@ -1,8 +1,7 @@
 import { useMessages, msg } from "gt-react";
-import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
@@ -10,7 +9,6 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import {
   type DeviceServiceState,
-  type RunId,
   type ScopedThreadRef,
   type PreviewSessionSnapshot,
   type ServerSettings,
@@ -31,8 +29,8 @@ import {
   selectThreadPanelOpen,
   selectThreadRightPanelState,
   type FileTabMode,
-  selectThreadRightPanelState,
   type RightPanelSurface,
+  selectSelectedRightPanelSurface,
   useRightPanelStore,
   withPullRequestUrlHost,
 } from "../../rightPanelStore";
@@ -54,8 +52,6 @@ import { openDeviceSetupDialog } from "./ChatOverlayHosts";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
 interface RightPanelActionsInput {
   readonly activeThreadRef: ScopedThreadRef | null;
   readonly activeProject: EnvironmentProject | null;
@@ -81,8 +77,9 @@ interface RightPanelActionsInput {
   readonly subagentsSurfaceAvailable: boolean;
   readonly gitCwd: string | null;
   readonly activeProjectCwd: string | null;
-  readonly explicitDiffOpenRef: { current: ScopedThreadRef | null };
   readonly onDiffPanelOpen: (() => void) | undefined;
+  /** Closing one surface by id, shared with the panel's own tab strip. */
+  readonly closeRightPanelSurface: (surface: RightPanelSurface) => void;
 }
 
 export function needsDeviceSetup(
@@ -124,6 +121,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
+    closeRightPanelSurface,
   } = input;
 
   // The window that shows this chat, whose panel and focus these actions move.
@@ -284,6 +282,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     activateRightPanelSurface(next);
     return true;
   };
+  const cycleRightPanelTabStable = useStableCallback(cycleRightPanelTab);
   const toggleRightPanel = () => {
     if (!activeThreadRef) return;
     if (rightPanelPoppedOut && rightPanelOpen) {
@@ -417,6 +416,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     copyRightPanelFilePathStable,
     createBrowserSurface,
     createBrowserSurfaceStable,
+    cycleRightPanelTabStable,
     duplicateBrowserSurfaceStable,
     keepFileSurfaceStable,
     moveRightPanelSurfacesStable,

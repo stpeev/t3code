@@ -69,7 +69,8 @@ import {
 import { type M, mSource, msg, select } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";
-import { inferReviewCommentFenceLanguage, type ReviewCommentContext } from "~/reviewCommentContext";
+import { inferReviewCommentFenceLanguage } from "@t3tools/shared/reviewCommentFormat";
+import { type ReviewCommentContext } from "~/reviewCommentContext";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 
