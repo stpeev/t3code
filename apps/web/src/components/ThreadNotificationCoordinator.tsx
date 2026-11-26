@@ -18,7 +18,7 @@ import {
   MessageCircleQuestionIcon,
   ShieldQuestionIcon,
 } from "lucide-react";
-import { isAppFocused } from "../rightPanelPopoutWindow";
+import { isAppFocused } from "../rightPanelPopoutWindow.fork";
 import * as ClientTracer from "../observability/clientTracer";
 
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";

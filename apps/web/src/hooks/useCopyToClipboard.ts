@@ -8,7 +8,7 @@ import {
 import { msg, type Msg } from "gt-react";
 
 import { m } from "../i18n/messages";
-import { getFocusedRightPanelPopout } from "../rightPanelPopoutWindow";
+import { getFocusedRightPanelPopout } from "../rightPanelPopoutWindow.fork";
 import { useStableCallback } from "./useStableCallback";
 import { focusedClipboard } from "../threadPopoutStore";
 
@@ -190,7 +190,8 @@ export async function writeTextToClipboard(
   const realm = clipboardRealm();
   const { navigator, ClipboardItem, Blob, document } = realm;
   // A focused right-panel popout owns the clipboard; otherwise a focused thread popout's may.
-  const clipboard = getFocusedRightPanelPopout() === null ? focusedClipboard() : navigator.clipboard;
+  const clipboard =
+    getFocusedRightPanelPopout() === null ? focusedClipboard() : navigator.clipboard;
   if (typeof navigator === "undefined" || !clipboard?.writeText) {
     if (writeTextWithExecCommand(document, value, extraFlavors, options?.requireHtml)) return true;
     throw new ClipboardApiUnavailableError(clipboardTargetFields(target, "unavailable"));

@@ -33,7 +33,7 @@ import {
   getFocusedRightPanelPopout,
   getRightPanelPopout,
   subscribeRightPanelPopout,
-} from "~/rightPanelPopoutWindow";
+} from "~/rightPanelPopoutWindow.fork";
 import {
   buildVisibleToastLayout,
   hasVisibleToastAction,

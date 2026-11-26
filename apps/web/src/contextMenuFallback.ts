@@ -4,7 +4,7 @@ import { msg } from "gt-react";
 import { m } from "./i18n/messages";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 
-import { getFocusedRightPanelPopout } from "./rightPanelPopoutWindow";
+import { getFocusedRightPanelPopout } from "./rightPanelPopoutWindow.fork";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
