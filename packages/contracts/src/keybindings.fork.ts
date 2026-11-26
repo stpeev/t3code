@@ -2,7 +2,11 @@
  * Fork-added keybinding commands. `STATIC_KEYBINDING_COMMANDS` in keybindings.ts spreads
  * these so upstream and fork entries auto-merge on syncs.
  */
-export const FORK_STATIC_KEYBINDING_COMMANDS = ["diff.find"] as const;
+export const FORK_STATIC_KEYBINDING_COMMANDS = [
+  "diff.find",
+  "rightPanel.nextTab",
+  "rightPanel.previousTab",
+] as const;
 
 export const SIDEBAR_ENVIRONMENT_KEYBINDING_COMMANDS = [
   "sidebar.environment.1",
