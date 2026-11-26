@@ -8,7 +8,6 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import {
   type DeviceServiceState,
-  type RunId,
   type ScopedThreadRef,
   type PreviewSessionSnapshot,
   type ServerSettings,
@@ -29,7 +28,6 @@ import {
   selectThreadPanelOpen,
   selectThreadRightPanelState,
   type FileTabMode,
-  selectThreadRightPanelState,
   type RightPanelSurface,
   useRightPanelStore,
   withPullRequestUrlHost,
@@ -83,8 +81,9 @@ interface RightPanelActionsInput {
   readonly subagentsSurfaceAvailable: boolean;
   readonly gitCwd: string | null;
   readonly activeProjectCwd: string | null;
-  readonly explicitDiffOpenRef: { current: ScopedThreadRef | null };
   readonly onDiffPanelOpen: (() => void) | undefined;
+  /** Closing one surface by id, shared with the panel's own tab strip. */
+  readonly closeRightPanelSurface: (surface: RightPanelSurface) => void;
 }
 
 export function needsDeviceSetup(
@@ -126,6 +125,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
+    closeRightPanelSurface,
   } = input;
 
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
@@ -285,6 +285,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     activateRightPanelSurface(next);
     return true;
   };
+  const cycleRightPanelTabStable = useStableCallback(cycleRightPanelTab);
   const toggleRightPanel = () => {
     if (!activeThreadRef) return;
     if (rightPanelPoppedOut && rightPanelOpen) {
@@ -418,6 +419,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     copyRightPanelFilePathStable,
     createBrowserSurface,
     createBrowserSurfaceStable,
+    cycleRightPanelTabStable,
     duplicateBrowserSurfaceStable,
     keepFileSurfaceStable,
     moveRightPanelSurfacesStable,

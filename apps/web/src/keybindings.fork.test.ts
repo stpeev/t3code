@@ -1,5 +1,8 @@
 import { assert, describe, it } from "vite-plus/test";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import {
+  compileResolvedKeybindingsConfig,
+  DEFAULT_RESOLVED_KEYBINDINGS,
+} from "@t3tools/shared/keybindings";
 import {
   type KeybindingCommand,
   type KeybindingShortcut,
@@ -9,6 +12,7 @@ import {
 import {
   effectiveShortcutsForCommand,
   isDiffFindShortcut,
+  isRightPanelTabCycleShortcut,
   resolveShortcutCommand,
   type ShortcutEventLike,
 } from "./keybindings";
@@ -225,6 +229,7 @@ describe("settle thread shortcut", () => {
   });
 });
 
+describe("resolveShortcutCommand", () => {
   it.each(["shift+İ", "shift+'"])("keeps %s ahead of the dotted-I fallback", (key) => {
     const input = event({ key: "İ", code: "Quote", shiftKey: true });
     const competing = { key, command: "rightPanel.toggle" } as const;
@@ -385,3 +390,96 @@ describe("settle thread shortcut", () => {
       );
     }
   });
+
+  it("lets the terminal key handler pass Ctrl+Tab through instead of sending it to the shell", () => {
+    const options = { platform: "MacIntel", context: { terminalFocus: true, terminalOpen: true } };
+    assert.isTrue(
+      isRightPanelTabCycleShortcut(
+        event({ key: "Tab", code: "Tab", ctrlKey: true }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        options,
+      ),
+    );
+    assert.isTrue(
+      isRightPanelTabCycleShortcut(
+        event({ key: "Tab", code: "Tab", ctrlKey: true, shiftKey: true }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        options,
+      ),
+    );
+    assert.isFalse(
+      isRightPanelTabCycleShortcut(
+        event({ key: "Tab", code: "Tab" }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        options,
+      ),
+    );
+    assert.isFalse(
+      isRightPanelTabCycleShortcut(
+        event({ key: "b", code: "KeyB", ctrlKey: true }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        options,
+      ),
+    );
+  });
+
+  it("matches punctuation shortcuts by physical key across keyboard layouts", () => {
+    const keybindings = compile([
+      { shortcut: modShortcut("'", { shiftKey: true }), command: "diff.toggle" },
+    ]);
+
+    assert.strictEqual(
+      resolveShortcutCommand(
+        event({ key: "@", code: "Quote", metaKey: true, shiftKey: true }),
+        keybindings,
+        { platform: "MacIntel" },
+      ),
+      "diff.toggle",
+    );
+    assert.isNull(
+      resolveShortcutCommand(
+        event({ key: '"', code: "Digit2", metaKey: true, shiftKey: true }),
+        keybindings,
+        { platform: "MacIntel" },
+      ),
+    );
+  });
+
+  it("matches Option-modified letters using the physical key code on macOS", () => {
+    assert.strictEqual(
+      resolveShortcutCommand(
+        event({ key: "∫", code: "KeyB", metaKey: true, altKey: true }),
+        DEFAULT_BINDINGS,
+        { platform: "MacIntel" },
+      ),
+      "rightPanel.toggle",
+    );
+  });
+
+  it("matches non-Latin layout letters using the physical key code", () => {
+    const keybindings = compile([{ shortcut: modShortcut("d"), command: "diff.toggle" }]);
+
+    assert.strictEqual(
+      resolveShortcutCommand(event({ key: "в", code: "KeyD", metaKey: true }), keybindings, {
+        platform: "MacIntel",
+      }),
+      "diff.toggle",
+    );
+  });
+
+  it("ignores the physical key code when the layout types a different Latin letter", () => {
+    const keybindings = compile([{ shortcut: modShortcut("d"), command: "diff.toggle" }]);
+
+    assert.isNull(
+      resolveShortcutCommand(event({ key: "a", code: "KeyD", metaKey: true }), keybindings, {
+        platform: "MacIntel",
+      }),
+    );
+    assert.strictEqual(
+      resolveShortcutCommand(event({ key: "d", code: "KeyL", metaKey: true }), keybindings, {
+        platform: "MacIntel",
+      }),
+      "diff.toggle",
+    );
+  });
+});
