@@ -7,7 +7,6 @@ import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-action
 import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
-import type { RunId } from "@t3tools/contracts/baseSchemas";
 import type { DeviceServiceState } from "@t3tools/contracts/device";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
@@ -28,8 +27,8 @@ import {
   selectThreadPanelOpen,
   selectThreadRightPanelState,
   type FileTabMode,
-  selectThreadRightPanelState,
   type RightPanelSurface,
+  selectSelectedRightPanelSurface,
   useRightPanelStore,
   withPullRequestUrlHost,
 } from "../../rightPanelStore";
@@ -76,8 +75,9 @@ interface RightPanelActionsInput {
   readonly subagentsSurfaceAvailable: boolean;
   readonly gitCwd: string | null;
   readonly activeProjectCwd: string | null;
-  readonly explicitDiffOpenRef: { current: ScopedThreadRef | null };
   readonly onDiffPanelOpen: (() => void) | undefined;
+  /** Closing one surface by id, shared with the panel's own tab strip. */
+  readonly closeRightPanelSurface: (surface: RightPanelSurface) => void;
 }
 
 export function needsDeviceSetup(
@@ -119,6 +119,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
+    closeRightPanelSurface,
   } = input;
 
   // The window that shows this chat, whose panel and focus these actions move.
@@ -296,6 +297,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     activateRightPanelSurface(next);
     return true;
   };
+  const cycleRightPanelTabStable = useStableCallback(cycleRightPanelTab);
   const toggleRightPanel = () => {
     if (!activeThreadRef) return;
     if (rightPanelPoppedOut && rightPanelOpen) {
@@ -429,6 +431,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     copyRightPanelFilePathStable,
     createBrowserSurface,
     createBrowserSurfaceStable,
+    cycleRightPanelTabStable,
     duplicateBrowserSurfaceStable,
     keepFileSurfaceStable,
     moveRightPanelSurfacesStable,
