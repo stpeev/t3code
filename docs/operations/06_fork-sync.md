@@ -30,7 +30,11 @@ Runbook for syncing the fork branch with `upstream` (`pingdotgg/t3code`; `origin
    GIT_EDITOR=true git rebase -i --autosquash main
    git log --format=%s main..HEAD | grep -ci 'repair\|re-port\|fixup!'   # must be 0
    ```
-5. Push: `git push --force-with-lease=main-fork:<old-origin-sha> origin main-fork`
+5. Do NOT push automatically. Report the result (new HEAD sha, commit count,
+   `repair|re-port|fixup!` count = 0, verification status) and wait for the
+   user's confirmation. Only on explicit confirmation, push:
+   `git push --force-with-lease=main-fork:<old-origin-sha> origin main-fork`
+   where `<old-origin-sha>` = `git rev-parse origin/main-fork` captured before the rebase.
 
 ## Cross-porting onto main-fork after a sync
 
