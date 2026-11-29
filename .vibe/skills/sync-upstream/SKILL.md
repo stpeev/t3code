@@ -26,17 +26,33 @@ commit.** Full runbook: `docs/operations/06_fork-sync.md`.
 2. Conflict rules (resolve in the replayed commit, then `git add` + `git rebase --continue`):
    - Both sides added different things (imports, exports, RPC scope maps, tests, CSS keyframes) → keep both.
    - Upstream renamed/moved an API the fork uses → adopt upstream's API, adapt fork call sites in the same commit.
-   - Keep the fork's deliberate pins/patches (e.g. `@pierre/diffs@1.7.0-beta.3` in `pnpm-workspace.yaml` + `patches/`); do not adopt upstream's newer pierre API.
+   - Keep the fork's deliberate patches. `@pierre/diffs` rides upstream's version (`1.7.0-beta.4` in `pnpm-workspace.yaml`); `patches/@pierre__diffs@1.7.0-beta.4.patch` is upstream's hunks plus the fork's popout hunk (`T3 patch` marker in `InteractionManager.js`). When upstream bumps the version, regenerate with `pnpm patch` + `pnpm patch-commit`, re-applying only the fork's `T3 patch` hunks; beta.4+ owns collapse/find (`onItemCollapsedChange`, versioned items), so old fork find-hunks must NOT be ported.
    - Upstream deleted a file the fork touched → accept with `git rm`.
    - `pnpm-lock.yaml` → `git checkout --ours pnpm-lock.yaml`, `pnpm install --lockfile-only`, `git add`, continue. Full `pnpm install` after the rebase.
 3. Verify: `command vp run typecheck`, `command vp run check:changed`, `command vp run build`.
-4. Fold any fallout into the introducing commits — not as new commits:
+4. Prove the app boots. Green checks do not mean the UI mounts: a React Compiler
+   bailout once typechecked and built clean, then crashed the chat view with
+   `#301` on load.
+   ```sh
+   command vp run dev            # logs `[dev-runner] … webPort=…`; --browser opens one
+   ```
+   Open `http://127.0.0.1:<webPort>`. When the browser is not authenticated, mint
+   a link with `node apps/server/src/bin.ts pair --base-dir ~/.t3/dev`. Then pick
+   **Replay (dev)**, send `Hi`, and confirm a reply renders; open the right panel
+   (the secondary sidebar, `mod+alt+b`) and confirm its tabs render. Stop the dev
+   server before reporting. The `test-t3-app` skill drives the same pass through
+   the Browser panel.
+5. Fold any fallout into the introducing commits — not as new commits:
    ```sh
    git add <file> && git commit --fixup=<sha>        # sha = git log -1 --format=%H main..HEAD -- <file>
    GIT_EDITOR=true git rebase -i --autosquash main
    git log --format=%s main..HEAD | grep -ci 'repair\|re-port\|fixup!'   # must be 0
    ```
-5. Push: `git push --force-with-lease=main-fork:<old-origin-sha> origin main-fork`
+6. Do NOT push automatically. Report the result (new HEAD sha, commit count,
+   `repair|re-port|fixup!` count = 0, verification status) and wait for the
+   user's confirmation. Only on explicit confirmation, push:
+   `git push --force-with-lease=main-fork:<old-origin-sha> origin main-fork`
+   where `<old-origin-sha>` = `git rev-parse origin/main-fork` captured before the rebase.
 
 ## Cross-porting onto main-fork after a sync
 
