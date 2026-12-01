@@ -41,8 +41,30 @@ export const SIDEBAR_ROW_ITEMS = [
       context: "how long ago a thread was active, or its status such as Working",
     })`Time and status`,
   },
-  { id: "spacer", label: msg({ context: "flexible empty space in a layout" })`Spacer` },
-] as const satisfies ReadonlyArray<{ readonly id: SidebarRowItemId; readonly label: unknown }>;
+  // Only a thread a pipeline runs has one, so the item stays empty on the rest.
+  {
+    id: "pipelineStage",
+    label: msg("Pipeline stage", {
+      $context: "the step of a pipeline that runs one thread through several stages",
+    }),
+  },
+  { id: "spacer", label: msg("Spacer", { $context: "flexible empty space in a layout" }) },
+] as const;
+
+export type SidebarRowItemId = (typeof SIDEBAR_ROW_ITEMS)[number]["id"];
+export type SidebarRowItemForm = "wide" | "compact" | "truncate" | "wrap";
+
+/**
+ * Items with more than one look; the first form is the default. Environment and branch show as
+ * icon and name ("wide") or icon only ("compact"); the title stays on one line ("truncate") or
+ * wraps onto a second ("wrap").
+ */
+const SIDEBAR_ROW_ITEM_FORMS: Partial<Record<SidebarRowItemId, ReadonlyArray<SidebarRowItemForm>>> =
+  {
+    environment: ["wide", "compact"],
+    branch: ["wide", "compact"],
+    title: ["truncate", "wrap"],
+  };
 
 /** The forms an item can take, in their default-first order; empty for items with one look. */
 export function sidebarRowItemForms(id: SidebarRowItemId): ReadonlyArray<SidebarRowItemForm> {
@@ -65,6 +87,30 @@ type MutableLayout = Record<SidebarRowLine, SidebarRowToken[]> & {
   keepLines: ReadonlyArray<SidebarRowCollapsibleLine>;
 };
 
+export type StoredSidebarRowLayout = Readonly<Record<string, ReadonlyArray<string>>>;
+type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>>> & {
+  readonly keep?: ReadonlyArray<SidebarRowCollapsibleLine>;
+};
+
+// Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
+// The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
+// it. Running subagents is new; it only shows while a thread runs some. The pipeline stage sits
+// after the title, where its chip sat before it became an item.
+const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
+  top: ["projectIcon", "projectName", "spacer", "time"],
+  middle: ["title", "pipelineStage"],
+  bottom: [
+    "environment:wide",
+    "spacer",
+    "terminals",
+    "subagents",
+    "pullRequest",
+    "issues",
+    "agents",
+  ],
+  hidden: ["branch:wide"],
+};
+
 const ITEM_IDS = new Set<string>(SIDEBAR_ROW_ITEMS.map((item) => item.id));
 
 function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
@@ -82,7 +128,7 @@ export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredSidebarRowLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
   bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
+  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues", "pipelineStage"],
   keep: ["middle", "bottom"],
 };
 
