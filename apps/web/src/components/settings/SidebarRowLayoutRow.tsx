@@ -22,6 +22,7 @@ import {
   SquareDashedIcon,
   TerminalIcon,
   TypeIcon,
+  WorkflowIcon,
 } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -782,6 +783,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 key={sample.thread.id}
                 preview
                 thread={sample.thread}
+                pipelineStage={sample.pipelineStage}
                 variant="card"
                 layout={layout}
                 variantAction="settle"
@@ -855,6 +857,7 @@ const ITEM_ICONS: Record<Exclude<SidebarRowItemId, "spacer">, typeof TypeIcon> =
   issues: IssueGlyph.issue,
   agents: CpuIcon,
   time: ClockIcon,
+  pipelineStage: WorkflowIcon,
 };
 
 function ItemFace(props: { token: SidebarRowToken }) {

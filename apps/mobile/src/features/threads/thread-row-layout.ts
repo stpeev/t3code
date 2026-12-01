@@ -18,12 +18,15 @@ export function useThreadRowLayout() {
       ? (preferences.value.threadRowLayout ?? EMPTY_LAYOUT)
       : EMPTY_LAYOUT,
   );
-  // The thread list does not track terminals, so the item never takes a line here.
+  // The thread list does not track terminals or pipeline stages, so those items never take a line.
   return useMemo(
     () =>
       withoutSidebarRowItem(
-        resolveSidebarRowLayout(stored, MOBILE_DEFAULT_STORED_LAYOUT),
-        "terminals",
+        withoutSidebarRowItem(
+          resolveSidebarRowLayout(stored, MOBILE_DEFAULT_STORED_LAYOUT),
+          "terminals",
+        ),
+        "pipelineStage",
       ),
     [stored],
   );

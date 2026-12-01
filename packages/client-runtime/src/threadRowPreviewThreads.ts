@@ -1,8 +1,10 @@
 import { presentThreadShell, type EnvironmentProject } from "./state/models.ts";
+import type { PipelineStageLabels } from "./pipelines.fork.ts";
 import type { EnvironmentThreadShell } from "./state/shell.ts";
 import {
   type EnvironmentId,
   IssueTrackerKind,
+  PipelineId,
   type OrchestrationV2ThreadShell,
   ProjectId,
   type ProviderInstanceId,
@@ -23,6 +25,37 @@ export type PreviewStatus =
   | "done"
   | "woke"
   | "idle";
+
+const PREVIEW_STAGE_COUNT = 4;
+
+/**
+ * The stage a sample row draws, so the editor shows what the chip looks like: a thread being worked
+ * on, one waiting for a stage's approval, and a finished one. Other samples run no pipeline.
+ */
+function previewPipelineStage(status: PreviewStatus): PipelineStageLabels | null {
+  const stage =
+    status === "working"
+      ? { name: "Build", position: 2, status: "running" as const }
+      : status === "approval"
+        ? { name: "Review", position: 3, status: "waiting_approval" as const }
+        : status === "done"
+          ? { name: "Ship", position: PREVIEW_STAGE_COUNT, status: "done" as const }
+          : null;
+  if (stage === null) return null;
+  return {
+    short: `${stage.name} ${stage.position}/${PREVIEW_STAGE_COUNT}`,
+    spoken: `pipeline Sample, stage ${stage.name}, ${stage.position} of ${PREVIEW_STAGE_COUNT}`,
+    pipelineId: PipelineId.make("preview"),
+    stageName: stage.name,
+    // No color in a sample: the chip falls back to the position gradient.
+    color: null,
+    position: stage.position,
+    stageCount: PREVIEW_STAGE_COUNT,
+    entered: Array.from({ length: PREVIEW_STAGE_COUNT }, (_, index) => index < stage.position),
+    status: stage.status,
+    detail: null,
+  };
+}
 
 interface PreviewSpec {
   readonly title: number;
@@ -49,6 +82,8 @@ export interface PreviewThread {
   readonly project: EnvironmentProject;
   readonly wokeAt: string | null;
   readonly remote: boolean;
+  /** A sample stage for the chip; only some samples run a pipeline, as in a real sidebar. */
+  readonly pipelineStage: PipelineStageLabels | null;
 }
 
 const TITLES = [
@@ -358,6 +393,7 @@ function previewThread(
     wokeAt: spec.status === "woke" ? iso(now, 2) : null,
     pinned: spec.pinned === true,
     remote: spec.remote,
+    pipelineStage: previewPipelineStage(spec.status),
   };
 }
 

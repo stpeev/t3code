@@ -4,6 +4,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
+import { PipelineStageChip } from "../pipelineStageChip.fork";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -40,6 +41,7 @@ import {
 } from "@t3tools/contracts";
 
 import type { TimestampFormat } from "@t3tools/contracts/settings";
+import type { PipelineStageLabels } from "@t3tools/client-runtime/pipelines";
 import {
   AlarmClockIcon,
   AlarmClockOffIcon,
@@ -754,6 +756,8 @@ type SidebarThreadRowProps = {
   onFileDropThreads?: ((threadRef: ScopedThreadRef, files: File[]) => void) | undefined;
   /** A sample row in the layout editor: no live git, pull request or issue lookups, no hover card. */
   preview?: boolean | undefined;
+  /** A sample stage for that row: the editor's threads belong to no pipeline. */
+  pipelineStage?: PipelineStageLabels | null | undefined;
 };
 
 // Mounted only while renaming, so each rename starts uncommitted.
@@ -858,7 +862,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     threadEnvironment.pendingSyncAtom(thread.environmentId),
     (threads) => threads.has(thread.id),
   );
-  const pipelineStage = useThreadPipelineStageLabels(threadRef);
+  const livePipelineStage = useThreadPipelineStageLabels(threadRef);
+  // The layout editor's sample threads run no pipeline, so it passes its own stage.
+  const pipelineStage = props.pipelineStage ?? livePipelineStage;
   const { leaseLiveStatus: leased, rowRef: leaseRowRef } = useSidebarRowSubscriptionLease(
     props.isActive,
   );
@@ -1558,6 +1564,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {runningSubagents}
       </SharedTooltipTrigger>
     ) : null;
+  const pipelineChip =
+    pipelineStage === null ? null : (
+      <PipelineStageChip
+        labels={pipelineStage}
+        tone={status === "failed" ? "error" : "default"}
+        testId={`sidebar-pipeline-stage-${thread.id}`}
+      />
+    );
   // The status takes the time's place, wherever the layout puts the time.
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
@@ -1687,6 +1701,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {statusNode ?? activityTime}
           </span>
         );
+      case "pipelineStage":
+        return pipelineChip;
       case "title":
         return (
           <>
@@ -1922,6 +1938,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : multiline ? (
               titleLineItems
             ) : null}
+            {multiline || !shows("pipelineStage") ? null : pipelineChip}
             {pinIndicator}
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
@@ -2533,12 +2550,12 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             <button
               type="button"
               tabIndex={-1}
-              aria-label={gt("Un-settle thread")}
+              aria-label={gt`Un-settle thread`}
               onClick={() => props.onUnsettle(threadRef)}
               className="pointer-events-none absolute top-1 right-1.5 inline-flex h-5 cursor-pointer items-center rounded-md px-1.5 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-any-hover/search-result:pointer-events-auto group-any-hover/search-result:opacity-100"
             />
           }
-          label={gt("Un-settle thread")}
+          label={gt`Un-settle thread`}
           side="top"
         >
           <Undo2Icon className="mb-px size-3.5" />

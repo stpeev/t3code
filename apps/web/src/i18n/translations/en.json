@@ -5828,6 +5828,7 @@
     " runs an older T3 Code"
   ],
   "1264a8595d7f54c0": "This device's clock is off",
+<<<<<<< HEAD
   "4b3c32488aeb6888": [
     "This device's session on ",
     [
@@ -5857,6 +5858,8 @@
     ],
     " rejected this device's sign-in proof"
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "7f1fbbeca06af652": [
     [
       "host"
@@ -5938,12 +5941,15 @@
     ],
     "'s tunnel"
   ],
+<<<<<<< HEAD
   "99764ff16fb386f2": [
     "This device does not have permission to access ",
     [
       "host"
     ]
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "51ae508ed80acee6": [
     "T3 Code on ",
     [
@@ -6571,6 +6577,7 @@
     ],
     ")."
   ],
+<<<<<<< HEAD
   "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment.",
   "60b223a4ed49fb07": "This machine's key changed. Refresh and compare the code again.",
   "93cd1976850fed52": [
@@ -6583,6 +6590,8 @@
   "2bd26446508bc312": "This machine request no longer exists.",
   "c68e969fff89a16e": "This machine request was already handled.",
   "6fc38d4f0413a5d5": "Too many machines are waiting for this address.",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "95690dfe04bff138": [
     "Relay encountered an internal error (",
     [
@@ -7721,12 +7730,15 @@
       "last"
     ]
   ],
+<<<<<<< HEAD
   "9cbfb8fc9be6b579": [
     "Watching pull requests ",
     [
       "references"
     ]
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "6c9cb181dee397d3": [
     "Waiting · ",
     [
@@ -12011,6 +12023,17 @@
     [
       "branch"
     ]
+<<<<<<< HEAD
+=======
+  ],
+  "56e37d3423dd9ed7": [
+    "Create new ref \"",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "\""
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   ],
   "31dd9b8bd4791f58": "Create new ref \"",
   "c05939f02fcb26ca": "\"",
@@ -12472,6 +12495,7 @@
     ],
     " (Local)"
   ],
+<<<<<<< HEAD
   "67e3c201ffcdf3e5": [
     "Start ",
     [
@@ -12485,6 +12509,8 @@
   "fee3a6f9562ecf82": "Open pipelines.json",
   "ed5bb4702bbc3196": "Created pipelines.json",
   "e8284e068ed95100": "It starts with an example pipeline. Saving the file reloads it.",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "d475af445162f952": [
     "Forwarded port ",
     [
@@ -12692,6 +12718,7 @@
   "ee3d9f83f7b1f447": "Copy file path",
   "f0f10661820bdfea": "Copied",
   "3ca50086601d8df1": "Copy path",
+<<<<<<< HEAD
   "8e35e48079c12eea": "Close find in diff",
   "d4085228c8d14956": "Find in diff",
   "a5c773ea160bd33a": "Close find",
@@ -12704,6 +12731,8 @@
   "f48e8c19582157e8": "Show changes and files",
   "647d0f1fcd176e83": "Loading files…",
   "ae999fdedb5860cb": "No changed files.",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "9698567b5b6edd9d": [
     "Expand ",
     [
@@ -12794,6 +12823,22 @@
       "base"
     ]
   ],
+<<<<<<< HEAD
+=======
+  "8b9b279bf2affa77": [
+    "Change comparison target. Currently ",
+    [
+      "base"
+    ]
+  ],
+  "cc12394d7d358d10": [
+    "Use remote version of ",
+    [
+      "ref"
+    ]
+  ],
+  "16a6f79120a3515c": "Remote only",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "8188ab76f4bf694c": "Refreshing diff",
   "3858a2a5c20c7612": "Refresh diff",
   "465febf92b6bed6c": "Refreshing diff…",
@@ -12870,6 +12915,16 @@
     ]
   ],
   "311f529785cd0043": "Show test files",
+<<<<<<< HEAD
+=======
+  "5b7b7366f302e12a": "Resize Changes files",
+  "9223c987b1aa4fd1": [
+    [
+      "section"
+    ],
+    " files"
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "3e9ddb26c2c59bcc": "Changes",
   "d293587abc871e7c": "Uncommitted",
   "8f3906e1adcda127": "Latest turn",
@@ -13919,7 +13974,10 @@
   "9a471246c0b75e69": "Subagents",
   "87c43dba480dd8e0": "Watch and open subagents running for this thread.",
   "e00d3a5841d2ccdc": "Ask a side question while this thread keeps working.",
+<<<<<<< HEAD
   "3b14d39c5094189f": "Linked items",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "39727ba5f67a4a40": [
     "Thread on ",
     [
@@ -14174,6 +14232,38 @@
   "dff11c9fb579760b": "Failed to reorder pinned threads",
   "44ef83b3044fe629": "Failed to update the thread group",
   "28aac5ae57d05f80": "Failed to snooze thread",
+<<<<<<< HEAD
+=======
+  "4155b76a259950e4": [
+    "Settle (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "09c559484f1464e3": [
+    "Snooze (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "bc5ec5a92e253965": "Custom…",
+  "0dd9c50df357f591": [
+    "Mark unread (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "fc5b2a4b55f5fcc0": [
+    "Delete (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "0deb66c028bd202e": [
     [
       "count",
@@ -15065,6 +15155,10 @@
       "title"
     ]
   ],
+<<<<<<< HEAD
+=======
+  "ebabfd5ade14ab44": "Review comment",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "46514921584caa25": [
     [
       "count",
@@ -15373,8 +15467,11 @@
   "f5abe37d221769d7": "New group…",
   "78b96e6088c4cb45": "Remove from group",
   "4764ea56fa675e1b": "Find in thread",
+<<<<<<< HEAD
   "4e4aef4304d3d46b": "Return to main window",
   "fdce7a834dd0dc4e": "Pop out into window",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "b0ee53f27b5d15c8": [
     "New thread on ",
     [
@@ -15612,12 +15709,15 @@
       "cause"
     ]
   ],
+<<<<<<< HEAD
   "90dc1a10c5f91071": [
     "Could not list pinned targets: ",
     [
       "cause"
     ]
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "85597037a07d509b": [
     "Could not register connection: ",
     [
@@ -15642,12 +15742,15 @@
       "cause"
     ]
   ],
+<<<<<<< HEAD
   "a76c815f75905b7c": [
     "Could not set connection pinned: ",
     [
       "cause"
     ]
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "a07cfe14a1b67ee4": [
     "Could not load shell: ",
     [
@@ -15969,10 +16072,15 @@
   ],
   "d1904a749c9a71c2": "Clipboard API is unavailable while copying text.",
   "609cb65aa4b24ee9": "Failed to copy text to the clipboard.",
+<<<<<<< HEAD
   "2738331b829934c0": "Could not pin environment",
   "97f8c83ea826b655": "Could not unpin environment",
   "fd9d8d170c75cbb5": "Failed to pin the environment.",
   "4836930a469c8a9c": "Failed to unpin the environment.",
+=======
+  "a2e88c6000ce259f": "Clipboard API is unavailable while reading text.",
+  "29e03bbf849d87e3": "Failed to read text from the clipboard.",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "d0615e8d78797816": [
     "Could not create the ",
     [
@@ -16126,6 +16234,26 @@
   "9ade536105186bfc": "This environment's server does not support pinning yet. Update the server to use Pin.",
   "9f6d295cdaf7958b": "This environment's server does not support reordering pinned threads yet. Update the server to reorder pins.",
   "3b890173a6021412": "Update this environment's server to reorder active threads.",
+<<<<<<< HEAD
+=======
+  "54604e3f4e62f601": [
+    "Unpin group \"",
+    [
+      "name"
+    ],
+    "\"?"
+  ],
+  "a7c968e6e1d16e87": "This will move the group's threads out of your pinned section.",
+  "d1b05dce314d9c1e": "Unpin thread \"this thread\"?",
+  "d76787f796274a3c": [
+    "Unpin thread \"",
+    [
+      "title"
+    ],
+    "\"?"
+  ],
+  "6695b76e97426e7a": "This will move the thread out of your pinned section.",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "705d2c620bd5c963": "Thread deleted, but navigation failed",
   "e7948a6f2bea1555": "Failed to undo archive",
   "99a1e8b0fadf39c2": "This thread is the only one linked to this worktree:",
@@ -17230,7 +17358,10 @@
     ]
   ],
   "1f7eedafdb6423d7": "Sending message",
+<<<<<<< HEAD
   "2ad094dd477a0f2e": "Scroll to your last prompt",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "25c5ce0cd564a6eb": [
     [
       "option"
@@ -17551,6 +17682,7 @@
   "5c40f1cc9782862d": "Click to reveal account",
   "e8077c880effb48e": "Click to hide account",
   "6df4c22a9ae17336": "Manage usage",
+<<<<<<< HEAD
   "00992b508f5cdee0": [
     "Context window ",
     [
@@ -17584,6 +17716,18 @@
     " compacts automatically when needed."
   ],
   "6aa6204471bcf63b": "Context compacts automatically when needed.",
+=======
+  "afdcf9a76edcdcff": [
+    [
+      "additions"
+    ],
+    " additions, ",
+    [
+      "deletions"
+    ],
+    " deletions"
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "4c363d865e9f082e": "Choose a project",
   "348af08b0abfeedd": "Add a project",
   "3054a3b9fe618eeb": [
@@ -17631,12 +17775,15 @@
   "ddb7e6f8ce99e657": "Only someone who can run agents on this machine can send or decline it.",
   "03c1eb603c112f47": "Don't send",
   "653405e4ed498d9f": "Send",
+<<<<<<< HEAD
   "f983c86e40757526": [
     "Line ",
     [
       "lineStart"
     ]
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "a2d36524ccd2b5fb": [
     "Lines ",
     [
@@ -17917,6 +18064,7 @@
     "…"
   ],
   "c3e8cd9bf44e2f43": "Showing what was read before.",
+<<<<<<< HEAD
   "df5fdc7a4d8c2be3": [
     "on ",
     {
@@ -17924,6 +18072,8 @@
       "v": "v"
     }
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "40feda290b02e463": [
     "Language: ",
     [
@@ -18359,6 +18509,7 @@
   ],
   "9d058a18b3bf4322": "Toggle terminal drawer",
   "69605e01d600b453": "Terminal drawer is unavailable",
+<<<<<<< HEAD
   "4689c87f037ade38": [
     "Show panel window (",
     [
@@ -18367,6 +18518,8 @@
     ")"
   ],
   "3ef81a01a6d3fc7e": "Show panel window",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c8931991393ed6ef": [
     "Toggle right panel (",
     [
@@ -18731,7 +18884,10 @@
     ]
   ],
   "993dcd04611f9571": "Save securely",
+<<<<<<< HEAD
   "37369a29116b293b": "Back to subagents",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c4e024a0269050de": [
     "Delete side chat \"",
     [
@@ -18784,6 +18940,15 @@
       "label"
     ]
   ],
+<<<<<<< HEAD
+=======
+  "f983c86e40757526": [
+    "Line ",
+    [
+      "lineStart"
+    ]
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "5ab46cb99970414f": "Captured terminal output",
   "557a3ede45db441c": [
     "Terminal excerpt, ",
@@ -19399,6 +19564,7 @@
     ],
     "% left"
   ],
+<<<<<<< HEAD
   "ce5c14971ba74aae": [
     [
       "label"
@@ -19409,6 +19575,8 @@
     ],
     "% used"
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "b2623d5adf5b4887": [
     [
       "label"
@@ -19440,6 +19608,7 @@
       "sources"
     ]
   ],
+<<<<<<< HEAD
   "ca834f7ebabb9f37": [
     [
       "label"
@@ -19454,6 +19623,8 @@
     ],
     " accounts"
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "bdcef6cf8a531442": [
     [
       "label"
@@ -19488,6 +19659,10 @@
   "847d9f569fae7112": "Copy request for admin",
   "de15a761c845d969": "Previous match",
   "0a64b8e3c2f85eed": "Next match",
+<<<<<<< HEAD
+=======
+  "a5c773ea160bd33a": "Close find",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "4a4f474fd09e90fd": [
     "Moving to ",
     [
@@ -19691,6 +19866,11 @@
   "2f1833ad03b2c8e2": "Previous agents",
   "a5e8accd9ab1ecdd": "Could not merge back",
   "23d9cb78e50a71b5": "Could not disconnect agent session",
+<<<<<<< HEAD
+=======
+  "4366cec76d6e7174": "Could not stop subagent",
+  "82da957e7e4f0b27": "Could not stop workflow",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "7816664d19416de2": [
     "Merge back to ",
     [
@@ -20423,7 +20603,10 @@
   "908cb49cd4195300": "It may have been removed. The selected text is still saved in your citation.",
   "10a45d54cc33133e": "Questions cannot be jumped to yet",
   "8b12cec191057d09": "The selected text is still saved in your citation.",
+<<<<<<< HEAD
   "93df0db4a795b0c2": "The citation does not refer to an assistant response",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "0114626b2f60c7b9": [
     "Compacts automatically at about ",
     [
@@ -20431,6 +20614,10 @@
     ],
     " tokens."
   ],
+<<<<<<< HEAD
+=======
+  "6aa6204471bcf63b": "Context compacts automatically when needed.",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "599230b637e5b1a8": "Waiting for the server before file attachments can send",
   "68c7c2b2ff49a6a3": "This server does not accept file attachments right now. Remove the files to send.",
   "bf3caac043a810a5": "Pipeline not started",
@@ -20695,6 +20882,16 @@
     ],
     "' could not be read as an image."
   ],
+<<<<<<< HEAD
+=======
+  "422734bb99eac85f": [
+    "You can attach up to ",
+    [
+      "max"
+    ],
+    " files per message."
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "e6fe89c225496515": [
     "'",
     [
@@ -20702,6 +20899,7 @@
     ],
     "' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images."
   ],
+<<<<<<< HEAD
   "019717b4c58809c6": [
     "'",
     [
@@ -20716,6 +20914,8 @@
     ],
     " files per message."
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "d4e09351930b6f94": [
     "'",
     [
@@ -20739,6 +20939,16 @@
     ],
     " to keep a large paste inline."
   ],
+<<<<<<< HEAD
+=======
+  "019717b4c58809c6": [
+    "'",
+    [
+      "name"
+    ],
+    "' is too large to attach, even after compression."
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "0fcedfe017ea763a": [
     [
       "names"
@@ -21963,6 +22173,7 @@
     ],
     ")."
   ],
+<<<<<<< HEAD
   "aa5b5b185cfdcd1a": [
     "Change comparison target. Currently ",
     [
@@ -22000,6 +22211,8 @@
   "2a9a7df0a7f88190": "Show all changes on this branch",
   "d81d3c7bb06941ba": "Working tree",
   "10f761b6bf75c2c5": "Clean",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "f3722f25e8b86480": "Delete comment",
   "af7899e312a4e8a6": "Add a comment…",
   "2460963f1dc69e20": [
@@ -23311,7 +23524,10 @@
   "cc423ba542c74378": "Reload",
   "148cf2b3cf1dc68a": "Clipboard API is unavailable while copying the sign-in code.",
   "462408c0af7ee994": "Failed to copy the sign-in code to the clipboard.",
+<<<<<<< HEAD
   "b9c52595a28114dd": "Could not install.",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "9b69b797e414b981": [
     "Could not start sign-in to ",
     [
@@ -23319,7 +23535,10 @@
     ],
     "."
   ],
+<<<<<<< HEAD
   "c870f332717d2183": "Could not sign in. Try again.",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "4591b4cd227d043e": "Installed · up next",
   "0275eb1124b6ad4a": "Up next",
   "8eacea665a81477b": "Not set up",
@@ -23358,6 +23577,10 @@
       "agent"
     ]
   ],
+<<<<<<< HEAD
+=======
+  "c870f332717d2183": "Could not sign in. Try again.",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "8301f8ff80b05204": "Could not open the sign-in page. Copy the link and open it in your browser.",
   "fca4fee455eb9f83": [
     "Installed · ",
@@ -23372,6 +23595,10 @@
       "agent"
     ]
   ],
+<<<<<<< HEAD
+=======
+  "b9c52595a28114dd": "Could not install.",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "3cb18bcc0f51cfd2": "Starting the official installer…",
   "fafa2027faa4bc6f": "Installs with the official installer.",
   "1f9bc880de61009e": "Install",
@@ -23388,18 +23615,30 @@
   "30e0e6c6c14637ab": "Sign-in stopped.",
   "1dc0940634d324a9": "Getting the sign-in page ready…",
   "7b87ecd5d1497d56": "the sign-in page",
+<<<<<<< HEAD
   "32f61b4fa30d9d3e": [
     "Sign in at ",
     [
       "host"
     ]
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "e960190b2d7ffefd": [
     [
       "host"
     ],
     " opened"
   ],
+<<<<<<< HEAD
+=======
+  "32f61b4fa30d9d3e": [
+    "Sign in at ",
+    [
+      "host"
+    ]
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "f1163af4ee00a757": [
     "Finish signing in at ",
     [
@@ -24929,6 +25168,7 @@
     " is in its own worktree, with a thread open on it."
   ],
   "8c5f332ff347a550": "Checkout ready",
+<<<<<<< HEAD
   "34bb5bc6948a02bf": [
     "Could not load ",
     [
@@ -24942,6 +25182,8 @@
     ],
     " activity"
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "1517e82329a0bdd1": [
     "Delete branch ",
     [
@@ -27068,6 +27310,10 @@
     ],
     "' was added."
   ],
+<<<<<<< HEAD
+=======
+  "df0b1926f0b24578": "Add provider",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c269e209043238c5": "Show more",
   "f26ff5861e819ae9": "More providers",
   "b52d5696e3dd83ca": "Enter manually",
@@ -28776,7 +29022,10 @@
   "9296fad97c2a6585": "detected",
   "aa32886149a65e0e": "default",
   "9eb4c2de6252d332": "Icon",
+<<<<<<< HEAD
   "d26940b4c84bc412": "Could not pair directly",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "95634e58e3d06733": [
     "Remove ",
     [
@@ -28802,7 +29051,10 @@
     ", preferred first"
   ],
   "e0714695efb14842": "found automatically",
+<<<<<<< HEAD
   "7277ba8fdbec9bf4": "paired directly",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "e61af87abfb993fc": [
     "Reorder ",
     [
@@ -30411,6 +30663,7 @@
   "ef17f1556922239b": "Notifications are unavailable in this browser. Sound only is still available.",
   "9ee6f063bf6f5ed6": "Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.",
   "492e983fffbd2d95": "Thread notifications",
+<<<<<<< HEAD
   "09b131a81b2a523b": "Couldn’t start signing in with OpenRouter. Try again.",
   "02157f2744ed96c4": "OpenRouter didn’t accept this sign-in. Sign in again.",
   "293d38ac52586556": "Couldn’t reach OpenRouter. Try again.",
@@ -30421,6 +30674,8 @@
   "fa06965dfd9ea0d0": "Sign in with OpenRouter",
   "afbadb4e8f9cf280": "Finish signing in on OpenRouter, then come back here.",
   "394673f8222519ae": "or paste an API key",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "6fecb28c9edcca49": [
     "The license manifest request failed with status ",
     [
@@ -30474,6 +30729,7 @@
   "dfabc4c20ab78d41": "No licenses match that search.",
   "a6f0345697704afa": "Loading open-source notices…",
   "b52370a0dcac31a2": "Replay panel animation preview",
+<<<<<<< HEAD
   "fb3fb5a9925e5d75": "Could not save pipelines.json",
   "4ede561fdac6da18": "pipelines.json saved",
   "fb71430ed7bc01e6": [
@@ -30525,6 +30781,8 @@
   "6db9d84e612c31c1": "Revert",
   "a36c546f930bd744": "Start from an example",
   "e1bd3c6ca2792c6d": "Save to all connected machines",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "1ecf552066a9867c": [
     "Send ",
     [
@@ -31275,6 +31533,10 @@
     ],
     " provider settings to default"
   ],
+<<<<<<< HEAD
+=======
+  "1a0c999db1e9896a": "Add provider",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "5f4280344b1853ea": "Refresh provider status",
   "2aa206bd0360e04e": [
     [
@@ -32022,6 +32284,7 @@
     " server"
   ],
   "7c16da895b8f6c2a": "Update",
+<<<<<<< HEAD
   "36fe056f9e13d36f": [
     "Unpin ",
     [
@@ -32034,6 +32297,8 @@
       "label"
     ]
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "b0c86b3130480d20": [
     "Switch off ",
     [
@@ -32158,6 +32423,32 @@
       "environments"
     ]
   ],
+<<<<<<< HEAD
+=======
+  "ee29435a561b86a5": "Not scheduled",
+  "91c0fe1419e4a850": "in under a minute",
+  "7137f6f0bd5b92f5": [
+    "in ",
+    [
+      "minutes"
+    ],
+    "m"
+  ],
+  "6a7f69bef2f46ade": [
+    "in ",
+    [
+      "hours"
+    ],
+    "h"
+  ],
+  "1f2255cd761b5a11": [
+    "in ",
+    [
+      "days"
+    ],
+    "d"
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c234d189cb320d47": "Never run",
   "fc52382a95ac165d": "Running",
   "5ff891d376a6312e": "Succeeded",
@@ -32218,7 +32509,10 @@
   "916cac37cfe13e64": "This cannot be undone.",
   "b0526919863fa87e": "Could not update scheduled task",
   "1c4e8f979f5fe1f0": "Listening",
+<<<<<<< HEAD
   "ee29435a561b86a5": "Not scheduled",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "9eef6c4b1c023fee": [
     "Enable ",
     [
@@ -33756,8 +34050,11 @@
   "d15cc7522e8d9637": "Manage on GitHub",
   "70a1cf200c5e035f": "Not authenticated",
   "4a9aafccd5a90045": "Status unknown",
+<<<<<<< HEAD
   "f297fd71c2225a7b": "parent branch guessing",
   "84edf27ba20224c9": "Guess the parent branch",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "00d2c8feec6306fc": [
     "Toggle ",
     [
@@ -34269,8 +34566,11 @@
   "b0d0aebadc521ed1": "Delete saved browser captures after this many days. Older capture links will no longer open.",
   "fe4208562792c313": "Delete old rotated logs",
   "8debac9c8e9cff47": "Delete inactive rotated log files after this many days. Current logs are kept.",
+<<<<<<< HEAD
   "8e73b883d41d4102": "Off",
 >>>>>>> c7b7828d6c (feat(server): relative worktree location resolves under the project root)
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "80d58a3fd4e4212a": "Project",
   "de770505be25f1ff": "Folder",
   "ada7b9a4d96959d2": "Thread",
@@ -34441,6 +34741,10 @@
     ]
   ],
   "62ed9af1f3e53073": "Save and continue",
+<<<<<<< HEAD
+=======
+  "a08041ce01ad26cd": "Search models",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "9ad488fdfbc6d6b0": [
     "Couldn't load ",
     [
@@ -35325,6 +35629,7 @@
   "79bd76f73cb78738": [
     "Add a word or phrase to the ",
     [
+<<<<<<< HEAD
       "label"
     ]
   ],
@@ -35334,6 +35639,72 @@
       "term"
     ]
   ],
+=======
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " language"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " languages"
+        ]
+      }
+    ]
+  ],
+  "382b5d1725db7488": [
+    [
+      "name"
+    ],
+    " download progress"
+  ],
+  "43585b71a2f6edd2": "Verifying download…",
+  "f3df412f1662e110": [
+    [
+      "percent"
+    ],
+    "% downloaded"
+  ],
+  "635dac88b4f0e978": [
+    "Cancel ",
+    [
+      "name"
+    ],
+    " download"
+  ],
+  "0387aace40c65bee": [
+    "Stop using your ",
+    [
+      "name"
+    ],
+    " file; the file stays on disk"
+  ],
+  "d810ec7c6078968a": [
+    "Delete ",
+    [
+      "name"
+    ]
+  ],
+  "07eef13e9bd59a25": "Add words, separated by commas",
+  "79bd76f73cb78738": [
+    "Add a word or phrase to the ",
+    [
+      "label"
+    ]
+  ],
+  "77c7740b0f77268b": [
+    "Alias for ",
+    [
+      "term"
+    ]
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "17cac761b50ad02a": "Misspelling",
   "3ea184a9c11fcf12": [
     "Add an alias for ",
@@ -35384,6 +35755,10 @@
   "8b1eae2b2d097c84": "Could not change when the model unloads",
   "7093490e3e3d7f13": "Most accurate",
   "b0666712d61dddd1": "Fastest",
+<<<<<<< HEAD
+=======
+  "4d8e39af5dac3ee2": "All languages",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "49948e775d2c43a0": [
     "This environment can’t transcribe audio: ",
     [
@@ -35398,6 +35773,30 @@
     ],
     ", not your hardware. Select languages for balanced recommendations."
   ],
+<<<<<<< HEAD
+=======
+  "09239b357ef4f844": [
+    "Filter by language: ",
+    [
+      "languagesLabel"
+    ]
+  ],
+  "8718916fbebbc891": "Search languages",
+  "77dce8bc4cb85009": "Browse models by language",
+  "ef01f3dbff322a51": [
+    "Sort and filter models: ",
+    [
+      "sort"
+    ],
+    ", downloaded only"
+  ],
+  "4b3d0128311d3d2f": [
+    "Sort and filter models: ",
+    [
+      "sort"
+    ]
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "23604cafef636979": [
     "Most accurate in ",
     [
@@ -35818,7 +36217,17 @@
   "a13bf104e9658b64": "Connect the selected checkouts, or update their environments, to reset this override.",
   "ccbf9b85953438d9": "Connect the environments to reset these overrides.",
   "bb07d11abf370eed": "Background policy details",
+<<<<<<< HEAD
   "a52dd0c3a39be0ec": "Reset ${{ title }} to default",
+=======
+  "0a8e9faa011e7f80": [
+    "Reset ",
+    [
+      "title"
+    ],
+    " to default"
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c0b6755ebd063022": "Reset override to default",
   "e84e6c201ab89df1": "Reset to inherited value",
   "61cc04f9d44b2843": "Managed by ${{ organization: managedBy }}.",
@@ -35829,7 +36238,16 @@
   "3e5dfaef8d5cc08a": "Overridden for this project",
   "d8e7674da43f3186": "Inherited from the repository's t3.json",
   "c4477849dc0359c1": "Inherited from environment",
+<<<<<<< HEAD
   "b724c96df4454f08": "Inherited from ${{ environment: inheritedFrom }}",
+=======
+  "84fa83b8efce4497": [
+    "Inherited from ",
+    [
+      "environment"
+    ]
+  ],
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c57cf74f4032f4ac": "Set on the environment",
   "ddc3377ea8cd893d": "Built-in default",
   "1ae0f59f32d82ff4": "Reset to default",
@@ -36290,6 +36708,10 @@
     ],
     " is low on memory"
   ],
+<<<<<<< HEAD
+=======
+  "73c1c19ec2b2398d": "Almost out of disk space",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "ac73cf5a2fe2e009": [
     [
       "name"
@@ -36349,7 +36771,10 @@
       "name"
     ]
   ],
+<<<<<<< HEAD
   "fff4e0dabbb7668d": "New thread in group",
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "e63f39d2dec63ede": "Unpin group",
   "9f574222c0dc9b59": "Pin group",
   "d13b02f1d40e3334": "Reopen group",
@@ -36358,9 +36783,37 @@
   "4f6d4b853f5e7adc": "Snooze group",
   "9061c9db0c7c9863": "Rename group",
   "67f766e89d72d0c8": "Ungroup threads",
+<<<<<<< HEAD
   "fb3e47fd490abb12": "Clear thread search",
   "864ca44018ff0359": "Clear search history",
   "49ce1e8cf3bcd7a3": "New thread in current project: Shift+click",
+=======
+  "fff4e0dabbb7668d": "New thread in group",
+  "3054a3b9fe618eeb": [
+    "In group ",
+    [
+      "name"
+    ]
+  ],
+  "689aaab6a2ebc383": [
+    "New thread (",
+    [
+      "shortcut"
+    ],
+    ")"
+  ],
+  "ec7b0cdfbad3781b": "Recent searches",
+  "864ca44018ff0359": "Clear search history",
+  "fb3e47fd490abb12": "Clear thread search",
+  "dc86c8aff6df73a3": [
+    "New thread in current project: Shift+click (",
+    [
+      "shortcut"
+    ],
+    ")"
+  ],
+  "632c589328065f7f": "New thread in current project: Shift+click",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "0470729a34dd357e": [
     "Using ",
     [
@@ -37404,25 +37857,67 @@
   "4a026afae5f2ff86": "Nothing to reset right now.",
   "31f9b9adac633168": "No reset credit left.",
   "24b652dda26e8062": "That credit was already redeemed.",
+<<<<<<< HEAD
   "e0baa87d79ec7ed5": [
+=======
+  "db30cb90467b0d08": [
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
     [
       "label"
     ],
     ": ",
     [
+<<<<<<< HEAD
       "used"
     ],
     "% used, ",
+=======
+      "remaining"
+    ],
+    "% left, ",
     [
       "resetsIn"
     ]
   ],
-  "cdf3d054142d3cdc": [
+  "2e9a6585b67178ab": [
     [
       "label"
     ],
     ": ",
     [
+      "remaining"
+    ],
+    "% left"
+  ],
+  "c87fc6747c147890": [
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "remaining"
+    ],
+    "% left, ",
+    [
+      "timeLeft"
+    ],
+    "% of the window left, ",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+    [
+      "resetsIn"
+    ]
+  ],
+<<<<<<< HEAD
+  "cdf3d054142d3cdc": [
+=======
+  "d5f8adfb2413e4cc": [
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+    [
+      "label"
+    ],
+    ": ",
+    [
+<<<<<<< HEAD
       "used"
     ],
     "% used, ",
@@ -37443,11 +37938,17 @@
       "used"
     ],
     "% used, ",
+=======
+      "remaining"
+    ],
+    "% left, ",
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
     [
       "timeLeft"
     ],
     "% of the window left"
   ],
+<<<<<<< HEAD
   "db30cb90467b0d08": [
     [
       "label"
@@ -37512,6 +38013,8 @@
     ],
     "% of the window left"
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "6977df3fb154ad9c": [
     [
       "remaining"
@@ -37560,12 +38063,15 @@
   "b542cf2e60ab1a0a": "Left",
   "d842db45f35ec58e": "Resets",
   "e686e0ac1986b577": "Even pace",
+<<<<<<< HEAD
   "4817dcff4ca87b3a": [
     [
       "elapsed"
     ],
     "% used by now"
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "9915572f1f5d2fac": [
     [
       "timeLeft"
@@ -37581,6 +38087,7 @@
     "% of pool"
   ],
   "1d276746d73a51bd": "Using reset credit…",
+<<<<<<< HEAD
   "aaece382549a115a": [
     [
       "name"
@@ -37591,6 +38098,8 @@
     ],
     "% used"
   ],
+=======
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "06ec0d8964fa64d8": [
     [
       "name"
@@ -38872,5 +39381,1197 @@
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
   "f105ebba00bd4f07": "Could not start a review guide",
+<<<<<<< HEAD
   "636bd8a40cf879c5": "Inherits"
+=======
+  "60b223a4ed49fb07": "This machine's key changed. Refresh and compare the code again.",
+  "93cd1976850fed52": [
+    "Relay rejected the machine request (",
+    [
+      "reason"
+    ],
+    ")."
+  ],
+  "2bd26446508bc312": "This machine request no longer exists.",
+  "c68e969fff89a16e": "This machine request was already handled.",
+  "6fc38d4f0413a5d5": "Too many machines are waiting for this address.",
+  "ee5ae0984a30bebf": "Loading machine requests timed out.",
+  "d9496b9763a7f3b3": "Adding the machine timed out.",
+  "54466884913fc9fd": "Rejecting the machine timed out.",
+  "3fee85a44fb6e14e": "Could not load machine requests.",
+  "56aab9a5adf8bd92": "Could not load machine requests:",
+  "64d07c90396d11ae": "Could not add the machine.",
+  "d94081fe7365f85b": "Could not add the machine:",
+  "a91876ba6f77c9da": "Could not reject the machine.",
+  "9d4f6d521e23b390": "Could not reject the machine:",
+  "92ec6fee3f2afee1": "Sign in to T3 Connect before adding or rejecting a machine.",
+  "f86e7e678621647e": "Could not add machine",
+  "8b883c038d6b98a6": "Could not reject machine",
+  "d87189f4efe88d9a": "Try again in a moment.",
+  "cd54512f1e4f9f95": "Machines waiting to join",
+  "d0f0ffdbc8828415": [
+    "Reported: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", T3 Code",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "e68641b96cc3941d": [
+    "Seen from ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b8993e80e33c44b6": [
+    "Requested ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b8cdfff5c128f754": "Reject",
+  "826346d0d6895dd7": "Add machine",
+  "60886391b6fa0380": "This request's key does not match. Reject it.",
+  "53d86c6c1d6bd54c": "Add it only if the machine shows this code.",
+  "ed5a32eddd489a9d": "Waiting for the machine to connect",
+  "90dc1a10c5f91071": [
+    "Could not list pinned targets: ",
+    [
+      "cause"
+    ]
+  ],
+  "a76c815f75905b7c": [
+    "Could not set connection pinned: ",
+    [
+      "cause"
+    ]
+  ],
+  "2738331b829934c0": "Could not pin environment",
+  "97f8c83ea826b655": "Could not unpin environment",
+  "fd9d8d170c75cbb5": "Failed to pin the environment.",
+  "4836930a469c8a9c": "Failed to unpin the environment.",
+  "70cf445fcddd0a13": "Unpin",
+  "a0264063c718257f": "Pin",
+  "3f48a92617b7e6ce": "Pinned",
+  "f505b62311ba6476": "Other environments",
+  "36fe056f9e13d36f": [
+    "Unpin ",
+    [
+      "label"
+    ]
+  ],
+  "b71568956ab7ff02": [
+    "Pin ",
+    [
+      "label"
+    ]
+  ],
+  "4b3c32488aeb6888": [
+    "This device's session on ",
+    [
+      "host"
+    ],
+    " expired"
+  ],
+  "4f999b756625e3c9": [
+    "This device's access to ",
+    [
+      "host"
+    ],
+    " was revoked"
+  ],
+  "2c0262f6931c8c4d": [
+    "T3 Code on ",
+    [
+      "host"
+    ],
+    " did not receive this device's sign-in"
+  ],
+  "96b19540d3b0d48b": "T3 Connect rejected this device's sign-in proof",
+  "133b5b6c6db541b9": [
+    "T3 Code on ",
+    [
+      "host"
+    ],
+    " rejected this device's sign-in proof"
+  ],
+  "99764ff16fb386f2": [
+    "This device does not have permission to access ",
+    [
+      "host"
+    ]
+  ],
+  "f121312ffb55e385": [
+    "This device's session on ",
+    [
+      "host"
+    ],
+    " expired. Retry, or sign out of T3 Connect and sign in again."
+  ],
+  "296de0abdaad2844": [
+    "This device's session on ",
+    [
+      "host"
+    ],
+    " expired. Pair it again with a new pairing link from ",
+    [
+      "host"
+    ],
+    "."
+  ],
+  "055014fc8f5555d6": [
+    "This device's access to ",
+    [
+      "host"
+    ],
+    " was revoked. Retry, or approve this device again on ",
+    [
+      "host"
+    ],
+    "."
+  ],
+  "f74bda2f439dc17e": [
+    "This device's access to ",
+    [
+      "host"
+    ],
+    " was revoked. Pair it again with a new pairing link from ",
+    [
+      "host"
+    ],
+    "."
+  ],
+  "16c7db717f07a9cc": [
+    "Check whether a reverse proxy in front of ",
+    [
+      "host"
+    ],
+    " is stripping the Authorization header, or pair this device again with a new pairing link from ",
+    [
+      "host"
+    ],
+    "."
+  ],
+  "2e7dc4607c528a79": "Retry. If it keeps failing, sign out of T3 Connect and sign in again.",
+  "f6b8265f592c9ff9": [
+    "Retry. If it keeps failing, check any proxy between this device and ",
+    [
+      "host"
+    ],
+    ", or pair this device again."
+  ],
+  "cfce15ec99663778": [
+    "This device's sign-in to ",
+    [
+      "host"
+    ],
+    " does not grant the required access. Retry, or sign out of T3 Connect and sign in again."
+  ],
+  "be9c037310085460": [
+    "This device's sign-in to ",
+    [
+      "host"
+    ],
+    " does not grant the required access. Pair it again with a pairing link from ",
+    [
+      "host"
+    ],
+    " that grants the needed permissions."
+  ],
+  "a424fe10a4cfed9d": [
+    "T3 Code on ",
+    [
+      "host"
+    ],
+    " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
+  ],
+  "57b997ea239b01eb": "The environment did not receive credentials for this request.",
+  "4e35f20768655e8d": "The environment session has expired.",
+  "3db2fe8775c0c11c": "The environment session was revoked.",
+  "dfed99393c514126": "This environment session has expired. Refresh the page or pair this device again.",
+  "e86e515f1ecc08b7": "This environment session was revoked. Pair this device again to restore access.",
+  "34bb5bc6948a02bf": [
+    "Could not load ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " activity"
+  ],
+  "6e3c8364346c2462": [
+    "Almost out of disk space · ",
+    [
+      "free"
+    ],
+    " free"
+  ],
+  "dc7dde9e5aa8c55e": "Agents fail once the disk is full. Free space or remove unused worktrees.",
+  "58a95270c996a4c9": [
+    "Running low on disk space · ",
+    [
+      "free"
+    ],
+    " free"
+  ],
+  "db135655b9ec1f23": [
+    [
+      "percent"
+    ],
+    "% used · 1 disk · ",
+    [
+      "name"
+    ]
+  ],
+  "378baf0052fef265": [
+    [
+      "free"
+    ],
+    " free across ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " disk"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " disks"
+        ]
+      }
+    ]
+  ],
+  "0ac46648469c172c": [
+    [
+      "used"
+    ],
+    " / ",
+    [
+      "total"
+    ],
+    " used (",
+    [
+      "percent"
+    ],
+    "%)"
+  ],
+  "dad537d19fd2b20d": [
+    [
+      "free"
+    ],
+    " free of ",
+    [
+      "total"
+    ]
+  ],
+  "5e392fe6184a9cfd": [
+    [
+      "percent"
+    ],
+    "% used"
+  ],
+  "41301931ddd142c7": [
+    [
+      "used"
+    ],
+    " of ",
+    [
+      "total"
+    ],
+    " used, ",
+    [
+      "free"
+    ],
+    " free"
+  ],
+  "8c4d63afc3ec27fc": "Running low on disk space",
+  "efe351f7ec99eea8": "Could not read this response.",
+  "15dd6ee655517763": "Could not resume speech.",
+  "f6b33f6c6ccc404d": "Selection actions",
+  "a64fc1719e73c34e": "Read from here",
+  "96596a9c1cf43dcc": "Could not read aloud",
+  "a5f0bcfda41e0b8c": "Resume reading",
+  "945aec5c9eb93728": "Pause reading",
+  "da71f3e542e592d1": "Preparing to read",
+  "1651b2b4470b3502": "Reading aloud",
+  "ee5965c6551e270b": "Jump to current",
+  "3156457de567e2e3": "Read-aloud speed",
+  "88e63f144acff25e": "Stop reading",
+  "912fdb97fe4427d7": "Cancel speech generation",
+  "09b131a81b2a523b": "Couldn’t start signing in with OpenRouter. Try again.",
+  "02157f2744ed96c4": "OpenRouter didn’t accept this sign-in. Sign in again.",
+  "293d38ac52586556": "Couldn’t reach OpenRouter. Try again.",
+  "e395a22746810e5d": "This OpenRouter sign-in expired. Sign in again.",
+  "f4abbd30baa9742f": "OpenRouter didn’t accept this code. Sign in again.",
+  "3b93e2367d454a12": "Code from OpenRouter",
+  "efe494823426a7f9": "Sign in again",
+  "fa06965dfd9ea0d0": "Sign in with OpenRouter",
+  "afbadb4e8f9cf280": "Finish signing in on OpenRouter, then come back here.",
+  "394673f8222519ae": "or paste an API key",
+  "06b1ecea7b15828d": [
+    "Read replies aloud with ",
+    [
+      "name"
+    ],
+    "?"
+  ],
+  "bee4ec4cd3cfddf7": "Updating the key keeps read aloud on.",
+  "d714166664a03cf0": [
+    "Everyone using ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " for dictation or read aloud on",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " ",
+    "will lose access."
+  ],
+  "6a2aa7285096e11d": [
+    "Replies you play are sent to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " through",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    ", which bills its API key. The key is shared with dictation."
+  ],
+  "82c3fa468dc6423c": [
+    "Connect to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to continue."
+  ],
+  "b0900f4938210634": "API key",
+  "d36051f565e7adbe": "Could not download the model. Check the environment’s connection and disk space.",
+  "0a75e07822f0a9dc": "Could not change the model. Try again.",
+  "71c234bec79ffadf": "Word timing",
+  "3c7e71927fd34fac": "Follows each spoken word exactly and starts reading right at the word you pick. Without it, the highlight is estimated. The model is for non-commercial use only.",
+  "6824eba4ad58e35a": "Cancel word timing download",
+  "6914a3bab90407f8": "Delete the word timing model",
+  "28b12cbfd2d8ff59": [
+    "Download ",
+    [
+      "size"
+    ]
+  ],
+  "5980af7915ca477f": "No speech model file was found at that path.",
+  "7cf85962765685ae": "Downloaded once to the selected environment, which reads replies without the text leaving it.",
+  "5022f68899d7f68b": "Search speech models",
+  "a895ce2cca36dcc5": "Read-aloud models",
+  "885e0aee8c35a656": "Could not load speech models. Check the selected environment and provider configuration.",
+  "261386581f512a13": "Speech provider",
+  "9ed2e7d282523c0e": [
+    [
+      "environment"
+    ],
+    " has no ",
+    [
+      "company"
+    ],
+    " API key. Add one with the key button."
+  ],
+  "effc8d20d853fff8": [
+    "This environment has no ",
+    [
+      "company"
+    ],
+    " API key. Add one with the key button."
+  ],
+  "281d3070965b1ad3": "Read completed replies with the play button beside Copy. Hosted providers receive the response text through the selected environment; a local model runs on it.",
+  "6245b7bc0bbe2c25": "Read-aloud provider",
+  "16686b85fec51704": "System voices",
+  "dae732e30148d98c": "Off",
+  "d5d3f2346f187a20": "Manage read-aloud key",
+  "b4ce3aedbbaf7da7": "Model",
+  "22ad648f364e866c": [
+    "The ",
+    [
+      "company"
+    ],
+    " model that reads replies aloud."
+  ],
+  "46358e5ef2c56554": "Read-aloud model",
+  "19e2a9ff13a49122": "Voice",
+  "eebf4c72cea52c81": "An empty value uses the provider’s default voice.",
+  "3a00471c7a24c9ca": "Default",
+  "191adbb054026bc0": "Read-aloud voice",
+  "97f5396b2104de65": "Search voices",
+  "95392c8b9041ca83": "Default voice",
+  "b971c34c2a6001c1": "Speed",
+  "b406fdff78ca6204": "Playback speed.",
+  "06159fe223ae0433": "Skip code blocks",
+  "8e581086faee8a75": "Read the prose and inline identifiers without narrating fenced code blocks.",
+  "a7ed9f047a895afc": "Skip code blocks when reading",
+  "c4bc14284dfb850e": "Preview",
+  "327315889483ee44": "Play a short sample using the selected speech provider.",
+  "184c28e16922152d": "This is T3 Code. Your agent’s response is ready to read aloud.",
+  "95be9183d2878d55": "Stop preview",
+  "92d17671e6a4dff8": "Play preview",
+  "3b7e02db063aee0c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        "via",
+        " ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
+  "26aafec418058787": "On this device",
+  "6793112a0a873441": "Manage key",
+  "172bd168010e1783": "No speech model matches.",
+  "15cf1e5f6faf65ee": "No voice matches.",
+  "466fedece1f482ae": "Model",
+  "b04d07a7e53f477b": "The OpenRouter model that transcribes your dictation.",
+  "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback",
+  "9cbfb8fc9be6b579": [
+    "Watching pull requests ",
+    [
+      "references"
+    ]
+  ],
+  "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment.",
+  "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
+  "3706b4712aa54731": "Connect to this environment before pairing directly.",
+  "19ec7f443ee94399": "Update T3 Code on this environment to pair directly.",
+  "2f27f3ecb9bf8c15": [
+    "The environment could not issue a pairing code: ",
+    [
+      "cause"
+    ]
+  ],
+  "fdf05ae83a79abfe": "This environment is no longer saved.",
+  "515cd49a93147b17": "This device could not sign the pairing request.",
+  "1ed563e1ec14a8ef": "Pair this address so it keeps working without T3 Connect. The host lists this device under Sharing & access.",
+  "621b9cb6cfa5b290": "Pair directly",
+  "4d46008614db6682": "Connect to this environment through T3 Connect before pairing directly.",
+  "392aee0f679754d8": "You signed out of T3 Connect while pairing.",
+  "7277ba8fdbec9bf4": "paired directly",
+  "cae9a2562d292fb2": "Removed when you sign out of T3 Connect or switch accounts.",
+  "d26940b4c84bc412": "Could not pair directly",
+  "cf60d69dc03bf548": "This route changed or was removed while pairing.",
+  "7fb949a3145125c8": "Pairing…",
+  "d1f5354a78226035": "This thread is in its own window",
+  "8f854df0cff4fba4": "Bring back here",
+  "42b160509203f90d": "Show window",
+  "4e4aef4304d3d46b": "Return to main window",
+  "fdce7a834dd0dc4e": "Pop out into window",
+  "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
+  "d5955ff43dc976f4": "Thread pop-out windows",
+  "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
+  "1157f537c401b4c1": "Show subagents",
+  "812a2837be6f89a7": "This thread has no subagents yet.",
+  "af78759c2937cec5": "No subagents in this thread yet.",
+  "9a471246c0b75e69": "Subagents",
+  "87c43dba480dd8e0": "Watch and open subagents running for this thread.",
+  "37369a29116b293b": "Back to subagents",
+  "8d085c9ed0273724": "Stop entire workflow",
+  "e7f34f4a3a1ad8ad": "Stop subagent",
+  "06dea1c0b1c820eb": "Open subagents in panel",
+  "ab3eb29c2afd79f9": "Needs input",
+  "bb587c71ad619254": "Could not load subagents",
+  "56a3cb02e961194c": "No subagents yet",
+  "1108860eb12b1a2c": "Open subagents, pull requests, and changes panels proactively",
+  "5343a6d5a58c9fee": "Open active subagents and linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.",
+  "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion",
+  "c3a48b9bbe9004ae": "Show usage consumed",
+  "3c6389b97a0c96f7": "Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.",
+  "c63e9a5eafa16acb": "usage limits bars direction used remaining quota percent",
+  "8df7cab528d61531": "used",
+  "e0baa87d79ec7ed5": [
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "used"
+    ],
+    "% used, ",
+    [
+      "resetsIn"
+    ]
+  ],
+  "ce5c14971ba74aae": [
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "used"
+    ],
+    "% used"
+  ],
+  "cdf3d054142d3cdc": [
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "used"
+    ],
+    "% used, ",
+    [
+      "timeLeft"
+    ],
+    "% of the window left, ",
+    [
+      "resetsIn"
+    ]
+  ],
+  "10751469b037b920": [
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "used"
+    ],
+    "% used, ",
+    [
+      "timeLeft"
+    ],
+    "% of the window left"
+  ],
+  "1ce8ed8a85af072d": [
+    [
+      "used"
+    ],
+    "% used · ",
+    [
+      "timeLeft"
+    ],
+    "% of the window left"
+  ],
+  "aaece382549a115a": [
+    [
+      "name"
+    ],
+    ": ",
+    [
+      "used"
+    ],
+    "% used"
+  ],
+  "ca834f7ebabb9f37": [
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "used"
+    ],
+    "% used across ",
+    [
+      "accounts"
+    ],
+    " accounts"
+  ],
+  "39b83a62239554fc": "Reset usage limit bar direction to default",
+  "1d28859f957f9a4b": "Used",
+  "4817dcff4ca87b3a": [
+    [
+      "elapsed"
+    ],
+    "% used by now"
+  ],
+  "462923364881e9ec": "Open pull requests and changes panels proactively",
+  "ac6e0ccffc526b89": "Open linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.",
+  "3e887183b5762f70": "proactive automatically open diff pull request pr right panel agent completion",
+  "4069c89c8ac5070d": "Show how full this thread's context window is",
+  "19b58960375d4ed7": "Last request",
+  "d909e6fa48a76946": "Last turn",
+  "7f2b13fc89bb3425": [
+    "Last turn (#",
+    [
+      "turn"
+    ],
+    ")"
+  ],
+  "c2254d7eddf469ff": "Name a pipeline: /pipeline <id> <task>",
+  "dd5df3cf7c6c2c81": [
+    "There is no pipeline \"",
+    [
+      "id"
+    ],
+    "\" in pipelines.json."
+  ],
+  "97cca0fe76bf0213": [
+    "Add the task after the pipeline: /pipeline ",
+    [
+      "id"
+    ],
+    " '<task>'"
+  ],
+  "f6ec13f29bd77ac6": [
+    "Diagram ",
+    [
+      "arg0"
+    ]
+  ],
+  "c9e02348e7473be7": "L{startLine} to L{endLine}",
+  "c89cc05530635d58": "Turn in progress",
+  "76651e978b5627b7": "Stop the turn or wait for it to finish before switching the worktree.",
+  "31dd9b8bd4791f58": "Create new ref \"",
+  "c05939f02fcb26ca": "\"",
+  "d504523f065b1ae2": "Failed to recreate worktree",
+  "d79be5fc1fd1bc24": "Failed to move thread to the project folder",
+  "70ce6d15f2c29c19": [
+    "Recreate worktree on ",
+    [
+      "branch"
+    ]
+  ],
+  "2f958f3ce819c29f": "Recreate worktree",
+  "2f11a5b3b85ccd02": "Worktree missing",
+  "8e527006eaa88e0c": "no longer exists.",
+  "62da8660256dd015": "Continue in project folder",
+  "410578c70e2eb3c2": "No context usage reported for this thread yet",
+  "4c44b3387b645081": "Compact",
+  "63750f36c55c749a": "This thread's workspace folder is missing",
+  "2b0c600a89b5727a": "Choose a project before compacting",
+  "238d3300cf35c7ab": "Compaction is unavailable for this provider",
+  "d8af9ef5b1e4d98d": "Compacting is unavailable right now",
+  "6a7213fd8f86df6a": "Dock panel in main window",
+  "c4d19ddf015658b6": "Open panel in separate window",
+  "67e3c201ffcdf3e5": [
+    "Start ",
+    [
+      "arg0"
+    ]
+  ],
+  "fde9025c0906e37b": "Run pipeline stage…",
+  "a5bc3f357dacfc3c": "Start pipeline…",
+  "30cfb4875e1e5b7a": "Pipelines",
+  "09f3cf1b00280ef4": "Leave pipeline",
+  "fee3a6f9562ecf82": "Open pipelines.json",
+  "ed5bb4702bbc3196": "Created pipelines.json",
+  "e8284e068ed95100": "It starts with an example pipeline. Saving the file reloads it.",
+  "8e35e48079c12eea": "Close find in diff",
+  "d4085228c8d14956": "Find in diff",
+  "51472885fabbd766": "Couldn't expand unchanged lines",
+  "4987766702f7db6b": "Branched from",
+  "c45f3575b96824b0": "Up to date with",
+  "971de8a08e4ca4c2": "Show removed lines",
+  "840b226610af7835": "Collapse removed lines",
+  "cf34912e93365fbc": "Hide changes and files",
+  "f48e8c19582157e8": "Show changes and files",
+  "647d0f1fcd176e83": "Loading files…",
+  "ae999fdedb5860cb": "No changed files.",
+  "519ec66932ac6e85": "Commit",
+  "30b492844f20651f": "This preview exceeds the size limit. Changes shown are incomplete.",
+  "b7cc70bc28486096": "Unable to open pipelines.json",
+  "8a3b6e7725defade": "Invalid pipelines configuration",
+  "fc753fbb2df724f1": "Open pipelines.json",
+  "3e50ce606364c935": "The browser blocked the panel window",
+  "83eba9559e7c53b4": "Allow pop-ups for this site to move the panel into its own window.",
+  "9a71510fecec2f75": "works in the main window",
+  "2335d6f52bdeccfa": "Dock the panel to use this tab.",
+  "34b8bdbfac01d0fa": "Dock in main window",
+  "5b79eaa7f68c554c": "Open ",
+  "1037cbcd52b11afa": "Run stage",
+  "392af72a04702461": "Start pipeline",
+  "9070399dc04d7799": [
+    "Could not save the thread's ",
+    [
+      "arg0"
+    ],
+    " stage"
+  ],
+  "98fd4513fcd31476": "Could not leave the pipeline",
+  "486ed94d848b8fe3": "Could not switch the pipeline's automation mode",
+  "4e26cc57e42e878e": "Wait for the current turn to end",
+  "637aa9e876eb420d": "The server refuses a stage while a turn runs.",
+  "3bc1d1c7deb5125b": "Context usage",
+  "ebf956b15ffeb4be": "Dismiss context usage",
+  "dc603f5047028d44": "Context window usage",
+  "2f05db04cf099059": "Used",
+  "1c76a42eece0e4f4": "Context window {usedPercentage} used",
+  "167029ca31ac4c41": [
+    "Context window ",
+    [
+      "arg0"
+    ],
+    " tokens used"
+  ],
+  "b732cd7f92f30f56": "Context Window",
+  "20ead14b9cbf54ea": "Total processed",
+  "bb131215712faa48": "Compact context",
+  "68ffe81d2bdf7ef5": [
+    "Compacts automatically at about ",
+    [
+      "arg0"
+    ],
+    " tokens."
+  ],
+  "b10f4c366abbaa70": [
+    "Context for ",
+    [
+      "arg0"
+    ],
+    " compacts automatically when needed."
+  ],
+  "6a0ee18b62283437": [
+    "Comment on ",
+    [
+      "selectedLabel"
+    ],
+    " and send it to the chat…"
+  ],
+  "1551d30392707c7d": "Send to chat",
+  "0ade1fc0a12edf17": "Diagram; click a node, edge or subgraph to comment on it",
+  "0fcc05398ff702ba": "Unable to render diagram: ",
+  "4689c87f037ade38": [
+    "Show panel window (",
+    [
+      "shortcut"
+    ],
+    ")"
+  ],
+  "3ef81a01a6d3fc7e": "Show panel window",
+  "10a45d54cc33133e": "Questions cannot be jumped to yet",
+  "bf3caac043a810a5": "Pipeline not started",
+  "88a0bf697ec1e72e": "Automation is per thread",
+  "0b135e213a215137": "Run /pipeline-automation in a thread that is in a pipeline.",
+  "c0777795601a806d": "Not in a pipeline",
+  "4b52061613d4a3c1": "Start one first: /pipeline <id> <task>",
+  "884fe1fab2bc9a15": "Pipeline automation: {automation}",
+  "7cd852f77311cd18": "This thread's pipeline now runs {automation}.",
+  "2a4ff19624f9b87b": "Set this thread's pipeline mode: /pipeline-automation auto|manual (or true|false)",
+  "0e45d0d385371395": "pipelines.json no longer has this pipeline.",
+  "b19b03f10b202f72": "pipelines.json no longer has this stage.",
+  "88a95ee271f75f57": "Waiting: {detail}",
+  "ad19821596bd251c": "Stage {position} of {total}",
+  "baf0b3f6acd39f9e": "Pipeline actions",
+  "f6108edf33ab9122": "Finish",
+  "fe3042be8d2317e7": "Next: ",
+  "e36c845edb5e6279": "Run another stage",
+  "2917024e65c131d0": "Automation: ",
+  "700e4355d3adf5f2": "(switch to ",
+  "4a80c0f5deed2eea": ")",
+  "7fa845deb803a91c": "Leave pipeline",
+  "6032701fad6e42eb": "Dropped an invalid review comment",
+  "8a6c632694847433": [
+    [
+      "arg0"
+    ],
+    " failed validation and was removed from this message."
+  ],
+  "3221101c38c16210": "Path copied",
+  "53b151b2af7b7dd6": "Change comparison target. Currently {displayRef}",
+  "5d83142182cb4ab6": [
+    "Use remote version of ",
+    [
+      "arg0"
+    ]
+  ],
+  "8483a29f54430a23": "Remote",
+  "a2dea02fddef1750": "Merge of",
+  "7974314a8f53c841": "Parent",
+  "cc5ef87e5e153630": "Date",
+  "a92cfa7758ed9b38": "Committer",
+  "c430588457d23ecd": "Not pushed",
+  "d700efc19ca0efbd": [
+    " · ",
+    [
+      "arg0"
+    ],
+    " not pushed"
+  ],
+  "9b8416cab497912d": "Hide files",
+  "bc5e609e39863e3a": "Show files",
+  "58a56cb3f0905132": "Show more",
+  "2c3d7d9314fb4cd4": "This branch",
+  "2a9a7df0a7f88190": "Show all changes on this branch",
+  "d81d3c7bb06941ba": "Working tree",
+  "10f761b6bf75c2c5": "Clean",
+  "5b7a10450b9b39b8": "No results",
+  "204fc75d31832b8b": "Clear recent searches",
+  "187dbbb3e844e30e": [
+    "Show diagrams (",
+    [
+      "diagramCount"
+    ],
+    ")"
+  ],
+  "8dcb038bf3f51a04": "Comment on {rangeLabel} and send it to the chat…",
+  "32ad6b9868508897": "Comment",
+  "98615eef0825f394": "Diagram ",
+  "c1774ce47872ea94": "of ",
+  "c56c6fc0d8a94ed5": "in",
+  "ddcca390c89fa9d6": [
+    "PR #",
+    [
+      "arg0"
+    ],
+    " review"
+  ],
+  "a4b97ba967cad278": "Animate the titles of sidebar threads waiting on you: finished and unseen, needing input, or failed.",
+  "ab7bb50fbbafe453": "attention highlight",
+  "659310ffb60e7bf6": "Attention highlight",
+  "f18fde431c3ec93c": "Right Panel: Next Tab",
+  "8c117b4e86e97e74": "Right Panel: Previous Tab",
+  "fb3fb5a9925e5d75": "Could not save pipelines.json",
+  "4ede561fdac6da18": "pipelines.json saved",
+  "fb71430ed7bc01e6": [
+    "Replace your unsaved changes with the pipelines.json from ",
+    [
+      "arg0"
+    ],
+    "?"
+  ],
+  "53de745543d45ab7": [
+    "Could not read pipelines.json from ",
+    [
+      "arg0"
+    ]
+  ],
+  "3a6ab273a3d2edf7": [
+    [
+      "arg0"
+    ],
+    " has no pipelines.json yet"
+  ],
+  "8d7be1718e183c59": [
+    "Copied from ",
+    [
+      "arg0"
+    ]
+  ],
+  "ba120f06a420a527": "Read it over, then Save.",
+  "eef4d6aa43d35a63": "Could not create pipelines.json",
+  "d5571b8895b2b149": "{ \"pipelines\": [ … ] }",
+  "9cd37b95819666fd": [
+    "Stages sent one after another into a single thread. This is pipelines.json on ",
+    [
+      "machine"
+    ],
+    "; saved changes apply right away."
+  ],
+  "a0fd727a1479181d": "Reconnect {machine} to edit its pipelines.",
+  "2879075945e9ebcc": "Loading pipelines.json…",
+  "c00931ad13d2cda3": "pipelines.json changed on the server since you opened it.",
+  "41eee8cd97ff7948": "Load server version",
+  "c3efcb7958d35246": "Save anyway",
+  "6db9d84e612c31c1": "Revert",
+  "a36c546f930bd744": "Start from an example",
+  "e1bd3c6ca2792c6d": "Save to all connected machines",
+  "d05bb27c9e7c1c80": "Thread's model",
+  "4a301a092765d4ae": "Top left",
+  "20b1b94f4783fb26": "Top right",
+  "cd56eb61a13ec7e4": "Bottom left",
+  "15bfee822270ac80": "Bottom right",
+  "42b8c5170cf04ca8": "Fold finished turns",
+  "aa80c8dc867a6598": "Choose the corner of the window where notifications and other toasts appear.",
+  "bdf5c82298e5356e": "Reset notification position to default",
+  "c06848b47484179f": "Notification position",
+  "9a8b1864c0fb9745": [
+    [
+      "label"
+    ],
+    " (default)"
+  ],
+  "b9adb96258749100": "In the stacked layout, fold each run of removed lines into a bar and show more surrounding code.",
+  "19ef153db2a2da69": "Reset collapse removed lines to default",
+  "113252c8a6940a60": "Hide the tool calls and commands of a finished turn behind a \"Worked for\" row above its reply.",
+  "a50b7c09d8ff3f61": "Reset fold finished turns to default",
+  "f297fd71c2225a7b": "parent branch guessing",
+  "84edf27ba20224c9": "Guess the parent branch",
+  "6d725e1b1bf5eb83": "When a branch has no recorded parent, compare it to the closest other branch instead of the default branch. Applies to the Diff panel's branch changes and commit list.",
+  "cabd8a3de13ec801": "Any local files",
+  "4d6851557ad60082": "Uncommitted changes",
+  "768b9a26068535b1": "Edited tracked files",
+  "80efb3b748eec039": [
+    [
+      "counts"
+    ],
+    " on every machine"
+  ],
+  "76479074d8049575": "Folder where new worktrees are created: an absolute path on any drive, such as D:\\worktrees or ~/worktrees, or a relative subfolder of each project's root, such as .claude/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.",
+  "d8db23c37e3b4683": "Reset worktree location to default",
+  "06488e13efb35ebc": "Worktree location",
+  "95e2dbc011342486": [
+    "Decrease ",
+    [
+      "label"
+    ]
+  ],
+  "d3f2820b22c3cd5c": [
+    [
+      "label"
+    ],
+    " in days"
+  ],
+  "878dfa56ffa95ed2": [
+    "Increase ",
+    [
+      "label"
+    ]
+  ],
+  "643ce90b70e3e880": "Worktrees",
+  "6b24800eb19dce6d": "Rotated logs",
+  "d2ec244eb75fd586": "Browser artifacts",
+  "13e7faef464f6529": [
+    [
+      "omitted",
+      "plural",
+      {
+        "one": [
+          [
+            "environment"
+          ],
+          ": ",
+          [
+            "count"
+          ],
+          " more result."
+        ],
+        "other": [
+          [
+            "environment"
+          ],
+          ": ",
+          [
+            "count"
+          ],
+          " more results."
+        ]
+      }
+    ]
+  ],
+  "6281b40ab653c771": [
+    [
+      "removed"
+    ],
+    " removed, ",
+    [
+      "kept"
+    ],
+    " kept, ",
+    [
+      "failed"
+    ],
+    " failed"
+  ],
+  "4892f236ea587340": [
+    [
+      "removed"
+    ],
+    " removed, ",
+    [
+      "kept"
+    ],
+    " kept"
+  ],
+  "a34c210fdd0ac8e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Last run ",
+          [
+            "when"
+          ],
+          ". ",
+          [
+            "bytes"
+          ],
+          " recovered. ",
+          [
+            "count"
+          ],
+          " item couldn't be removed."
+        ],
+        "other": [
+          "Last run ",
+          [
+            "when"
+          ],
+          ". ",
+          [
+            "bytes"
+          ],
+          " recovered. ",
+          [
+            "count"
+          ],
+          " items couldn't be removed."
+        ]
+      }
+    ]
+  ],
+  "25e962f28e8be4fb": [
+    "Last run ",
+    [
+      "when"
+    ],
+    ". ",
+    [
+      "bytes"
+    ],
+    " recovered."
+  ],
+  "04c843c8b869cb4d": "Could not load the last run.",
+  "1225c4b6cfbd1c9c": "Loading last run…",
+  "6614c00a9291c96a": "Cleanup hasn't run yet.",
+  "85d436536bd80295": [
+    "Cleanup failed on ",
+    [
+      "label"
+    ]
+  ],
+  "f6c8a58623c3a00c": [
+    "Could not run cleanup on ",
+    [
+      "label"
+    ]
+  ],
+  "9672487a555c8e95": "Cleanup",
+  "412ef0a0a8c7d228": "Turn on a cleanup rule to use this.",
+  "78b926809086135f": "Deleting…",
+  "13d078f8b571281a": "Delete now",
+  "658e08b27c9e0eeb": "Last run",
+  "4b2f52e1b5de48cb": "Update the selected environments to use storage cleanup, or choose a machine that supports it.",
+  "322ac4ef68a717f0": "Mixed across selected machines",
+  "5fbcb53641bf6fa4": "Update the selected machines to configure project worktree cleanup.",
+  "ad35914203cbbcf8": "Automatic worktree cleanup",
+  "a086e2c3cf2cb8b4": "Keep this project's worktrees until you delete them manually.",
+  "aefb897336d83a00": "Use these rules for this project.",
+  "4b79ca149209a529": "Use each machine's worktree cleanup settings.",
+  "7d8ffe2859155d11": "Custom",
+  "152b32038c047f5d": "Delete worktrees with deleted threads",
+  "b56e53355a6f79d5": "Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.",
+  "cc60f718e80871cf": "Delete merged worktrees",
+  "a13c935d29f2427f": "Remove worktrees whose pull request is merged and whose commits are included in the default branch.",
+  "bea353d916b41c16": "Delete inactive worktrees",
+  "637c45d691822ab4": "Remove worktrees after their threads have been inactive for this many days. Branches and thread history are kept.",
+  "7050cd507ede0fab": "Delete settled worktrees",
+  "9ecd713745bf4623": "Offline machines will not get this setting",
+  "3d0e295b86d9e213": "Remove worktrees this many days after their thread settles. Set 0 days to remove them at the next cleanup. Branches and thread history are kept.",
+  "4b1741f3c194a123": "Delete unchanged worktrees",
+  "c05ccb338ab7c6a5": "Remove worktrees with no commits beyond the default branch.",
+  "3a8efe91af5691da": "Includes ignored files, except node_modules.",
+  "57b6da999c6ba69d": "Deletes untracked and ignored files, including .env.",
+  "1076a32182269155": "Keeps edits and untracked files. Deletes ignored files, including .env.",
+  "574584b1cd0a6a88": "Keep worktrees with local changes",
+  "4c9d23857ae8ff93": "Artifacts and logs",
+  "e065d797ff57c64b": "Delete old browser artifacts",
+  "bd4222786f070821": "Delete saved browser captures after this many days. Older capture links will no longer open.",
+  "2c7c50c2fa083703": "Delete old rotated logs",
+  "9b4cb2120752a649": "Delete inactive rotated log files after this many days. Current logs are kept.",
+  "4b155ec368397cd9": "Implementation",
+  "a14a82ae09c77c1f": "Delegated tasks that write or change code.",
+  "c88e416e195a76ea": "Research",
+  "6635cb9de99c119d": "Delegated tasks that investigate code or docs to answer a question.",
+  "80eea8bf570080ab": "Review",
+  "edc3e478ea4b1b3c": "Delegated tasks that review a change.",
+  "32f47ed89434ad8f": "Design",
+  "b70d2f471f4bd503": "Delegated tasks that plan an approach or an interface.",
+  "7c699d5107a979b1": "Delegated tasks that write or run tests.",
+  "50f1f5d800359c38": "Delegated tasks the agent gives no role.",
+  "827caf5846bbaf5e": "Subagent models",
+  "e7875cee95c467e6": "While any role has a model, agents' built-in subagent tools are turned off on Claude, Cursor, OpenCode, Codex and Pi, so delegation goes through T3 Code.",
+  "afc994c167aa70de": "{label} subagent model not saved",
+  "eb99bb6157c106fe": [
+    [
+      "arg0"
+    ],
+    " subagent model"
+  ],
+  "3cc60c6fdfbb4030": "{label} subagent model",
+  "1466b705473eb7c5": [
+    "Use a separate ",
+    [
+      "arg0"
+    ],
+    " subagent model"
+  ],
+  "c7bcadc1276d8a4f": "Saved to all connected machines",
+  "93ea5157cb3ecda1": "Not saved everywhere",
+  "1d2607bae3ac3cf7": [
+    "{landedLine}. Not saved: ",
+    [
+      "arg1"
+    ],
+    "."
+  ],
+  "80cdfc690708d0a2": "No pipelines defined.",
+  "242913e5d3b45175": [
+    "{ready}, ",
+    [
+      "arg1"
+    ],
+    " (a pipeline with a problem is skipped)"
+  ],
+  "a52dd0c3a39be0ec": "Reset ${{ title }} to default",
+  "61cc04f9d44b2843": "Managed by ${{ organization: managedBy }}.",
+  "b724c96df4454f08": "Inherited from ${{ environment: inheritedFrom }}",
+  "e74f8a3039e0d8e2": "Keep until dismissed",
+  "3598897b069f7cf3": "Show while in background",
+  "f73e7548bc0804dc": "Include the open thread",
+  "014b3a59f2a11659": "Implementation subagent model",
+  "c344d84d234be6c4": "Research subagent model",
+  "bad9fdac027572b0": "Review subagent model",
+  "e5db054a26a05160": "Design subagent model",
+  "4d8e3cf9591ae245": "Test subagent model",
+  "94258c7082d0cdef": "General subagent model",
+  "c4664e872a13bbbb": "Filter threads by environment",
+  "2c837ecb16fa7f23": "Shown",
+  "7929f030d5ef0bef": "Hidden",
+  "283495eb5bc78bc2": " · show all with {allShortcutLabel}",
+  "3eacf88075e91c09": " · show only this with {shortcutLabel}",
+  "13a33477114c2b7e": " · Shift+click to add or remove",
+  "49ce1e8cf3bcd7a3": "New thread in current project: Shift+click"
+>>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
 }

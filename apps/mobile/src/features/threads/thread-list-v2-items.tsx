@@ -2653,6 +2653,9 @@ export function threadRowItemNode(
       return <View className="flex-1" />;
     case "terminals":
       return null;
+    // The list carries no pipeline state; the item stays hidden here.
+    case "pipelineStage":
+      return null;
   }
 }
 
