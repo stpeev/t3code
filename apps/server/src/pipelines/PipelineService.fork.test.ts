@@ -95,6 +95,8 @@ interface FakeThread {
   activeRunId: string | null;
   pendingRuntimeRequest: object | null;
   deletedAt: string | null;
+  /** A turn sent by someone other than the server, waiting behind the running one. */
+  queuedHumanTurn: boolean;
 }
 
 const makeThread = (): FakeThread => ({
@@ -102,6 +104,7 @@ const makeThread = (): FakeThread => ({
   activeRunId: null,
   pendingRuntimeRequest: null,
   deletedAt: null,
+  queuedHumanTurn: false,
 });
 
 const layerConfig = () =>
@@ -137,6 +140,7 @@ const withService = <A, E, R>(
           Effect.sync(() =>
             thread === null ? null : ({ ...thread, projectId: ProjectId.make("p") } as never),
           ),
+        hasQueuedHumanTurn: () => Effect.sync(() => thread?.queuedHumanTurn === true),
         sendToThread: (input) =>
           Effect.sync(() => {
             sent.push(input);
@@ -510,6 +514,123 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
       }),
     ).pipe(Effect.provide(layerConfig())),
   );
+
+  it.effect("an auto pipeline waits for a queued turn of yours instead of advancing", () => {
+    const thread = makeThread();
+    return withService(thread, (service, sent, publish) => {
+      const ending = (text: string) =>
+        publish({
+          type: "message.updated",
+          threadId,
+          payload: { threadId, role: "assistant", streaming: false, text },
+        } as never).pipe(
+          Effect.andThen(
+            publish({
+              type: "run.updated",
+              threadId,
+              payload: { status: "completed" },
+            } as never),
+          ),
+        );
+      return Effect.gen(function* () {
+        yield* service.startStage({
+          pipelineId: autoFlow,
+          stageId: stepA,
+          commandId: CommandId.make("command:step-a"),
+          threadId,
+          expected: null,
+          creationSource: "web",
+        });
+        assert.lengthOf(sent, 1);
+
+        // Step B's prompt would land behind your turn, and your turn decides what happens next.
+        thread.queuedHumanTurn = true;
+        yield* ending("done with A.\nPIPELINE: DONE");
+        // Either outcome ends the wait, so a regression fails on the assertion below, not a timeout.
+        const settled = yield* service.subscribe.pipe(
+          Stream.filter((snapshot) => {
+            const state = snapshot.threads[0];
+            return state?.status === "waiting_input" || state?.stageId === stepB;
+          }),
+          Stream.runHead,
+        );
+
+        assert.lengthOf(sent, 1);
+        const waited = Option.getOrThrow(settled).threads[0];
+        assert.equal(waited?.status, "waiting_input");
+        assert.equal(waited?.stageId, stepA);
+        assert.ok((waited?.detail ?? "").includes("Step B"));
+
+        // They used their turn to pause, so their reason is what the thread now waits on.
+        thread.queuedHumanTurn = false;
+        yield* ending("stopping here.\nPIPELINE: WAITING: paused at your request");
+        const paused = yield* service.subscribe.pipe(
+          Stream.filter((snapshot) =>
+            (snapshot.threads[0]?.detail ?? "").includes("paused at your request"),
+          ),
+          Stream.runHead,
+        );
+        const atPause = Option.getOrThrow(paused).threads[0];
+        assert.equal(atPause?.stageId, stepA);
+        assert.equal(atPause?.status, "waiting_input");
+
+        // Their answer ends with DONE, so the stage moves on.
+        yield* ending("carrying on.\nPIPELINE: DONE");
+        yield* service.subscribe.pipe(
+          Stream.filter((snapshot) => snapshot.threads[0]?.stageId === stepB),
+          Stream.runHead,
+        );
+        assert.lengthOf(sent, 2);
+        assert.ok((sent[1]?.text ?? "").includes("Do B"));
+      });
+    }).pipe(Effect.provide(layerConfig()));
+  });
+
+  it.effect("a queued turn of yours also holds the idle continuation", () => {
+    const thread = makeThread();
+    thread.queuedHumanTurn = true;
+    return withService(thread, (service, sent, publish, takeSent) =>
+      Effect.gen(function* () {
+        yield* service.startStage({
+          pipelineId: goal,
+          stageId: work,
+          commandId: CommandId.make("command:work"),
+          threadId,
+          expected: null,
+          creationSource: "web",
+        });
+        yield* takeSent;
+        yield* publish({
+          type: "message.updated",
+          threadId,
+          payload: {
+            threadId,
+            role: "assistant",
+            streaming: false,
+            text: "still working on it",
+          },
+        } as never);
+        yield* publish({
+          type: "run.updated",
+          threadId,
+          payload: { status: "completed" },
+        } as never);
+        // A nudge arriving first ends the race, so a regression fails on the assertion, not a timeout.
+        const parked = service.subscribe.pipe(
+          Stream.filter((snapshot) => snapshot.threads[0]?.status === "waiting_input"),
+          Stream.runHead,
+          Effect.as("parked" as const),
+        );
+        const nudged = takeSent.pipe(Effect.as("nudged" as const));
+        assert.equal(yield* Effect.race(parked, nudged), "parked");
+
+        assert.lengthOf(sent, 1);
+        const states = yield* savedStages(service);
+        assert.equal(states[0]?.continuations, 0);
+        assert.equal(states[0]?.detail, "No PIPELINE: verdict line in the final reply.");
+      }),
+    ).pipe(Effect.provide(layerConfig()));
+  });
 
   it.effect("a WAITING verdict's reason lands in the waiting detail", () =>
     withService(makeThread(), (service, sent, publish) =>
