@@ -203,7 +203,10 @@ it("hides and restores an environment's threads and drafts from the project pick
   await expect.element(draft).toBeInTheDocument();
   await expect.element(remoteThread).toBeInTheDocument();
   await screen.getByRole("combobox", { name: "Projects", exact: true }).click();
-  await page.getByRole("button", { name: "All environments" }).click();
+  await page
+    .getByRole("dialog", { name: "Projects" })
+    .getByRole("button", { name: "All environments" })
+    .click();
   await page.getByRole("checkbox", { name: "Studio" }).click();
   await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
   await expect.element(remoteThread).not.toBeInTheDocument();
@@ -1154,7 +1157,7 @@ describe("sidebar thread card layout", () => {
         top: ["projectIcon", "title", "time"],
         middle: [],
         bottom: ["branch", "spacer", "pullRequest", "agents"],
-        hidden: ["projectName", "terminals", "issues"],
+        hidden: ["projectName", "terminals", "issues", "pipelineStage"],
         keep: ["middle", "bottom"],
       },
       heights: [58, 58, 58, 58, 58],
@@ -1175,6 +1178,7 @@ describe("sidebar thread card layout", () => {
           "subagents",
           "pullRequest",
           "issues",
+          "pipelineStage",
         ],
         keep: ["middle", "bottom"],
       },
