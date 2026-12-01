@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EnvironmentId,
@@ -207,22 +208,79 @@ const makeTestRelay = Effect.fnUntraced(function* (
         secretReads.push(name);
       }).pipe(Effect.andThen(baseSecrets.get(name))),
   });
+  const unused = () => Effect.die("Unexpected test dependency call");
   const currentShell = yield* Ref.make<OrchestrationV2ThreadShell | null>(shell());
   const shellReads: ThreadId[] = [];
   const catchUp = { activitySnapshotReads: 0 };
-  const threads: AgentAwarenessRelay.AgentAwarenessSource["threads"] = {
-    getAgentAwarenessSnapshot: (threadId) =>
-      threadId === undefined
-        ? Effect.sync(() => {
-            catchUp.activitySnapshotReads += 1;
-            return { threads: options.catchUpThreads ?? [] };
-          })
-        : Effect.sync(() => shellReads.push(threadId)).pipe(
-            Effect.andThen(options.readShell?.(threadId) ?? Ref.get(currentShell)),
-            Effect.map((thread) => ({ threads: thread === null ? [] : [thread] })),
-          ),
-    streamDomainEvents: options.domainEvents ?? Stream.empty,
-  };
+  const threads: AgentAwarenessRelay.AgentAwarenessSource["threads"] =
+    ThreadManagementService.ThreadManagementService.of({
+      getThreadShell: unused,
+      hasUnreadSteer: unused,
+      steerQueuedRun: unused,
+      hasQueuedHumanTurn: unused,
+      getShellSnapshot: unused,
+      getAgentAwarenessSnapshot: (threadId) =>
+        threadId === undefined
+          ? Effect.sync(() => {
+              catchUp.activitySnapshotReads += 1;
+              return { threads: options.catchUpThreads ?? [] };
+            })
+          : Effect.sync(() => shellReads.push(threadId)).pipe(
+              Effect.andThen(options.readShell?.(threadId) ?? Ref.get(currentShell)),
+              Effect.map((thread) => ({ threads: thread === null ? [] : [thread] })),
+            ),
+      listActiveSubagentThreadIds: unused,
+      listAppOwnedChildThreadIds: unused,
+      findAppOwnedTaskThreadId: unused,
+      countThreads: unused,
+      listActiveShellIndex: () => Effect.succeed([]),
+      listOlderSettledThreads: unused,
+      readShellSnapshot: unused,
+      getThreadTitles: unused,
+      getThreadLinkMetadata: unused,
+      ensureLegacyTranscript: unused,
+      dispatch: unused,
+      searchThread: () => Effect.die("unused"),
+      searchThreadStream: () => Stream.empty,
+      getThreadHistoryPage: () => Effect.die("unused"),
+      getTimelinePage: () => Effect.die("Unused timeline read"),
+      getMessageCount: () => Effect.die("unused message count"),
+      getRunCount: () => Effect.die("unused run count"),
+      getMessagesById: () => Effect.die("unused messages by id"),
+      getTurnItem: () => Effect.die("unused turn item read"),
+      getThreadRecords: () => Effect.die("unused record read"),
+      getWorkspaceMoveBlocker: unused,
+      hasUnsettledCheckpointCapture: unused,
+      awaitActiveSteerDelivery: unused,
+      getThreadProjection: unused,
+      getCheckpointContext: unused,
+      getThreadSnapshot: unused,
+      getThreadTranscript: unused,
+      getThreadSnapshotWindow: unused,
+      getProjectThreadRecords: () => Effect.die("unused project record read"),
+      listProjectThreads: unused,
+      sendToThread: unused,
+      submitRunOutput: unused,
+      assertProviderInstanceEnabled: unused,
+      isProviderInstanceEnabledForProject: unused,
+      hasReceipt: unused,
+      waitForThread: unused,
+      settleAfterRun: unused,
+      settleThread: unused,
+      interruptThread: unused,
+      stopWorkflow: () => Effect.die("unused stopWorkflow"),
+      forceStopThread: () => Effect.die("unused forceStopThread"),
+      awaitBackgroundTasks: unused,
+      stopDelegatedTasks: unused,
+      getThreadEventSequence: unused,
+      recoverDelegatedTask: unused,
+      cancelDelegatedTask: unused,
+      delegatedTaskResultPending: unused,
+      streamStoredEvents: Stream.empty,
+      streamStoredEventsFrom: () => Stream.empty,
+      streamDomainEvents: options.domainEvents ?? Stream.empty,
+      streamDomainEventsFrom: () => Stream.empty,
+    });
   const publications: Array<{
     readonly url: string;
     readonly authorization: string | null;

@@ -350,6 +350,20 @@ const make = Effect.gen(function* () {
       });
       return;
     }
+    // A person's queued turn speaks first: its verdict decides whether this stage moves on.
+    if (yield* threadManagement.hasQueuedHumanTurn(state.threadId)) {
+      yield* save({
+        threadId: state.threadId,
+        pipelineId: state.pipelineId,
+        stageId: state.stageId,
+        input: state.input,
+        status: "waiting_input",
+        detail: `Your queued message runs first; "${next.name}" starts once it has.`,
+        history: state.history,
+        continuations: state.continuations,
+      });
+      return;
+    }
     yield* sendStage({
       pipelineId: pipeline.id,
       stage: next,
@@ -402,13 +416,23 @@ const make = Effect.gen(function* () {
     const now = DateTime.formatIso(yield* DateTime.now);
 
     // A later turn (the person's answer, a PR watch wake-up) resumes a waiting stage only by
-    // ending with a new DONE or FAILED.
-    if (
-      state.status === "waiting_input" &&
-      reading?.verdict !== "done" &&
-      reading?.verdict !== "failed"
-    ) {
-      return;
+    // ending with a new DONE or FAILED. Its own WAITING reason replaces the one it was waiting on.
+    if (state.status === "waiting_input") {
+      if (reading?.verdict === "waiting" && reading.detail !== "") {
+        yield* save({
+          threadId,
+          pipelineId: state.pipelineId,
+          stageId: state.stageId,
+          input: state.input,
+          status: "waiting_input",
+          detail: reading.detail,
+          history: state.history,
+          continuations: state.continuations,
+        });
+      }
+      if (reading?.verdict !== "done" && reading?.verdict !== "failed") {
+        return;
+      }
     }
 
     if (state.status === "verifying") {
@@ -542,11 +566,13 @@ const make = Effect.gen(function* () {
     if (reading?.verdict === "waiting" || reading === null) {
       // A quiet completed turn in an auto pipeline with continuation budget
       // left gets a "continue" turn (like a /goal's idle continuation); only
-      // WAITING or an exhausted budget stops for a person.
+      // WAITING or an exhausted budget stops for a person. A person's queued
+      // turn is the next thing to run either way, so don't nudge over it.
       const canContinue =
         reading === null &&
         runStatus === "completed" &&
-        state.continuations < (pipeline.maxContinuations ?? 0);
+        state.continuations < (pipeline.maxContinuations ?? 0) &&
+        !(yield* threadManagement.hasQueuedHumanTurn(threadId));
       if (canContinue) {
         const commandId = CommandId.make(`pipeline-continue:${SecureRandom.uuidV4Unsafe()}`);
         yield* threadManagement
