@@ -3,6 +3,10 @@
   "ee478f4526b4ca8f": "スレッド",
   "e059497cb4d3306a": [["machine"], " 上のスレッド"],
   "921d084f1108785b": "マシン",
+  "4069c89c8ac5070d": "Show how full this thread's context window is",
+  "19b58960375d4ed7": "Last request",
+  "d909e6fa48a76946": "Last turn",
+  "7f2b13fc89bb3425": ["Last turn (#", ["turn"], ")"],
   "246f4ced8ab2303e": "ベースブランチをフェッチ",
   "3086508951da85a5": "ファイルをチェックアウト",
   "fcf990eb937638a9": "サブモジュールを初期化",
@@ -300,6 +304,9 @@
   "ecc6d3027eee509d": "標準",
   "4d4fa2e9cff279f9": [["label"], " オン"],
   "c3ebf54d06929c29": [["label"], " オフ"],
+  "c2254d7eddf469ff": "Name a pipeline: /pipeline <id> <task>",
+  "dd5df3cf7c6c2c81": ["There is no pipeline \"", ["id"], "\" in pipelines.json."],
+  "97cca0fe76bf0213": ["Add the task after the pipeline: /pipeline ", ["id"], " '<task>'"],
   "a4656c0da1840e7b": [
     ["names"],
     " を使うには ",
@@ -2287,6 +2294,7 @@
   "f6ee86dff72ea9ff": "プロバイダー",
   "bbb06b41a032f146": "実行中のサブエージェント",
   "62d0b7045746d0a3": "時間とステータス",
+  "13ad3a7e72d0e655": "Pipeline stage",
   "064952735a6b1186": "スペーサー",
   "df4fdf30955a7955": "キャッシュの期限切れ前に圧縮しています…",
   "01072a167f10eb08": "圧縮しています…",
@@ -7270,6 +7278,7 @@
   "e5303c69b96c06dc": "変更を確認",
   "d06b4f34bb41ab30": "PR のリンクまたはスレッドをコピー",
   "ee6c5844f9bfa854": "ゲストと共有",
+  "37217296b2d03faf": "Move to project…",
   "338147cdb95ab166": "別のマシンで続ける",
   "4e5476e3ca5fb3ab": ["新しいスレッド · ", ["environment"]],
   "f101ed3586e8039c": "コマンドパレットを閉じる",
@@ -7312,6 +7321,7 @@
   "b7dc7d87177ab427": "プロジェクトは作成されましたが、まだこのデバイスに届いていません。接続が追いつくとプロジェクト一覧に表示されます。",
   "f547f83be0bbe900": "最初のコミットなしで作成されました",
   "9311d191093f2b50": [["provider"], " のリポジトリを作成できませんでした"],
+  "3b89afbe41e33667": "Folder path",
   "ea5758af01cd62b9": "プロジェクトを追加する前に、環境を起動または再接続してください。",
   "e0d8f72e5eb2c0a9": [["provider"], " のリポジトリ"],
   "50202720d8a9c7b6": "リモート URL からクローン",
@@ -7335,6 +7345,9 @@
   "47d6ff1f1ce9259b": "プロジェクトを作成",
   "773b27e0db18f18e": "既存のプロジェクトを追加",
   "ba013365eeb16a3c": "フォルダーを開くか、リポジトリをクローン",
+  "a2b6a9bf7a33afb7": "Change project folder",
+  "e7bd97e7e42f893c": "Choose a workspace folder",
+  "39db243430e8a76e": "Use folder",
   "a0f6a0dbc5d114e1": "このデバイスに送信待ちのメッセージがあります。先に送信するか破棄してください。",
   "36ece9a6a959f73c": "クローンを開始できませんでした。",
   "314c0ce228e82d6e": "クローン先",
@@ -9887,6 +9900,9 @@
   "9202658afc17a39b": "スキルが見つかりません。",
   "4381c94345c4140e": "一致するコマンドはありません。",
   "3a850760ba5ca0fb": "結果はありません。",
+  "ebf956b15ffeb4be": "Dismiss context usage",
+  "eac9f8af319d1628": "Context usage",
+  "2f05db04cf099059": "Used",
   "eb14f029220a1981": "エラーを閉じる",
   "faa445c38ffaeb3f": "フィードバックの通知を閉じる",
   "134dda79db45a126": "ID をコピー",
@@ -10442,7 +10458,10 @@
   "2d70e3b344c65591": "会話を表示できませんでした",
   "84f4cf2931251360": "このリクエストを拒否するにはフィードバックを送信してください",
   "071b8c1c6ac06f60": "メッセージを送信して拒否し、エージェントに別の指示を出します",
+  "4cf9f622f256004d": "Workspace folder missing",
   "3931dd33281646aa": "タスクを開始しています…",
+  "bfccdcdf27902e5c": "No context usage yet",
+  "de4e130a22f45259": "This thread hasn't reported context usage yet.",
   "1e4799a24780496c": "プロンプトのリンクをコピー",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " トークン"],
   "a2195e7a986c1341": "送信待ち",
@@ -10799,6 +10818,16 @@
   ],
   "ad759f5617a56aad": "スレッドはまだ利用できません",
   "2a61b633ec5035a5": "エージェントはまだいません",
+  "16b4c53c12aac779": "Choose folder",
+  "73ec94623d406aa9": "Continue without project",
+  "82bae19370780d87": "Check again",
+  "498701a5b08b60f0": "Move thread to project",
+  "fcd156036dc2d6e9": "Could not change the workspace.",
+  "6984eaf8ef935d1e": "Move thread",
+  "0ee67c40e79362f8": "Workspace folder missing",
+  "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
+  "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
+  "6837963e9a802a65": "Current folder",
   "d78f456d2f703d4b": [["date"], " に再開します。"],
   "d9bd02973d2041d5": [["date"], " にリセットされました。"],
   "08dda9f2f412fd4b": [["date"], " にリセットされます。"],
@@ -11078,8 +11107,7 @@
   "2dc9aa6d357cd5bd": "キュー内のメッセージを削除",
   "34a59f5a86403a52": "スレッドをプロジェクトに変換できませんでした",
   "4dd0ee6dfdf759be": "モデルを切り替え",
-  "7622fc5f36567f48": "新しいサイドチャットで別の質問をする",
-  "fc03ea4f0b8998b7": "/side と同じ",
+  "b3b7e97416cacf3f": "Show context usage",
   "1569c234ac53787a": "新しいセッションを開始",
   "1dababaacd5f2de7": "このプロジェクトではプルリクエストを利用できません。",
   "4c363d865e9f082e": "プロジェクトを選択",
@@ -11893,18 +11921,19 @@
       "v": "v"
     }
   ],
-  "3cfe94b56a7f1e0a": "コミットする変更ファイルはありません。",
-  "32fc3d65c651252d": "操作の確認",
-  "536ceae8c288e98c": "確認",
-  "63a7449d504a9ef5": "デフォルトブランチで操作を実行しますか？",
-  "8194c737edcbe310": "続行方法を選んでください。",
-  "35c210355b70166d": "フィーチャーブランチを作成して続行",
+  "3cfe94b56a7f1e0a": "No changed files to commit.",
+  "32fc3d65c651252d": "Confirm action",
+  "536ceae8c288e98c": "Confirm",
+  "63a7449d504a9ef5": "Run action on default branch?",
+  "8194c737edcbe310": "Choose how to continue.",
+  "35c210355b70166d": "Feature branch & continue",
   "615c79bda1e1db07": [
     [
       "count",
       "plural",
       {
-        "other": [["count"], " 個のリポジトリワークツリー"]
+        "one": [["count"], " repository worktree"],
+        "other": [["count"], " repository worktrees"]
       }
     ]
   ],
@@ -11913,7 +11942,8 @@
       "count",
       "plural",
       {
-        "other": [["count"], " 件のコミットが先行"]
+        "one": [["count"], " commit ahead"],
+        "other": [["count"], " commits ahead"]
       }
     ]
   ],
@@ -11923,16 +11953,16 @@
       "select",
       {
         "cr": [
-          "変更リクエスト #",
+          "change request #",
           ["number"],
           " ",
           [
             "state",
             "select",
             {
-              "closed": "クローズ",
-              "merged": "マージ済み",
-              "open": "オープン",
+              "closed": "closed",
+              "merged": "merged",
+              "open": "open",
               "other": [["state"]]
             }
           ]
@@ -11945,9 +11975,9 @@
             "state",
             "select",
             {
-              "closed": "クローズ",
-              "merged": "マージ済み",
-              "open": "オープン",
+              "closed": "closed",
+              "merged": "merged",
+              "open": "open",
               "other": [["state"]]
             }
           ]
@@ -11960,9 +11990,9 @@
             "state",
             "select",
             {
-              "closed": "クローズ",
-              "merged": "マージ済み",
-              "open": "オープン",
+              "closed": "closed",
+              "merged": "merged",
+              "open": "open",
               "other": [["state"]]
             }
           ]
@@ -11970,37 +12000,38 @@
       }
     ]
   ],
-  "3099420f88f4a7bf": "最新の変更をプル",
+  "3099420f88f4a7bf": "Pull latest",
   "dbad2ceec7c05bac": [
     [
       "count",
       "plural",
       {
-        "other": ["アップストリームより ", ["count"], " 件のコミットが遅れています"]
+        "one": [["count"], " commit behind upstream"],
+        "other": [["count"], " commits behind upstream"]
       }
     ]
   ],
-  "7fc716a043339639": "ターンの差分を確認",
-  "4669773d3fc591ca": "変更、未コミットの編集、ターンの差分を確認",
-  "0951cf56cf62050c": "ブランチの切り替え・作成、またはワークツリーへの移動",
-  "bdb94d9f79978c6b": "ブランチとワークツリーを表示",
+  "7fc716a043339639": "Inspect turn diffs",
+  "4669773d3fc591ca": "Inspect changes, uncommitted edits, and turn diffs",
+  "0951cf56cf62050c": "Switch branch, create branch, or move to a worktree",
+  "bdb94d9f79978c6b": "View branches and worktrees",
   "c8bdf26aca4d8003": [
     [
       "term",
       "select",
       {
-        "cr": "URL または番号で変更リクエストを添付",
-        "mr": "URL または番号でマージリクエストを添付",
-        "other": "URL または番号でプルリクエストを添付"
+        "cr": "Attach a change request by URL or number",
+        "mr": "Attach a merge request by URL or number",
+        "other": "Attach a pull request by URL or number"
       }
     ]
   ],
-  "a8820c942835b549": "このスレッドから削除",
-  "91a95f78cd6ddb01": "リポジトリは引き続きプロジェクトで追跡されます",
-  "cd3933c4d1740135": "ワークツリー",
-  "7c0f0a7a9d297cfa": "リポジトリのステータスを更新",
-  "7972b771c0723991": "Git リポジトリではありません",
-  "807d91669205d59a": [["branch"], " · 変更なし"],
+  "a8820c942835b549": "Remove from this thread",
+  "91a95f78cd6ddb01": "The repository stays tracked by the project",
+  "cd3933c4d1740135": "Worktree",
+  "7c0f0a7a9d297cfa": "Refresh repository status",
+  "7972b771c0723991": "Not a Git repository",
+  "807d91669205d59a": [["branch"], " · Clean"],
   "208c7decf40ae86b": [
     ["branch"],
     " · ",
@@ -12008,7 +12039,8 @@
       "count",
       "plural",
       {
-        "other": [["count"], " 個のファイル"]
+        "one": [["count"], " file"],
+        "other": [["count"], " files"]
       }
     ],
     " · +",
@@ -12016,84 +12048,68 @@
     " −",
     ["deletions"]
   ],
-  "dc702d4d869058ac": [["name"], " を追加できませんでした"],
-  "649cf2b56d20bc6c": "このスレッドがリポジトリを変更すると、ここに表示されます。",
-  "712008dc3d24f18f": "このスレッドにはまだリポジトリのワークツリーがありません。",
-  "c40dd083ef2241c1": "表示を減らす",
-  "97979066245a093e": ["さらに ", ["count"], " 件表示"],
-  "969c326dfa29e816": "その他のリポジトリ…",
-  "81b1680c7d256484": [["name"], " のワークツリーを追加しています…"],
-  "391e76391af3a049": "追跡中のリポジトリをこのスレッドに追加",
-  "303cd42c8d9bc7e3": "追跡中のリポジトリのワークツリーを追加",
-  "562eeedc0de805fe": "他のリポジトリはありません",
-  "1d1e6fb25d47cdb5": "ブランチのステータスを読み込んでいます…",
-  "bb85590a7cccb3ff": "Git リポジトリではありません",
+  "dc702d4d869058ac": ["Could not add ", ["name"]],
+  "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
+  "712008dc3d24f18f": "This thread has no repository worktrees yet.",
+  "c40dd083ef2241c1": "Show fewer",
+  "97979066245a093e": ["Show ", ["count"], " more"],
+  "969c326dfa29e816": "Other repositories…",
+  "81b1680c7d256484": ["Adding a worktree of ", ["name"], "…"],
+  "391e76391af3a049": "Add a tracked repository to this thread",
+  "303cd42c8d9bc7e3": "Add a worktree of a tracked repository",
+  "562eeedc0de805fe": "No other repositories",
+  "1d1e6fb25d47cdb5": "Loading branch status…",
+  "bb85590a7cccb3ff": "Not a git repository",
   "667361f558d716a7": [
     [
       "term",
       "select",
       {
-        "cr": ["変更リクエスト #", ["number"], " オープン"],
-        "mr": ["MR #", ["number"], " オープン"],
-        "other": ["PR #", ["number"], " オープン"]
+        "cr": ["change request #", ["number"], " open"],
+        "mr": ["MR #", ["number"], " open"],
+        "other": ["PR #", ["number"], " open"]
       }
     ]
   ],
-  "e290137d462c8040": "いろはにほへと ちりぬるを わかよたれそ つねならむ",
-  "db6e935f737ae3c0": "メッセージ、ラベル、見出しはこのサイズに合わせて拡大縮小されます。",
-  "c6839141901ad51e": "ナビゲーション",
-  "f9881573052f2f43": "独立した作成ボタン付きのフローティングナビゲーション。",
-  "ca84d713416648b5": "標準の Android ナビゲーションバーとサイドレール。",
-  "5ca31f8a5e4fdd78": "コードと差分",
-  "e69cef7d18483f7d": "カスタムのフォントサイズ",
-  "ba5546045af86fc2": "フォントサイズ",
+  "e290137d462c8040": "The quick brown fox jumps over the lazy dog.",
+  "db6e935f737ae3c0": "Messages, labels, and headings scale with this size.",
+  "c6839141901ad51e": "Navigation",
+  "f9881573052f2f43": "Floating navigation with a separate compose button.",
+  "ca84d713416648b5": "Standard Android navigation bar and side rail.",
+  "5ca31f8a5e4fdd78": "Code & Diffs",
+  "e69cef7d18483f7d": "Custom font size",
+  "ba5546045af86fc2": "Font size",
   "0fd6203341cdd1b0": [["size"], " pt"],
-  "65ff4c2423e824b4": "改行",
-  "47918b4364fd4f57": "ターミナル",
-  "e6bbd3172ca966b4": "システム",
+  "65ff4c2423e824b4": "Word break",
+  "47918b4364fd4f57": "Terminal",
+  "e6bbd3172ca966b4": "System",
   "f2bd0a5c158efcdc": "DM Sans",
   "c62674929e46b540": "MesloLGS NF",
-  "91505e58f9c298f2": "Nerd Font のシンボルを含む",
-  "55aec29d7cfee3b8": "テキスト",
-  "32021d835fb856bd": "フォント",
-  "a7d79ed035f9a50a": "等幅フォント",
-  "742e09370bcf1022": "数式をレンダリング",
+  "91505e58f9c298f2": "Includes Nerd Font symbols",
+  "55aec29d7cfee3b8": "Text",
+  "32021d835fb856bd": "Font",
+  "a7d79ed035f9a50a": "Monospace font",
+  "742e09370bcf1022": "Render math",
   "bec46ffe0214885b": "Grove",
   "5c29fd4f1c06394c": "Ocean",
   "d25a9db990248157": "Ember",
   "bb794d9162d42d48": "Iris",
-  "80015361e96c9fa9": "システム",
-  "16f6b88e3730bacf": "ライト",
-  "72fcf8a60ce58eb4": "ダーク",
-  "9ff87c5ddac074d5": "ライトの外観のみを設定します",
-  "c27acfb3ef5aa68c": "ダークの外観のみを設定します",
-  "ac296deca15da9a3": [["theme"], " のライトテーマ"],
-  "6d2b4dd6d68b94fa": [["theme"], " のダークテーマ"],
-  "1ab119761e56e578": "ライトとダークの両方の外観を設定します",
-  "24acaf6376f08666": [["theme"], " テーマ"],
-  "fc81bc22e1922b68": [["mode"], " の外観"],
-  "07b88f0e514ec75b": "配色",
-  "8892e553d5365d77": "テーマ",
-  "74f2a3cac928b01b": "すべて表示",
-  "99143ca58211f28b": "成功したものを非表示",
-  "729aee320c60dae6": "すべて非表示",
+  "80015361e96c9fa9": "System",
+  "16f6b88e3730bacf": "Light",
+  "72fcf8a60ce58eb4": "Dark",
+  "9ff87c5ddac074d5": "Sets the light appearance only",
+  "c27acfb3ef5aa68c": "Sets the dark appearance only",
+  "ac296deca15da9a3": [["theme"], " light theme"],
+  "6d2b4dd6d68b94fa": [["theme"], " dark theme"],
+  "1ab119761e56e578": "Sets both light and dark appearances",
+  "24acaf6376f08666": [["theme"], " theme"],
+  "fc81bc22e1922b68": [["mode"], " appearance"],
+  "07b88f0e514ec75b": "Color scheme",
+  "8892e553d5365d77": "Themes",
+  "74f2a3cac928b01b": "Show all",
+  "99143ca58211f28b": "Hide successful",
+  "729aee320c60dae6": "Hide all",
   "85e05be6a9ae3c23": "Zen",
-  "9ef3a733ac26bb62": "チャット内のツール呼び出し",
-  "8d545d54c0a9e950": "エージェントが実行するコマンド、編集、検索を非表示にします。「成功したものを非表示」では失敗は表示されます。Zen では最終的な回答だけを表示します。承認、質問、エラーは常に表示されます。",
-  "37217296b2d03faf": "プロジェクトに移動…",
-  "3b89afbe41e33667": "フォルダーのパス",
-  "a2b6a9bf7a33afb7": "プロジェクトフォルダーを変更",
-  "e7bd97e7e42f893c": "作業フォルダーを選択",
-  "39db243430e8a76e": "このフォルダーを使用",
-  "4cf9f622f256004d": "作業フォルダーが見つかりません",
-  "16b4c53c12aac779": "フォルダーを選択",
-  "73ec94623d406aa9": "プロジェクトなしで続ける",
-  "82bae19370780d87": "再確認",
-  "498701a5b08b60f0": "スレッドをプロジェクトに移動",
-  "fcd156036dc2d6e9": "作業場所を変更できませんでした。",
-  "6984eaf8ef935d1e": "スレッドを移動",
-  "0ee67c40e79362f8": "作業フォルダーが見つかりません",
-  "2df76011417604dd": "このスレッドは空のフォルダーで続きます。会話履歴はここに残ります。",
-  "9ed416604a3e6a5f": "会話履歴はスレッドに残ります。ファイルは現在のフォルダーに残ります。",
-  "6837963e9a802a65": "現在のフォルダー"
+  "9ef3a733ac26bb62": "Tool calls in chat",
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
 }

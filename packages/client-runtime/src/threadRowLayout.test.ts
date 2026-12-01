@@ -22,7 +22,7 @@ describe("thread row lines", () => {
   const layout = resolveSidebarRowLayout({
     top: ["projectIcon", "projectName", "spacer"],
     middle: ["title"],
-    bottom: ["branch", "spacer", "agents"],
+    bottom: ["branch", "spacer", "agents", "pipelineStage"],
   });
   const resolve = (hasBranch: boolean, keepLines: ReadonlyArray<"middle" | "bottom"> = []) =>
     resolveSidebarRowLines({
@@ -151,6 +151,39 @@ describe("mobile thread row defaults", () => {
     const layout = resolveSidebarRowLayout({}, MOBILE_DEFAULT_STORED_LAYOUT);
     expect(ids(layout.top)).toEqual(["projectIcon", "title", "time"]);
     expect(storedSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)).toEqual({});
+  });
+
+  // The list carries no pipeline state, so the item would only add an empty shape to every card.
+  it("keeps the pipeline stage hidden", () => {
+    expect(ids(resolveSidebarRowLayout({}, MOBILE_DEFAULT_STORED_LAYOUT).hidden)).toContain(
+      "pipelineStage",
+    );
+  });
+});
+
+describe("pipeline stage item", () => {
+  it("sits after the title by default, where its chip drew before it became an item", () => {
+    expect(ids(resolveSidebarRowLayout({}).middle)).toEqual(["title", "pipelineStage"]);
+  });
+
+  it("reaches a layout saved before the item existed, on its default line", () => {
+    const layout = resolveSidebarRowLayout({ top: ["title"], bottom: ["environment"] });
+    expect(ids(layout.middle)).toEqual(["pipelineStage"]);
+  });
+
+  // A thread no pipeline runs has no stage, so a line holding only the stage folds away.
+  it("folds a line it alone fills when the thread runs no pipeline", () => {
+    const lines = resolveSidebarRowLines({
+      lines: {
+        top: [],
+        middle: [{ id: "title", form: null, key: "title" }],
+        bottom: [{ id: "pipelineStage", form: null, key: "pipelineStage" }],
+      },
+      titleLine: "middle",
+      keepLines: [],
+      hasContent: (token) => token.id === "title",
+    });
+    expect(lines.bottom).toBeNull();
   });
 });
 

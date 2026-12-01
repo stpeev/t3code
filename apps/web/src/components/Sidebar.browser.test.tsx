@@ -1067,7 +1067,7 @@ describe("sidebar thread card layout", () => {
         top: ["projectIcon", "title", "time"],
         middle: [],
         bottom: ["branch", "spacer", "pullRequest", "agents"],
-        hidden: ["projectName", "terminals", "issues"],
+        hidden: ["projectName", "terminals", "issues", "pipelineStage"],
         keep: ["middle", "bottom"],
       },
       heights: [58, 58, 58, 58, 58],
