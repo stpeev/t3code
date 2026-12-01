@@ -585,6 +585,11 @@ export interface OrchestratorV2Shape {
   readonly getThreadShell: (
     threadId: ThreadId,
   ) => Effect.Effect<OrchestrationV2ThreadShell | null, OrchestratorV2Error>;
+  /**
+   * Whether a turn the thread hasn't run yet was sent by a person or an agent rather than by the
+   * server itself, so a caller can let it speak first.
+   */
+  readonly hasQueuedHumanTurn: (threadId: ThreadId) => Effect.Effect<boolean, OrchestratorV2Error>;
   readonly findGuestShareThreadId: (
     shareId: GuestShareId,
   ) => Effect.Effect<ThreadId | null, OrchestratorV2Error>;
@@ -18577,6 +18582,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return projectionStore
         .getThreadShell(threadId)
         .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
+    }),
+    hasQueuedHumanTurn: Effect.fn("OrchestratorV2.hasQueuedHumanTurn")(function* (threadId) {
+      const projectionError = (cause: unknown) =>
+        new OrchestratorProjectionError({ threadId, cause });
+      const { runs } = yield* projectionStore
+        .getThreadRecords(threadId, ["runs"])
+        .pipe(Effect.mapError(projectionError));
+      const queuedMessageIds = runs
+        .filter((run) => run.status === "queued")
+        .map((run) => run.userMessageId);
+      if (queuedMessageIds.length === 0) return false;
+      const messages = yield* projectionStore
+        .getMessagesById(threadId, queuedMessageIds)
+        .pipe(Effect.mapError(projectionError));
+      // The server queues its own pipeline prompts and wakes the same way a person's turn is
+      // queued; only the ones it didn't write speak first.
+      return [...messages.values()].some(
+        (message) => message.role === "user" && message.creationSource !== "server",
+      );
     }),
     findGuestShareThreadId: Effect.fn("OrchestratorV2.findGuestShareThreadId")(function (shareId) {
       return projectionStore
