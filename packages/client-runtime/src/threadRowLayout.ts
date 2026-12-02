@@ -29,11 +29,11 @@ export const SIDEBAR_ROW_ITEMS = [
   // Only a thread a pipeline runs has one, so the item stays empty on the rest.
   {
     id: "pipelineStage",
-    label: msg("Pipeline stage", {
-      $context: "the step of a pipeline that runs one thread through several stages",
-    }),
+    label: msg({
+      context: "the step of a pipeline that runs one thread through several stages",
+    })`Pipeline stage`,
   },
-  { id: "spacer", label: msg("Spacer", { $context: "flexible empty space in a layout" }) },
+  { id: "spacer", label: msg({ context: "flexible empty space in a layout" })`Spacer` },
 ] as const;
 
 export type SidebarRowItemId = (typeof SIDEBAR_ROW_ITEMS)[number]["id"];
@@ -82,13 +82,14 @@ type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>
 
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
 // The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
-// it. Running subagents is new; it only shows while a thread runs some. The pipeline stage sits
-// after the title, where its chip sat before it became an item.
+// it. Running subagents is new; it only shows while a thread runs some. The pipeline stage joins
+// the meta band rather than the title's line, where its width would truncate the title.
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "projectName", "spacer", "time"],
-  middle: ["title", "pipelineStage"],
+  middle: ["title"],
   bottom: [
     "environment:wide",
+    "pipelineStage",
     "spacer",
     "terminals",
     "subagents",
