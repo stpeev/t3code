@@ -1088,6 +1088,7 @@ describe("sidebar thread card layout", () => {
           "subagents",
           "pullRequest",
           "issues",
+          "pipelineStage",
         ],
         keep: ["middle", "bottom"],
       },

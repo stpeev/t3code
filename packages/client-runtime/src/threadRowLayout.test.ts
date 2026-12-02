@@ -162,13 +162,25 @@ describe("mobile thread row defaults", () => {
 });
 
 describe("pipeline stage item", () => {
-  it("sits after the title by default, where its chip drew before it became an item", () => {
-    expect(ids(resolveSidebarRowLayout({}).middle)).toEqual(["title", "pipelineStage"]);
+  // On the title's line the chip takes the width the title would have used.
+  it("sits in the meta band by default, so the title keeps its width", () => {
+    const layout = resolveSidebarRowLayout({});
+    expect(ids(layout.middle)).toEqual(["title"]);
+    expect(ids(layout.bottom)).toEqual([
+      "environment",
+      "pipelineStage",
+      "spacer",
+      "terminals",
+      "subagents",
+      "pullRequest",
+      "issues",
+      "agents",
+    ]);
   });
 
   it("reaches a layout saved before the item existed, on its default line", () => {
     const layout = resolveSidebarRowLayout({ top: ["title"], bottom: ["environment"] });
-    expect(ids(layout.middle)).toEqual(["pipelineStage"]);
+    expect(ids(layout.bottom)?.slice(0, 2)).toEqual(["environment", "pipelineStage"]);
   });
 
   // A thread no pipeline runs has no stage, so a line holding only the stage folds away.
