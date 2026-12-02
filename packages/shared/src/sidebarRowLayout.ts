@@ -16,6 +16,8 @@ const SIDEBAR_ROW_ITEM_IDS = [
   "subagents",
   "time",
   "spacer",
+  // Fork: a pipeline stage shows as a sidebar row item.
+  "pipelineStage",
 ] as const;
 export type SidebarRowItemId = (typeof SIDEBAR_ROW_ITEM_IDS)[number];
 export type SidebarRowItemForm = "wide" | "compact" | "truncate" | "wrap";
@@ -51,6 +53,7 @@ export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = 
   middle: ["title"],
   bottom: [
     "environment:wide",
+    "pipelineStage",
     "spacer",
     "terminals",
     "subagents",
