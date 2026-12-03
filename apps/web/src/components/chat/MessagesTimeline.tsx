@@ -101,6 +101,7 @@ import {
 } from "./MessagesTimeline.logic";
 import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
+import { useMessageRevealStore } from "./messageRevealStore";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
@@ -1309,6 +1310,51 @@ const ConversationTimeline = memo(function ConversationTimeline({
     contentInsetEndAdjustment,
   });
 
+  // The composer chip and the sidebar hover card post a reveal here; scroll that message into view
+  // and flash it. Rows are memoized by item, so the flash goes to the row's DOM node, and a request
+  // waits for its thread's rows so opening one from the sidebar still lands.
+  const messageRevealRequest = useMessageRevealStore((state) => state.request);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consumes the reveal request from the store and scrolls the legend list (a DOM node outside React) to the revealed message row
+  useEffect(() => {
+    const request = messageRevealRequest;
+    if (request === null || request.listKey !== listIdentityKey) return;
+    const index = rows.findIndex(
+      (row) =>
+        (row.kind === "message" && row.message.id === request.messageId) ||
+        (row.kind === "sent-message" && row.id === request.messageId),
+    );
+    // A thread opened from a hover card has no rows yet; the request waits for them.
+    if (index < 0) return;
+    useMessageRevealStore.setState({ request: null });
+    navigateTimeline();
+    void listRef.current
+      ?.scrollToIndex({
+        index,
+        animated: false,
+        viewPosition: 0,
+      })
+      .then(() => {
+        const row = timelineViewportElement?.querySelector(`[data-row-id="${request.messageId}"]`);
+        if (!(row instanceof HTMLElement)) return;
+        // Alternating keyframes restart the one-shot flash on a repeat click.
+        const flashClass =
+          request.nonce % 2 === 0 ? "animate-message-reveal-alt" : "animate-message-reveal";
+        row.classList.remove("animate-message-reveal", "animate-message-reveal-alt");
+        void row.offsetWidth;
+        row.classList.add(flashClass);
+        row.addEventListener("animationend", () => row.classList.remove(flashClass), {
+          once: true,
+        });
+      });
+  }, [
+    messageRevealRequest,
+    rows,
+    listIdentityKey,
+    listRef,
+    navigateTimeline,
+    timelineViewportElement,
+  ]);
+
   // LegendList moves rows one commit late; per-row providers prevent thread context leaks.
   const onAudioPlaybackChange = (rowId: string, event: SyntheticEvent) => {
     const audio = event.target;
@@ -1347,7 +1393,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     <TimelineRowCtx value={sharedState}>
       {gapControls(item.id)}
       <div
-        className="messages-timeline-row-frame"
+        className="messages-timeline-row-frame rounded-md"
+        data-row-id={item.kind === "message" ? item.message.id : item.id}
         onPlayCapture={(event) => onAudioPlaybackChange(item.id, event)}
         onPauseCapture={(event) => onAudioPlaybackChange(item.id, event)}
         onEndedCapture={(event) => onAudioPlaybackChange(item.id, event)}
@@ -1775,11 +1822,9 @@ function ContextCompactionTimelineRow({
 }) {
   const gt = useGT();
   const label =
-    row.title && row.compacted
-      ? row.tokenCounts
-        ? gt`${{ title: row.title }} ${{ before: row.tokenCounts.before }} → ${{ after: row.tokenCounts.after }} tokens`
-        : row.title
-      : row.label;
+    row.title && row.tokenCounts
+      ? gt`${{ title: row.title }} ${{ before: row.tokenCounts.before }} → ${{ after: row.tokenCounts.after }} tokens`
+      : (row.title ?? row.label);
   const content = (
     <span className="flex min-w-0 items-center gap-1.5">
       {row.failed ? (

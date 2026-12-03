@@ -9251,7 +9251,7 @@
   "5ccdfad88d67abce": "Trilha da thread",
   "e250dd3ecc9f364a": ["Abrir a thread principal: ", ["title"]],
   "8db02b98d4297404": ["Ações da thread ", ["title"]],
-  "9fad2ac80cdbee45": "Scroll to the message that started this thread",
+  "2ad094dd477a0f2e": "Scroll to your last prompt",
   "6776c8c65bce6d94": [
     "Nova thread em ",
     {
@@ -9266,13 +9266,6 @@
       "v": "v"
     },
     " por meio de um ambiente vinculado."
-  ],
-  "c527947261191da4": [
-    "Started with ",
-    {
-      "i": 1,
-      "v": "v"
-    }
   ],
   "01b498bc46bc79d1": ["Pré-visualizar ", ["name"]],
   "8efcc803cb1c777c": "Pré-visualizar imagem",
@@ -21152,7 +21145,7 @@
   "2e39e8c8279662d7": "Despertar thread agora",
   "a8f30f631e2b010e": "Aguardando sincronização com o ambiente",
   "374dac09151d4578": "Pendente",
-  "4cb7112d859ebad9": "Started with",
+  "4aaf2b256ed1171e": "Last prompt",
   "aca5896600bf173e": "Você está com outro branch em checkout no momento.",
   "f3e8ac2b1320c301": [
     "Transferida de ",

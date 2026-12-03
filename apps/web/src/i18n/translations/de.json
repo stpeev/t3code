@@ -9300,7 +9300,7 @@
   "5ccdfad88d67abce": "Thread-Pfad",
   "e250dd3ecc9f364a": ["Übergeordneten Thread öffnen: ", ["title"]],
   "8db02b98d4297404": ["Thread-Aktionen für ", ["title"]],
-  "9fad2ac80cdbee45": "Scroll to the message that started this thread",
+  "2ad094dd477a0f2e": "Scroll to your last prompt",
   "6776c8c65bce6d94": [
     "Neuer Thread in ",
     {
@@ -9315,13 +9315,6 @@
       "v": "v"
     },
     " über eine verknüpfte Umgebung gestartet."
-  ],
-  "c527947261191da4": [
-    "Started with ",
-    {
-      "i": 1,
-      "v": "v"
-    }
   ],
   "01b498bc46bc79d1": ["Vorschau von ", ["name"]],
   "8efcc803cb1c777c": "Bildvorschau",
@@ -21206,7 +21199,7 @@
   "2e39e8c8279662d7": "Thread jetzt aufwecken",
   "a8f30f631e2b010e": "Wartet auf die Synchronisierung mit seiner Umgebung",
   "374dac09151d4578": "Ausstehend",
-  "4cb7112d859ebad9": "Started with",
+  "4aaf2b256ed1171e": "Last prompt",
   "aca5896600bf173e": "Du hast gerade einen anderen Branch ausgecheckt.",
   "f3e8ac2b1320c301": [
     "Übergeben von ",

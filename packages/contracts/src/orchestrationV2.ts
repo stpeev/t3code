@@ -2520,6 +2520,27 @@ export const OrchestrationV2LatestVisibleMessageSummary = Schema.Struct({
 export type OrchestrationV2LatestVisibleMessageSummary =
   typeof OrchestrationV2LatestVisibleMessageSummary.Type;
 
+/** A user-authored message; the shell carries only this snippet of it. */
+export const OrchestrationV2UserMessageSummary = Schema.Struct({
+  id: MessageId,
+  text: Schema.String,
+  createdAt: Schema.DateTimeUtc,
+});
+export type OrchestrationV2UserMessageSummary = typeof OrchestrationV2UserMessageSummary.Type;
+
+/**
+ * Longest text a thread shell's user-message snippet (`lastUserMessage`) carries. The bound
+ * keeps shell rows and their stream updates independent of transcript size.
+ */
+export const ORCHESTRATION_V2_SHELL_MESSAGE_SNIPPET_MAX_CHARS = 200;
+
+/** Cuts a shell message snippet to the snippet bound, marking a cut with an ellipsis. */
+export function truncateShellMessageSnippetText(text: string): string {
+  const chars = Array.from(text);
+  return chars.length <= ORCHESTRATION_V2_SHELL_MESSAGE_SNIPPET_MAX_CHARS
+    ? text
+    : `${chars.slice(0, ORCHESTRATION_V2_SHELL_MESSAGE_SNIPPET_MAX_CHARS).join("")}…`;
+}
 export const OrchestrationV2ThreadShell = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -2566,6 +2587,11 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   /** Guest messages waiting for the owner to send or dismiss. Absent from older servers. */
   pendingGuestMessageCount: Schema.optional(NonNegativeInt),
   latestVisibleMessage: Schema.NullOr(OrchestrationV2LatestVisibleMessageSummary),
+  /**
+   * The newest user-authored message, cut to the shell's snippet bound. Absent from older
+   * servers; null before the first user message.
+   */
+  lastUserMessage: Schema.optional(Schema.NullOr(OrchestrationV2UserMessageSummary)),
   latestUserMessageAt: Schema.NullOr(Schema.DateTimeUtc),
   /** Excludes wakes and agent messages that advance latestUserMessageAt through the user role. */
   latestUserAuthoredMessageAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -3219,6 +3245,15 @@ export const OrchestrationV2LatestVisibleMessageSummaryJson =
 export type OrchestrationV2LatestVisibleMessageSummaryJson =
   typeof OrchestrationV2LatestVisibleMessageSummaryJson.Type;
 
+export const OrchestrationV2UserMessageSummaryJson = OrchestrationV2UserMessageSummary.mapFields(
+  (fields) => ({
+    ...fields,
+    createdAt: Schema.DateTimeUtcFromString,
+  }),
+);
+export type OrchestrationV2UserMessageSummaryJson =
+  typeof OrchestrationV2UserMessageSummaryJson.Type;
+
 export const OrchestrationV2ThreadShellJson = OrchestrationV2ThreadShell.mapFields((fields) => ({
   ...fields,
   latestRunRequestedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
@@ -3227,6 +3262,7 @@ export const OrchestrationV2ThreadShellJson = OrchestrationV2ThreadShell.mapFiel
   activityRunStartedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   pendingRuntimeRequest: Schema.NullOr(OrchestrationV2PendingRuntimeRequestSummaryJson),
   latestVisibleMessage: Schema.NullOr(OrchestrationV2LatestVisibleMessageSummaryJson),
+  lastUserMessage: Schema.optional(Schema.NullOr(OrchestrationV2UserMessageSummaryJson)),
   latestUserMessageAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   latestUserAuthoredMessageAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   createdAt: Schema.DateTimeUtcFromString,

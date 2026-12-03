@@ -3,6 +3,7 @@ import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { type AppModelOption } from "../../modelSelection";
 import { useGT, useMessages } from "gt-react";
+import type { ReactNode } from "react";
 import { CircleAlertIcon } from "lucide-react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerControl } from "./ComposerControl";
@@ -31,6 +32,10 @@ import {
 } from "./ComposerModelEffort";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
+import { useThreadShell } from "../../state/entities";
+import { useMessageRevealStore } from "./messageRevealStore";
+import { ComposerLastPromptChip } from "./ComposerLastPromptChip";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 
 /**
  * The composer footer controls: the model picker (which also holds effort, speed and
@@ -148,6 +153,18 @@ export function ComposerControlsBar(props: {
   const controlSize = composerControlsCollapsed ? "xs" : "sm";
   const gt = useGT();
   const m = useMessages();
+  // Your latest prompt belongs beside the composer: the header has no room for it, and the footer
+  // row already yields its blocks to the model picker when space runs out.
+  const activeThreadShell = useThreadShell(routeKind === "server" ? routeThreadRef : null);
+  const lastUserMessage = activeThreadShell?.lastUserMessage ?? null;
+  const revealLastPrompt = useStableCallback(() => {
+    if (!lastUserMessage) return;
+    useMessageRevealStore.getState().requestMessageReveal({
+      listKey: scopedThreadKey(routeThreadRef),
+      messageId: lastUserMessage.id,
+      nonce: Date.now(),
+    });
+  });
   const applyThreadModelPick = useApplyThreadModelPick();
   const applyRouteThreadModelPick = useStableCallback(() => applyThreadModelPick(routeThreadRef));
   const traitsInput = resolveComposerTraitsInput({
@@ -165,24 +182,43 @@ export function ComposerControlsBar(props: {
     onPromptEdit,
   });
   const effort = describeComposerEffort(traitsInput, props.effortDisplay, controlSize, m);
-  const restingBlockDefs = showModeBlock
-    ? [
-        {
-          id: "mode",
-          content: (
-            <ComposerFooterModeControls
-              runtimeMode={compatibleRuntimeMode}
-              runtimeModeOptions={compatibleRuntimeModeOptions}
-              size={controlSize}
-              hidden={composerControlsHidden || restingHiddenBlockCount > 0}
-              accessDisplay={accessDisplay}
-              emphasized={!accessMatchesDefault}
-              onRuntimeModeChange={handleRuntimeModeChange}
-            />
-          ),
-        },
-      ]
-    : [];
+  // Last in the row, so a narrow composer drops it before the permissions chip and only ever shows
+  // it when there is room; the measurement turns it icon-only first.
+  const lastPromptChip = lastUserMessage ? (
+    <ComposerLastPromptChip
+      message={lastUserMessage}
+      size={controlSize}
+      onReveal={revealLastPrompt}
+    />
+  ) : null;
+  const restingBlockDefs: ReadonlyArray<{
+    id: string;
+    content: ReactNode;
+    /** Sits before the model picker while still being the block the row drops first. */
+    prePicker?: boolean;
+  }> = [
+    ...(showModeBlock
+      ? [
+          {
+            id: "mode",
+            content: (
+              <ComposerFooterModeControls
+                runtimeMode={compatibleRuntimeMode}
+                runtimeModeOptions={compatibleRuntimeModeOptions}
+                size={controlSize}
+                hidden={composerControlsHidden || restingHiddenBlockCount > 0}
+                accessDisplay={accessDisplay}
+                emphasized={!accessMatchesDefault}
+                onRuntimeModeChange={handleRuntimeModeChange}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(lastPromptChip === null
+      ? []
+      : [{ id: "last-prompt", content: lastPromptChip, prePicker: true }]),
+  ];
   // Its own element, so typing (which rebuilds the controls around it) leaves it cached.
   const composerModelPicker = (
     <ComposerModelPicker
@@ -281,6 +317,7 @@ export function ComposerControlsBar(props: {
               inert={hidden || undefined}
               className={cn(
                 "flex w-max min-w-max shrink-0 items-center gap-1",
+                def.prePicker && "order-first",
                 hidden && "pointer-events-none invisible absolute",
                 index >= restingBlockDefs.length - iconOnlyBlockCount &&
                   "[&_[data-composer-control-label]]:pointer-events-none [&_[data-composer-control-label]]:invisible [&_[data-composer-control-label]]:absolute [&_[data-composer-control-label]]:w-max [&_[data-composer-control-label]]:max-w-none [&_[data-composer-control-compact-icon]]:[visibility:inherit] [&_[data-composer-control-compact-icon]]:relative",

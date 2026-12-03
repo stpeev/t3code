@@ -8421,7 +8421,7 @@
   "5ccdfad88d67abce": "会话路径导航",
   "e250dd3ecc9f364a": ["打开父会话：", ["title"]],
   "8db02b98d4297404": [["title"], " 的会话操作"],
-  "9fad2ac80cdbee45": "Scroll to the message that started this thread",
+  "2ad094dd477a0f2e": "Scroll to your last prompt",
   "6776c8c65bce6d94": [
     "在 ",
     {
@@ -8437,13 +8437,6 @@
       "v": "v"
     },
     " 上的智能体通过已关联的环境启动。"
-  ],
-  "c527947261191da4": [
-    "Started with ",
-    {
-      "i": 1,
-      "v": "v"
-    }
   ],
   "01b498bc46bc79d1": ["预览 ", ["name"]],
   "8efcc803cb1c777c": "预览图片",
@@ -19775,7 +19768,7 @@
   "2e39e8c8279662d7": "立即唤醒会话",
   "a8f30f631e2b010e": "正在等待与其环境同步",
   "374dac09151d4578": "待同步",
-  "4cb7112d859ebad9": "Started with",
+  "4aaf2b256ed1171e": "Last prompt",
   "aca5896600bf173e": "你当前检出的是另一个分支。",
   "f3e8ac2b1320c301": [
     "从 ",

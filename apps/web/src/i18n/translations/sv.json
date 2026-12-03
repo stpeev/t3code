@@ -9167,7 +9167,7 @@
   "5ccdfad88d67abce": "Trådens sökväg",
   "e250dd3ecc9f364a": ["Öppna överordnad tråd: ", ["title"]],
   "8db02b98d4297404": ["Trådåtgärder för ", ["title"]],
-  "9fad2ac80cdbee45": "Scroll to the message that started this thread",
+  "2ad094dd477a0f2e": "Scroll to your last prompt",
   "6776c8c65bce6d94": [
     "Ny tråd i ",
     {
@@ -9182,13 +9182,6 @@
       "v": "v"
     },
     " via en länkad miljö."
-  ],
-  "c527947261191da4": [
-    "Started with ",
-    {
-      "i": 1,
-      "v": "v"
-    }
   ],
   "01b498bc46bc79d1": ["Förhandsvisa ", ["name"]],
   "8efcc803cb1c777c": "Förhandsvisa bild",
@@ -21035,7 +21028,7 @@
   "2e39e8c8279662d7": "Väck tråden nu",
   "a8f30f631e2b010e": "Väntar på synkronisering med sin miljö",
   "374dac09151d4578": "Väntar",
-  "4cb7112d859ebad9": "Started with",
+  "4aaf2b256ed1171e": "Last prompt",
   "aca5896600bf173e": "Du har en annan gren utcheckad just nu.",
   "f3e8ac2b1320c301": [
     "Överlämnad från ",

@@ -514,6 +514,21 @@ describe("thread open stats", () => {
     const opens = { openedAt: 1, score: 1, picks: [{ query: "upl", at: 1 }] };
     expect(decode({ ...shell, opens }).opens).toEqual(opens);
     expect(decode({ ...shell, opens: { openedAt: "2026-10-01", score: 1 } }).opens).toBeNull();
+    // Older servers send no lastUserMessage; newer ones get it decoded.
+    expect(decode(shell).lastUserMessage).toBeUndefined();
+    const withLastUserMessage = decode({
+      ...shell,
+      lastUserMessage: {
+        id: "message:last",
+        text: "hello",
+        createdAt: "2026-10-01T00:00:00.000Z",
+      },
+    });
+    expect(withLastUserMessage.lastUserMessage?.id).toBe("message:last");
+    expect(withLastUserMessage.lastUserMessage?.text).toBe("hello");
+    expect(DateTime.formatIso(withLastUserMessage.lastUserMessage!.createdAt)).toBe(
+      "2026-10-01T00:00:00.000Z",
+    );
   });
 });
 

@@ -10898,8 +10898,123 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       const shell = yield* projectionStore.getShellSnapshot();
       const rolledBackShellThread = shell.threads.find((entry) => entry.id === threadId);
       assert.isDefined(rolledBackShellThread);
-      assert.isNull(rolledBackShellThread.latestVisibleMessage);
       assert.deepEqual(rolledBackShellThread?.pendingBackgroundTasks ?? [], []);
+    }),
+  );
+
+  it.effect("carries a bounded snippet of the newest user message in shell rows", () =>
+    Effect.gen(function* () {
+      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+      const now = yield* DateTime.now;
+      const earlier = DateTime.subtract(now, { seconds: 5 });
+      const later = DateTime.add(now, { seconds: 5 });
+      const threadId = ThreadId.make("thread:projection-shell-last-user");
+      const projectId = ProjectId.make("project:projection-shell-last-user");
+      const wakeMessageId = MessageId.make("message:projection-shell-first-user:wake");
+      const openingMessageId = MessageId.make("message:projection-shell-first-user:first");
+      const secondUserMessageId = MessageId.make("message:projection-shell-first-user:second");
+
+      yield* projectionStore.apply({
+        id: EventId.make("event:projection-shell-first-user:thread-created"),
+        type: "thread.created",
+        threadId,
+        occurredAt: now,
+        payload: {
+          createdBy: "user",
+          creationSource: "web",
+          id: threadId,
+          projectId,
+          title: "Shell last user message",
+          providerInstanceId,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          activeProviderThreadId: null,
+          lineage: {
+            parentThreadId: null,
+            relationshipToParent: null,
+            rootThreadId: threadId,
+          },
+          forkedFrom: null,
+          createdAt: now,
+          updatedAt: now,
+          archivedAt: null,
+          settledOverride: null,
+          settledAt: null,
+          lastVisitedAt: null,
+          deletedAt: null,
+        },
+      });
+      // An agent-authored wake newer than every user message must not win the snippet.
+      yield* projectionStore.apply({
+        id: EventId.make("event:projection-shell-first-user:wake-message"),
+        type: "message.updated",
+        threadId,
+        occurredAt: later,
+        payload: {
+          createdBy: "agent",
+          creationSource: "server",
+          id: wakeMessageId,
+          threadId,
+          runId: null,
+          nodeId: null,
+          role: "user",
+          text: "wake up",
+          attachments: [],
+          streaming: false,
+          createdAt: later,
+          updatedAt: later,
+        },
+      });
+      yield* projectionStore.apply({
+        id: EventId.make("event:projection-shell-first-user:first-message"),
+        type: "message.updated",
+        threadId,
+        occurredAt: earlier,
+        payload: {
+          createdBy: "user",
+          creationSource: "web",
+          id: openingMessageId,
+          threadId,
+          runId: null,
+          nodeId: null,
+          role: "user",
+          text: "opening question",
+          attachments: [],
+          streaming: false,
+          createdAt: earlier,
+          updatedAt: earlier,
+        },
+      });
+      yield* projectionStore.apply({
+        id: EventId.make("event:projection-shell-first-user:second-message"),
+        type: "message.updated",
+        threadId,
+        occurredAt: later,
+        payload: {
+          createdBy: "user",
+          creationSource: "web",
+          id: secondUserMessageId,
+          threadId,
+          runId: null,
+          nodeId: null,
+          role: "user",
+          text: "follow-up question",
+          attachments: [],
+          streaming: false,
+          createdAt: later,
+          updatedAt: later,
+        },
+      });
+
+      const shell = yield* projectionStore.getShellSnapshot();
+      const shellThread = shell.threads.find((thread) => thread.id === threadId);
+
+      assert.isDefined(shellThread);
+      assert.equal(shellThread?.lastUserMessage?.id, secondUserMessageId);
+      assert.equal(shellThread?.lastUserMessage?.text, "follow-up question");
     }),
   );
 

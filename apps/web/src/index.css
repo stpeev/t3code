@@ -240,6 +240,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --animate-stash-pulse-row: stash-pulse-row 1400ms;
   --animate-stash-pulse-row-alt: stash-pulse-row-alt 1400ms;
   --animate-stash-pulse-count: stash-pulse-count 1400ms step-start;
+  /* One-shot highlight when a "Last prompt" reveal lands on its message; the alt keyframes restart
+     it on a repeat click. Nothing here loops. */
+  --animate-message-reveal: message-reveal 1600ms ease-out;
+  --animate-message-reveal-alt: message-reveal-alt 1600ms ease-out;
   /* One-off arrivals in a workflow run's timeline; nothing here loops. */
   --animate-step-in: step-in 180ms ease-out;
   --animate-step-ping: step-ping 520ms ease-out;
@@ -342,6 +346,18 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     from,
     85.7% {
       color: var(--color-primary);
+    }
+  }
+  @keyframes message-reveal {
+    from,
+    60% {
+      background-color: color-mix(in oklab, var(--primary) 14%, transparent);
+    }
+  }
+  @keyframes message-reveal-alt {
+    from,
+    60% {
+      background-color: color-mix(in oklab, var(--primary) 14%, transparent);
     }
   }
   @keyframes status-pulse {

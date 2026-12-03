@@ -210,6 +210,12 @@ export interface EnvironmentThreadShell {
   readonly blockedOnThreadWait?: boolean;
   readonly latestUserMessageAt: string | null;
   readonly latestUserAuthoredMessageAt?: string | null;
+  /** Snippet of the newest user message; absent from older servers. */
+  readonly lastUserMessage?: {
+    readonly id: MessageId;
+    readonly text: string;
+    readonly createdAt: string;
+  } | null;
   readonly hasPendingApprovals: boolean;
   readonly hasPendingUserInput: boolean;
   readonly pendingUserInputAt?: string | null;
@@ -376,6 +382,18 @@ export function presentThreadShell(
     ...(thread.latestUserAuthoredMessageAt === undefined
       ? {}
       : { latestUserAuthoredMessageAt: nullableIso(thread.latestUserAuthoredMessageAt) }),
+    ...(thread.lastUserMessage === undefined
+      ? {}
+      : {
+          lastUserMessage:
+            thread.lastUserMessage === null
+              ? null
+              : {
+                  id: thread.lastUserMessage.id,
+                  text: thread.lastUserMessage.text,
+                  createdAt: iso(thread.lastUserMessage.createdAt),
+                },
+        }),
     hasPendingApprovals:
       thread.pendingRuntimeRequest !== null &&
       thread.pendingRuntimeRequest.kind !== "user_input" &&

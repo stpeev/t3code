@@ -8633,7 +8633,7 @@
   "5ccdfad88d67abce": "스레드 탐색 경로",
   "e250dd3ecc9f364a": ["상위 스레드 열기: ", ["title"]],
   "8db02b98d4297404": [["title"], " 스레드 작업"],
-  "9fad2ac80cdbee45": "Scroll to the message that started this thread",
+  "2ad094dd477a0f2e": "Scroll to your last prompt",
   "6776c8c65bce6d94": [
     {
       "i": 1,
@@ -8648,13 +8648,6 @@
       "v": "v"
     },
     "의 에이전트가 시작했습니다."
-  ],
-  "c527947261191da4": [
-    "Started with ",
-    {
-      "i": 1,
-      "v": "v"
-    }
   ],
   "01b498bc46bc79d1": [["name"], " 미리 보기"],
   "8efcc803cb1c777c": "이미지 미리 보기",
@@ -20135,7 +20128,7 @@
   "2e39e8c8279662d7": "지금 스레드 깨우기",
   "a8f30f631e2b010e": "환경과의 동기화를 기다리는 중",
   "374dac09151d4578": "대기 중",
-  "4cb7112d859ebad9": "Started with",
+  "4aaf2b256ed1171e": "Last prompt",
   "aca5896600bf173e": "현재 다른 브랜치를 체크아웃한 상태입니다.",
   "f3e8ac2b1320c301": [
     {
