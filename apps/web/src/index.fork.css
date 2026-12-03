@@ -69,3 +69,24 @@
     oklch(0.774202 0.151946 74.331)
   );
 }
+
+@theme {
+  /* One-shot highlight when a "Last prompt" reveal lands on its message; the alt keyframes restart
+     it on a repeat click. Nothing here loops. */
+  --animate-message-reveal: message-reveal 1600ms ease-out;
+  --animate-message-reveal-alt: message-reveal-alt 1600ms ease-out;
+}
+
+@keyframes message-reveal {
+  from,
+  60% {
+    background-color: color-mix(in oklab, var(--primary) 14%, transparent);
+  }
+}
+
+@keyframes message-reveal-alt {
+  from,
+  60% {
+    background-color: color-mix(in oklab, var(--primary) 14%, transparent);
+  }
+}
