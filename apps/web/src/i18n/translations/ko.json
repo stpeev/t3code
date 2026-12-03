@@ -36796,6 +36796,13 @@
   "283495eb5bc78bc2": " · show all with {allShortcutLabel}",
   "3eacf88075e91c09": " · show only this with {shortcutLabel}",
   "13a33477114c2b7e": " · Shift+click to add or remove",
+<<<<<<< HEAD
   "49ce1e8cf3bcd7a3": "New thread in current project: Shift+click"
 >>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+=======
+  "49ce1e8cf3bcd7a3": "New thread in current project: Shift+click",
+  "13ad3a7e72d0e655": "Pipeline stage",
+  "2ad094dd477a0f2e": "Scroll to your last prompt",
+  "4aaf2b256ed1171e": "Last prompt"
+>>>>>>> dc9834b0cc (feat(web): show your last prompt, not the thread's opening one)
 }

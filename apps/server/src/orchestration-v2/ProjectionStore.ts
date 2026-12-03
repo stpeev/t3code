@@ -40,6 +40,7 @@ import type {
   OrchestrationV2PlanArtifact,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2PendingRuntimeRequestSummary,
+  OrchestrationV2UserMessageSummary,
   PlanId,
   OrchestrationV2ConversationMessage,
   OrchestrationV2ContextTransfer,
@@ -67,6 +68,9 @@ import {
   idleCompactionOf,
   isProviderNativeSubagentThread,
   isQueuedProviderThreadPlaceholder,
+  ORCHESTRATION_V2_SHELL_MESSAGE_SNIPPET_MAX_CHARS,
+  OrchestrationV2UserMessageSummaryJson as OrchestrationV2UserMessageSummaryJsonSchema,
+  truncateShellMessageSnippetText,
   OrchestrationV2AppThreadJson as OrchestrationV2AppThreadJsonSchema,
   OrchestrationV2CheckpointJson as OrchestrationV2CheckpointJsonSchema,
   OrchestrationV2CheckpointScopeJson as OrchestrationV2CheckpointScopeJsonSchema,
@@ -96,7 +100,10 @@ import {
   ProjectId,
   ProviderInstanceId,
 } from "@t3tools/contracts";
-import { createOrchestrationV2TurnItemVisibility } from "@t3tools/shared/orchestrationV2Timeline";
+import {
+  createOrchestrationV2TurnItemVisibility,
+  isOrchestrationV2HeldRun,
+} from "@t3tools/shared/orchestrationV2Timeline";
 import {
   deriveBlockedOnThreadWait,
   derivePendingBackgroundWork,
@@ -1475,6 +1482,7 @@ type ShellThreadRow = {
   readonly pending_link_request_payload_json: string | null;
   readonly latest_user_message_at: string | null;
   readonly latest_user_authored_message_at: string | null;
+  readonly last_user_message_json: string | null;
   readonly has_actionable_proposed_plan: number;
 };
 
@@ -1689,6 +1697,9 @@ const decodeContextHandoffPayload = Schema.decodeUnknownEffect(
 );
 const decodeContextTransferPayload = Schema.decodeUnknownEffect(
   Schema.fromJsonString(OrchestrationV2ContextTransferJsonSchema),
+);
+const decodeLastUserMessagePayload = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(OrchestrationV2UserMessageSummaryJsonSchema),
 );
 
 const isProjectionStoreThreadNotFoundError = Schema.is(ProjectionStoreThreadNotFoundError);
@@ -2057,6 +2068,43 @@ const waitsOnUser = (
 const linkCardStillAsks = (item: OrchestrationV2TurnItem, movedOnAt: DateTime.Utc | null) =>
   movedOnAt === null || !DateTime.isGreaterThan(movedOnAt, item.startedAt ?? item.updatedAt);
 
+/**
+ * The newest user-authored message, cut to the shell's snippet bound. Mirrors the
+ * `last_user_message_json` subquery: compaction prompts, workflow scripts, messages of
+ * rolled-back runs and input still waiting in the queue stay out, so the shell never presents
+ * what the timeline hides.
+ */
+function lastUserMessageSummaryOf(
+  projection: OrchestrationV2ThreadProjection,
+): OrchestrationV2UserMessageSummary | null {
+  const runById = new Map(projection.runs.map((run) => [run.id, run]));
+  const message = projection.messages
+    .filter((message) => {
+      if (
+        message.role !== "user" ||
+        message.createdBy !== "user" ||
+        message.workflowScript === true ||
+        idleCompactionOf(message) !== undefined
+      ) {
+        return false;
+      }
+      const run = message.runId === null ? null : (runById.get(message.runId) ?? null);
+      return run === null || (run.status !== "rolled_back" && !isOrchestrationV2HeldRun(run));
+    })
+    .toSorted(
+      (left, right) =>
+        DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt) ||
+        (left.id > right.id ? 1 : -1),
+    )[0];
+  return message === undefined
+    ? null
+    : {
+        id: message.id,
+        text: truncateShellMessageSnippetText(message.text),
+        createdAt: message.createdAt,
+      };
+}
+
 export function threadShellFromProjection(
   projection: OrchestrationV2ThreadProjection,
 ): OrchestrationV2ThreadShell {
@@ -2222,9 +2270,9 @@ export function threadShellFromProjection(
     ),
     pendingRuntimeRequest,
     pendingGuestMessageCount: pendingGuestMessageCount(projection.thread.guestShare),
-    // Thread detail owns message bodies. Keeping them out of shell rows makes
-    // initial hydration and streaming updates independent of transcript size.
+    // Thread detail owns message bodies; the shell carries only this bounded snippet.
     latestVisibleMessage: null,
+    lastUserMessage: lastUserMessageSummaryOf(projection),
     latestUserMessageAt: latestUserMessage?.updatedAt ?? null,
     latestUserAuthoredMessageAt,
     hasActionableProposedPlan: projection.plans.some(
@@ -2366,6 +2414,7 @@ type ShellThreadState = {
   readonly pendingRuntimeRequest: OrchestrationV2PendingRuntimeRequestSummary | null;
   readonly latestUserMessageAt: DateTime.Utc | null;
   readonly latestUserAuthoredMessageAt: DateTime.Utc | null;
+  readonly lastUserMessage: OrchestrationV2UserMessageSummary | null;
   readonly hasActionableProposedPlan: boolean;
   readonly pendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
   readonly runningSubagentCount: number;
@@ -2550,6 +2599,7 @@ function shellFromState(input: {
     pendingRuntimeRequest: input.state.pendingRuntimeRequest,
     pendingGuestMessageCount: pendingGuestMessageCount(input.state.thread.guestShare),
     latestVisibleMessage: null,
+    lastUserMessage: input.state.lastUserMessage,
     latestUserMessageAt: input.state.latestUserMessageAt,
     latestUserAuthoredMessageAt: input.state.latestUserAuthoredMessageAt,
     hasActionableProposedPlan: input.state.hasActionableProposedPlan,
@@ -10647,6 +10697,47 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ORDER BY message.updated_at DESC, message.message_id DESC
                 LIMIT 1
               ) AS latest_user_authored_message_at,
+              (
+                -- Mirrors lastUserMessageSummaryOf: the newest user-authored message the
+                -- timeline could show, bounded so shell rows stay independent of transcript size.
+                SELECT json_object(
+                  'id', message.message_id,
+                  'text', substr(
+                    json_extract(message.payload_json, '$.text'), 1,
+                    ${ORCHESTRATION_V2_SHELL_MESSAGE_SNIPPET_MAX_CHARS + 1}
+                  ),
+                  'createdAt', message.created_at
+                )
+                FROM orchestration_v2_projection_messages message
+                WHERE message.thread_id = t.thread_id
+                  AND message.role = 'user'
+                  AND json_extract(message.payload_json, '$.createdBy') = 'user'
+                  AND json_extract(message.payload_json, '$.workflowScript') IS NOT 1
+                  AND NOT ${isIdleCompactionMessage("message")}
+                  AND (
+                    message.run_id IS NULL
+                    OR (
+                      SELECT run.status
+                      FROM orchestration_v2_projection_runs run
+                      WHERE run.run_id = message.run_id
+                    ) IS NOT 'rolled_back'
+                  )
+                  -- Input still waiting in the queue is not a prompt the thread ran yet.
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM orchestration_v2_projection_runs waiting
+                    WHERE waiting.run_id = message.run_id
+                      AND (
+                        waiting.status = 'queued'
+                        OR (
+                          waiting.status = 'cancelled'
+                          AND json_extract(waiting.payload_json, '$.startedAt') IS NULL
+                        )
+                      )
+                  )
+                ORDER BY message.created_at DESC, message.message_id DESC
+                LIMIT 1
+              ) AS last_user_message_json,
               EXISTS (
                 SELECT 1
                 FROM orchestration_v2_projection_plans plan
@@ -11353,6 +11444,17 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           row.terminal_failure_payload_json === null
             ? null
             : yield* decodeTurnItemPayload(row.terminal_failure_payload_json);
+        // The SQL side already cuts the text to the snippet bound plus one char, so the
+        // ellipsis lands here while no full message body ever reaches this row.
+        const lastUserMessage =
+          row.last_user_message_json === null
+            ? null
+            : yield* decodeLastUserMessagePayload(row.last_user_message_json).pipe(
+                Effect.map((message) => ({
+                  ...message,
+                  text: truncateShellMessageSnippetText(message.text),
+                })),
+              );
         let latestRunId = row.latest_run_id === null ? null : RunId.make(row.latest_run_id);
         let latestRunStatus = shellStatusFromStoredRunStatus(row.latest_run_status);
         let latestRunRequestedAt =
@@ -11462,6 +11564,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ? null
               : DateTime.makeUnsafe(row.latest_user_message_at),
           latestUserAuthoredMessageAt,
+          lastUserMessage,
           hasActionableProposedPlan: row.has_actionable_proposed_plan === 1,
           pendingBackgroundTasks,
           runningSubagentCount,

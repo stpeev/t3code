@@ -46,6 +46,7 @@ import {
   AlarmClockIcon,
   AlarmClockOffIcon,
   ArrowRightLeftIcon,
+  ArrowUpRightIcon,
   BotIcon,
   CheckIcon,
   CircleAlertIcon,
@@ -58,6 +59,7 @@ import {
   MessageCircleQuestionIcon,
   PinIcon,
   PinOffIcon,
+  QuoteIcon,
   ShieldQuestionIcon,
   SquarePenIcon,
   TerminalIcon,
@@ -138,6 +140,7 @@ import {
 import { preloadThreadPullRequestsPanel } from "../chat/rightPanelSurfacePreload";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { useThreadShell } from "../../state/entities";
+import { useMessageRevealStore } from "../chat/messageRevealStore.fork";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -329,6 +332,7 @@ function SidebarThreadTooltip({
   branchMismatch,
   terminalStatus,
   terminalProcessCount,
+  onOpenLastPrompt,
 }: {
   thread: SidebarThreadSummary;
   project: ProjectFaviconProject | null;
@@ -347,6 +351,7 @@ function SidebarThreadTooltip({
   } | null;
   terminalStatus: TerminalStatusIndicator | null;
   terminalProcessCount: number;
+  onOpenLastPrompt: () => void;
 }) {
   const driverKind = providerEntry?.driverKind ?? null;
   const worktreePath = thread.worktreePath?.trim();
@@ -372,6 +377,27 @@ function SidebarThreadTooltip({
           ) : null
         }
       >
+        {thread.lastUserMessage ? (
+          <button
+            type="button"
+            onClick={onOpenLastPrompt}
+            className="group/first-message -mx-1 flex w-[calc(100%+0.5rem)] min-w-0 cursor-pointer items-start gap-2 rounded-sm border-border/60 border-b px-1 pb-2 text-left transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-hidden"
+          >
+            <QuoteIcon aria-hidden className="mt-0.5 size-3 shrink-0 stroke-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1 font-medium text-2xs text-muted-foreground/80 uppercase tracking-wide">
+                <T>Last prompt</T>
+                <ArrowUpRightIcon
+                  aria-hidden
+                  className="size-3 shrink-0 opacity-0 transition-opacity group-hover/first-message:opacity-100"
+                />
+              </div>
+              <div dir="auto" className="line-clamp-2 wrap-break-word text-foreground/75">
+                {thread.lastUserMessage.text}
+              </div>
+            </div>
+          </button>
+        ) : null}
         {projectDisplayName ? (
           <div className="flex min-w-0 items-center gap-2">
             {project ? (
@@ -1066,6 +1092,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       branchMismatch={branchMismatch}
       terminalStatus={terminalStatus}
       terminalProcessCount={terminalProcessCount}
+      onOpenLastPrompt={() => {
+        const lastMessage = checkoutThread.lastUserMessage;
+        if (!lastMessage) return;
+        useMessageRevealStore.getState().requestMessageReveal({
+          listKey: threadKey,
+          messageId: lastMessage.id,
+          nonce: Date.now(),
+        });
+        onThreadActivate(threadRef);
+      }}
     />
   );
 
@@ -2446,6 +2482,16 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             branchMismatch={branchMismatch}
             terminalStatus={terminalStatus}
             terminalProcessCount={runningTerminalIds.length}
+            onOpenLastPrompt={() => {
+              const lastMessage = checkoutThread.lastUserMessage;
+              if (!lastMessage) return;
+              useMessageRevealStore.getState().requestMessageReveal({
+                listKey: scopedThreadKey(threadRef),
+                messageId: lastMessage.id,
+                nonce: Date.now(),
+              });
+              props.onSelect();
+            }}
           />
         }
         render={

@@ -254,7 +254,11 @@ import {
 import { threadPullRequestPanelTarget } from "./pullRequest/pullRequestDetail.logic";
 import { LinkPullRequestDialogHost } from "./pullRequest/LinkPullRequestDialog";
 import { GuestPendingMessages } from "./chat/GuestShareControls";
-import { ThreadHandoffFollower, useThreadHandoffBannerItem } from "./chat/ThreadHandoffBanner";
+import {
+  ThreadHandoffFollower,
+  threadHandoffSendBlockReason,
+  useThreadHandoffBannerItem,
+} from "./chat/ThreadHandoffBanner";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
@@ -844,10 +848,8 @@ export default function ChatView(props: ChatViewProps) {
     if (!inserted) {
       toastManager.add({
         type: "warning",
-        title: m(msg("The composer is not ready")),
-        description: m(
-          msg("Try citing the selection after the connection or pending input is resolved."),
-        ),
+        title: gt`The composer is not ready`,
+        description: gt`Try citing the selection after the connection or pending input is resolved.`,
       });
     }
     return inserted;
@@ -860,8 +862,6 @@ export default function ChatView(props: ChatViewProps) {
         type: "warning",
         title: gt`The composer is not ready`,
         description: gt`Try replying after the connection or pending input is resolved.`,
-        title: m(msg("The composer is not ready")),
-        description: m(msg("Try replying after the connection or pending input is resolved.")),
       });
     }
     return accepted;
@@ -1204,7 +1204,6 @@ export default function ChatView(props: ChatViewProps) {
       : {
           threadId: parentSubagentThreadRef.threadId,
           title: parentSubagentThread?.title ?? gt`Parent thread`,
-          title: parentSubagentThread?.title ?? m(msg("Parent thread")),
         };
   const { threadError, sessionDismissal: threadErrorSessionDismissal } = resolveThreadErrorBanner({
     isServerThread,
@@ -1907,7 +1906,6 @@ export default function ChatView(props: ChatViewProps) {
     const connection = readPreparedConnection(environmentId);
     if (!connection) {
       toastManager.add({ type: "error", title: gt`The environment is not connected.` });
-      toastManager.add({ type: "error", title: m(msg("The environment is not connected.")) });
       return;
     }
 
@@ -1925,9 +1923,8 @@ export default function ChatView(props: ChatViewProps) {
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: "Could not download " + attachment.name,
-        description:
-          error instanceof Error ? error.message : m(msg("The attachment is unavailable.")),
+        title: gt`Could not download ${{ name: attachment.name }}`,
+        description: thrownErrorMessage(error, m) ?? gt`The attachment is unavailable.`,
       });
     }
   };
@@ -2300,7 +2297,6 @@ export default function ChatView(props: ChatViewProps) {
       setThreadError(
         activeThread.id,
         thrownErrorMessage(error, m) ?? gt`Failed to interrupt the current turn.`,
-        error instanceof Error ? error.message : m(msg("Failed to interrupt the current turn.")),
       );
     }
   };
@@ -2321,8 +2317,6 @@ export default function ChatView(props: ChatViewProps) {
         type: "error",
         title: gt`Unable to add to chat`,
         description: gt`The composer is busy; try again once it is ready.`,
-        title: m(msg("Unable to add to chat")),
-        description: m(msg("The composer is busy; try again once it is ready.")),
       });
       return;
     }
@@ -4449,7 +4443,7 @@ export default function ChatView(props: ChatViewProps) {
                               activeThread={activeThread}
                               activeThreadShell={activeThreadShell}
                               activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
-                              promptHistoryEntries={timelineEntries}
+                              readPromptHistory={readPromptHistory}
                               forceExpandedOnMobile={
                                 forceExpandedMobileComposer && isDraftHeroState
                               }
@@ -4466,22 +4460,26 @@ export default function ChatView(props: ChatViewProps) {
                                 queuedRunEdit.isSaving ||
                                 isResuming
                               }
-                              canResume={resumableRunId !== null || hasHeldQueuedRuns}
+                              canResume={canResume && missingWorkspace === null}
                               isRevertingCheckpoint={isRevertingCheckpoint}
                               sendDisabledReason={
                                 !canOperateThread
-                                  ? gt("This connection cannot change threads.")
-                                  : isEnvironmentChanging
-                                    ? gt("Preparing machine")
-                                    : isRevertingCheckpoint
-                                      ? gt("Rewinding conversation")
-                                      : feedbackUploading
-                                        ? gt("Sending feedback")
-                                        : threadDetailLoading
-                                          ? gt("Messages loading")
-                                          : worktreeSetupBlocksSend
-                                            ? gt("Preparing worktree")
-                                            : projectCloneSendBlockReason
+                                  ? gt`This connection cannot change threads.`
+                                  : ((missingWorkspace && !queuedRunEdit.isEditing
+                                      ? gt`Workspace folder missing`
+                                      : null) ??
+                                    threadHandoffSendBlockReason(activeThreadShell, messages) ??
+                                    (isEnvironmentChanging
+                                      ? gt`Preparing machine`
+                                      : isRevertingCheckpoint
+                                        ? gt`Rewinding conversation`
+                                        : feedbackUploading
+                                          ? gt`Sending feedback`
+                                          : threadDetailLoading
+                                            ? gt`Messages loading`
+                                            : worktreeSetupBlocksSend
+                                              ? gt`Preparing worktree`
+                                              : projectCloneSendBlockReason))
                               }
                               isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                               bannerItems={
@@ -4590,12 +4588,17 @@ export default function ChatView(props: ChatViewProps) {
                               onExpandImage={onExpandTimelineImageStable}
                               onFileOpen={openFileAttachmentStable}
                               editingQueuedAttachments={queuedRunEdit.editingAttachments}
+                              removedEditingQueuedAttachments={
+                                queuedRunEdit.removedEditingAttachments
+                              }
                               onRemoveEditingQueuedAttachment={
                                 queuedRunEdit.removeEditingAttachment
                               }
                               onRestoreEditingQueuedAttachment={
                                 queuedRunEdit.restoreEditingAttachment
                               }
+                              canMoveEditingQueuedMessageToStash={queuedRunEdit.canMoveEditToStash}
+                              onMoveEditingQueuedMessageToStash={queuedRunEdit.removeEditedRun}
                             />
                           )}
                         </div>
