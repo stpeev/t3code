@@ -1,23 +1,22 @@
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   PipelineError,
   PipelineId,
   PipelineStageId,
   type PipelinesSnapshot,
   type PipelinesStartStageInput,
-  ProviderInstanceId,
-  ThreadId,
   type ThreadPipelineState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pipeline";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import type { Tool } from "effect/ai";
+import type * as Tool from "effect/ai/Tool";
 
-import * as PipelineService from "../../../pipelines/PipelineService.ts";
+import * as PipelineService from "../../../pipelines/PipelineService.fork.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
@@ -75,20 +74,41 @@ const invocation = (
   issuedAt: 1,
 });
 
+/**
+ * Narrow stateful fake for the pipeline handlers: these tests exercise only `current` and
+ * `startStage`, so anything else fails loudly rather than silently succeeding.
+ */
+const makePipelineServiceFake = (overrides: {
+  readonly current: Effect.Effect<PipelinesSnapshot>;
+  readonly startStage: (
+    input: PipelinesStartStageInput,
+  ) => Effect.Effect<ThreadPipelineState, PipelineError>;
+}): PipelineService.PipelineService["Service"] => ({
+  subscribe: Stream.die("subscribe is not exercised by the pipelines handler tests"),
+  current: overrides.current,
+  startStage: overrides.startStage,
+  recordStage: () => Effect.die("recordStage is not exercised by the pipelines handler tests"),
+  leave: () => Effect.die("leave is not exercised by the pipelines handler tests"),
+  setAutomation: () => Effect.die("setAutomation is not exercised by the pipelines handler tests"),
+});
+
 const makeHarness = Effect.fn("makePipelinesToolkitHarness")(function* () {
   const started = yield* Ref.make<ReadonlyArray<PipelinesStartStageInput>>([]);
   const layerDependencies = Layer.mergeAll(
-    Layer.mock(PipelineService.PipelineService)({
-      current: Effect.succeed(snapshot),
-      startStage: (input) =>
-        Ref.update(started, (all) => [...all, input]).pipe(
-          Effect.andThen(
-            input.stageId === develop
-              ? Effect.succeed({ ...storyState, stageId: develop, status: "running" as const })
-              : Effect.fail(new PipelineError({ message: "Wait for the current turn to end." })),
+    Layer.succeed(
+      PipelineService.PipelineService,
+      makePipelineServiceFake({
+        current: Effect.succeed(snapshot),
+        startStage: (input) =>
+          Ref.update(started, (all) => [...all, input]).pipe(
+            Effect.andThen(
+              input.stageId === develop
+                ? Effect.succeed({ ...storyState, stageId: develop, status: "running" as const })
+                : Effect.fail(new PipelineError({ message: "Wait for the current turn to end." })),
+            ),
           ),
-        ),
-    }),
+      }),
+    ),
     Layer.succeed(
       SecureRandom.SecureRandom,
       SecureRandom.make((size) => new Uint8Array(size).fill(7)),

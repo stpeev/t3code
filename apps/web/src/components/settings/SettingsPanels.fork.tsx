@@ -1,5 +1,5 @@
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@t3tools/contracts/settings";
-import { gt } from "gt-react";
+import { useGT } from "gt-react";
 
 import { useSearchableSetting } from "./settingsSearch";
 
@@ -19,6 +19,7 @@ export function useSettingsPanelsFork({
   settings: UnifiedSettings;
   updateSettings: ReturnType<typeof useUpdateScopedSettings>;
 }) {
+  const gt = useGT();
   const setting = useSearchableSetting();
   const changedSettingLabels = [
     ...(settings.inAppNotificationsPersistent !==

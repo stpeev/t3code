@@ -36,13 +36,12 @@ import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { useFileContextMenuHandler } from "../fileContextMenu";
-import { type DraftId } from "../composerDraftStore";
+import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import {
   joinDiffFilePath,
   openDiffFilePrimaryAction,
   resolveDiffPathForWorkspace,
 } from "../diffFileActions";
-import { asElement } from "~/lib/crossWindowElement.fork";
 import { toolCallDiff } from "../lib/toolCallDiff";
 import { useCheckpointDiff, useTurnItemDetail } from "~/state/queries";
 import {
@@ -159,7 +158,6 @@ import {
   type TurnDiffSection,
 } from "@t3tools/client-runtime/state/thread-repositories";
 import { useOpenLink } from "../browser/useOpenLink";
-import { m } from "~/i18n/messages";
 
 type DiffThemeType = "light" | "dark";
 const ALL_REPOSITORIES = "__all_repositories__";
@@ -377,7 +375,6 @@ export default function DiffPanel({
     (draftThread ? scopeThreadRef(draftThread.environmentId, draftThread.threadId) : null);
   // The fork passes the chat's thread (possibly a local draft) as a prop; alias it for call
   // sites that still expect the route's ref name.
-  const routeThreadRef = threadRef;
   const environmentId = activeThread?.environmentId ?? null;
   const fileAccess = useFilesystemReadAccess(environmentId, messages);
   const { canReadFiles } = fileAccess;
@@ -404,7 +401,7 @@ export default function DiffPanel({
   const gitStatusScopeKey =
     environmentId !== null && activeCwd != null ? JSON.stringify([environmentId, activeCwd]) : null;
   const gitStatusQuery = useEnvironmentQuery(
-    environmentId !== null && activeCwd != null
+    visible && environmentId !== null && activeCwd != null
       ? vcsEnvironment.status({
           environmentId,
           input: { cwd: activeCwd, includeRemote: false },
@@ -550,7 +547,7 @@ export default function DiffPanel({
       threadRef,
       orderedTurnDiffSummaries.map((summary) => summary.runId),
     );
-  }, [storedDiffSelection, orderedTurnDiffSummaries, routeThreadRef, threadRef, threadLoaded]);
+  }, [storedDiffSelection, orderedTurnDiffSummaries, threadRef, threadLoaded]);
 
   // A side chat's or subagent's tool call lives on its own thread, whose runs the parent lacks.
   const toolCallThread = useQuietThreadProjection(
@@ -595,7 +592,7 @@ export default function DiffPanel({
   const [commitContextLimit, setCommitContextLimit] = useState(COMMIT_CONTEXT_PAGE_SIZE);
   const gitStatus = gitStatusQuery.data;
   const commitList = useEnvironmentQuery(
-    isGitRepo && environmentId && activeCwd && gitStatus?.isRepo
+    visible && isGitRepo && environmentId && activeCwd && gitStatus?.isRepo
       ? vcsEnvironment.listCommits({
           environmentId,
           input: {
@@ -686,7 +683,7 @@ export default function DiffPanel({
         ])
       : null;
   const branchDiffPreviewInput =
-    canReadFiles && isGitSelection && activeThread && environmentId && gitCwd
+    visible && canReadFiles && isGitSelection && activeThread && environmentId && gitCwd
       ? {
           cwd: gitCwd,
           ...(selectedBaseRef ? { baseRef: selectedBaseRef } : {}),
@@ -1376,8 +1373,8 @@ export default function DiffPanel({
     if (!threadRef || !activeCwd || absolutePath === null) return null;
     const resource = workspaceAssetResource({
       kind: "workspace-file",
-      threadRef: panelThreadRef,
-      draft: threadRef === null,
+      threadRef,
+      draft: false,
       workspaceRoot: activeCwd,
       absolutePath,
     });
@@ -2026,6 +2023,7 @@ export default function DiffPanel({
             <TooltipTrigger
               render={
                 <Toggle
+                  className="@max-[30rem]/diff-header:hidden"
                   aria-label={
                     settings.diffCollapseRemovedLines
                       ? messages(msg("Show removed lines"))
@@ -2115,6 +2113,7 @@ export default function DiffPanel({
           <TooltipTrigger
             render={
               <Toggle
+                className="@max-[30rem]/diff-header:hidden"
                 aria-label={
                   fileTreeOpen
                     ? messages(msg("Hide changes and files"))

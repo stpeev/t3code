@@ -364,15 +364,12 @@ import {
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { AttachmentAddition } from "@t3tools/client-runtime/state/attachments";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
-import {
-  deriveLatestContextWindowSnapshot,
-  type ContextWindowSnapshot,
-} from "@t3tools/client-runtime/context-window";
+import { deriveLatestContextWindowSnapshot } from "@t3tools/client-runtime/context-window";
 import {
   resolveContextWindowModelDisplayName,
   shouldReserveContextWindowMeter,
-} from "./ContextWindowMeter.logic";
-import { handleSlashCommandFork } from "./ChatComposer.fork";
+} from "./ContextWindowMeter.logic.fork";
+import { handleSlashCommandFork, getChatComposerFork } from "./ChatComposer.fork";
 import {
   providerSkillHasFile,
   providerSkillInstructions,
@@ -925,6 +922,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canMoveEditingQueuedMessageToStash,
     onMoveEditingQueuedMessageToStash,
   } = props;
+  const chatComposerFork = getChatComposerFork(props);
   const activeContextWindow = deriveLatestContextWindowSnapshot(
     contextWindowEntries,
     contextWindowLiveUsage,
@@ -1694,6 +1692,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     freshSessionAvailable: props.onFreshSession !== undefined,
     compactSlashCommandAvailable,
     slashCommandAtPromptStart,
+    contextUsageCommandAvailable: chatComposerFork.contextUsageCommandAvailable,
     selectedProvider,
     selectedProviderSkills:
       composerTrigger &&
@@ -2894,8 +2893,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         snapshot,
         applyPromptReplacement,
         setComposerHighlightedItemId: clearComposerHighlight,
-        planModeUiEnabled,
-        handleInteractionModeChange,
+        onContextUsageCommand: chatComposerFork.onContextUsageCommand,
       });
       return;
     }

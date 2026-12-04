@@ -27,6 +27,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { VirtualizedFile, type File as FileInstance, type PostRenderPhase } from "@pierre/diffs";
 import { Editor } from "@pierre/diffs/edit";
+import { projectFileCacheKey } from "./fileContentRevision";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import {
@@ -89,7 +90,8 @@ import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame, isPdfPreviewFile } from "./BrowserDocumentFrame";
 import { LargeTextPreview } from "./LargeTextPreview";
 import { PreviewImage } from "./PreviewImage";
-import FileBrowserPanel from "./FileBrowserPanel";
+import FileBrowserPanel, { type FileBrowserPanelProps } from "./FileBrowserPanel";
+import { FileBrowserPanelOverrideContext } from "./fileBrowserPanelContext";
 import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
@@ -119,7 +121,6 @@ import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnly
 import LargeFilePreview from "./LargeFilePreview";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
-import { projectFileCacheKey } from "./fileContentRevision";
 import {
   filePreviewReadErrorMessage,
   isMarkdownPreviewFile,
@@ -1675,6 +1676,7 @@ function FilePreviewPanelContent({
       ? () => downloadFile(cwd, absolutePath)
       : null;
   const positionKey = useContext(PreviewPositionKey);
+  const renderFileBrowserPanel = useContext(FileBrowserPanelOverrideContext);
   const fileLineReveal = useFileLineReveal(
     relativePath,
     positionKey,
@@ -1782,6 +1784,33 @@ function FilePreviewPanelContent({
     );
   }
 
+  const fileBrowserPanelProps: FileBrowserPanelProps = {
+    environmentId,
+    cwd: hostFolderPath ?? cwd,
+    projectName: hostFolderPath ?? projectName,
+    hostFolder: hostFolderPath !== null,
+    selectedPath:
+      hostFolderPath === null
+        ? relativePath
+        : trailChildOf(hostFolderPath, breadcrumbTrail ?? hostFolderPath),
+    selectedPathRevealId: revealRequestId,
+    onOpenFile,
+    onOpenFilePreview: (path) => {
+      setRenderMarkdownPreferred(true);
+      onOpenFile(path);
+    },
+    onSelectedFilesChange: setSelectedFiles,
+    answersPanelFind: !previewPath,
+    workspaceMutationId,
+    ...(previewPath
+      ? {
+          onRefreshSelectedFile: () => {
+            if (!isDocument && !isPdf && !isMedia) file.refresh();
+            setFileRefreshRevision((value) => value + 1);
+          },
+        }
+      : {}),
+  };
   const showsHeader = breadcrumbPath !== null && breadcrumbTrail !== null;
   const keptDocuments = attachment === undefined ? (keptDocumentPaths ?? []) : [];
   const showsKeptDocument = previewPath !== null && keptDocuments.includes(previewPath);
@@ -2285,41 +2314,18 @@ function FilePreviewPanelContent({
         {showExplorer ? (
           <FileExplorerPane resizable={Boolean(previewPath)}>
             <div
+              key={`${environmentId}:${hostFolderPath ?? cwd}`}
               className="contents"
               onClick={focusEditorOnTreeRowClickOrEnter}
               onKeyDown={(event) => {
                 if (event.key === "Enter") focusEditorOnTreeRowClickOrEnter(event);
               }}
             >
-              <FileBrowserPanel
-                key={`${environmentId}:${hostFolderPath ?? cwd}`}
-                environmentId={environmentId}
-                cwd={hostFolderPath ?? cwd}
-                projectName={hostFolderPath ?? projectName}
-                hostFolder={hostFolderPath !== null}
-                selectedPath={
-                  hostFolderPath === null
-                    ? relativePath
-                    : trailChildOf(hostFolderPath, breadcrumbTrail ?? hostFolderPath)
-                }
-                selectedPathRevealId={revealRequestId}
-                onOpenFile={onOpenFile}
-                onOpenFilePreview={(path) => {
-                  setRenderMarkdownPreferred(true);
-                  onOpenFile(path);
-                }}
-                onSelectedFilesChange={setSelectedFiles}
-                answersPanelFind={!previewPath}
-                workspaceMutationId={workspaceMutationId}
-                {...(previewPath
-                  ? {
-                      onRefreshSelectedFile: () => {
-                        if (!isDocument && !isPdf && !isMedia) file.refresh();
-                        setFileRefreshRevision((value) => value + 1);
-                      },
-                    }
-                  : {})}
-              />
+              {renderFileBrowserPanel === null ? (
+                <FileBrowserPanel {...fileBrowserPanelProps} />
+              ) : (
+                renderFileBrowserPanel(fileBrowserPanelProps)
+              )}
             </div>
           </FileExplorerPane>
         ) : null}
