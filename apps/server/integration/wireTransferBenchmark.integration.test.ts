@@ -216,6 +216,10 @@ import * as WorkspaceFileSystem from "../src/workspace/WorkspaceFileSystem.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as Ws from "../src/ws.ts";
+import * as GitVcsDriver from "../src/vcs/GitVcsDriver.ts";
+import * as PipelineDefinitions from "../src/pipelines/PipelineDefinitions.fork.ts";
+import * as PipelineService from "../src/pipelines/PipelineService.fork.ts";
+import * as PipelineReportsExclude from "../src/pipelines/pipelineReportsExclude.fork.ts";
 import {
   diffWebSocketTransferTotals,
   measureHttpGet,
@@ -1430,6 +1434,17 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       const layerAllServices = Layer.mergeAll(
         layerUnusedServices,
         layerThreadManagement,
+        PipelineDefinitions.layer,
+        PipelineService.layer.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              layerThreadManagement,
+              Layer.mock(Orchestrator.OrchestratorV2)({}),
+              PipelineDefinitions.layer,
+              PipelineReportsExclude.layer.pipe(Layer.provide(GitVcsDriver.layer)),
+            ),
+          ),
+        ),
         layerGitWorkflow,
         layerVcs,
         layerDesktopTelemetry,

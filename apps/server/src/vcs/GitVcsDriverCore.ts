@@ -56,7 +56,7 @@ import { resolveProjectFileBackedSetting } from "@t3tools/shared/projectSettings
 import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observability/Metrics.ts";
 import { branchNameFromHeadRef } from "./gitRefs.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
-import { addWorktreeWithPruneFork } from "./GitVcsDriverCore.fork";
+import { addWorktreeWithPruneFork } from "./GitVcsDriverCore.fork.ts";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 import { CHECKPOINT_REFS_PREFIX } from "./VcsDriver.ts";
@@ -7643,11 +7643,15 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           file.changeType !== undefined &&
           file.changeType !== "deleted",
       ) === true;
-    const readPatch = (ref: string, env: NodeJS.ProcessEnv | undefined, allowNonZeroExit = false) =>
+    const readPatch = (
+      ref: string | readonly [string, string],
+      env: NodeJS.ProcessEnv | undefined,
+      allowNonZeroExit = false,
+    ) =>
       executeGit(
         "GitVcsDriver.getReviewDiffPreview.patch",
         cwd,
-        [...diffArgs, ...patchArgs, ref, "--", ...pathArgs],
+        [...diffArgs, ...patchArgs, ...refArgs(ref), "--", ...pathArgs],
         {
           allowNonZeroExit,
           maxOutputBytes: patchLimit,

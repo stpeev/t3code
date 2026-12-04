@@ -1,7 +1,8 @@
 import {
   PIPELINES_FILE_NAME,
   type PipelineDefinition,
-  PipelineError, DEFAULT_PIPELINES_CONFIG_TEXT,
+  PipelineError,
+  DEFAULT_PIPELINES_CONFIG_TEXT,
   type PipelinesConfigText,
   type PipelinesEnsureConfigFileResult,
   type PipelinesSaveConfigTextInput,
@@ -44,8 +45,7 @@ export class PipelineDefinitions extends Context.Service<
       input: PipelinesSaveConfigTextInput,
     ) => Effect.Effect<PipelinesSaveConfigTextResult, PipelineError>;
   }
->()("t3/pipelines/PipelineDefinitions") {}
-
+>()("t3/pipelines/PipelineDefinitions.fork/PipelineDefinitions") {}
 
 const EMPTY_STATE: PipelineDefinitionsState = { pipelines: [], issues: [] };
 

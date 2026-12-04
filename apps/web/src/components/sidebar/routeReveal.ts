@@ -4,10 +4,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 
 import { observeResize } from "~/lib/observeResize";
 
-import {
-  filterVisibleThreadListThreads,
-  type VisibleThreadListThread,
-} from "@t3tools/client-runtime/state/thread-list";
+import { type VisibleThreadListThread } from "@t3tools/client-runtime/state/thread-list";
 import { filterSidebarV2VisibleThreads } from "../Sidebar.logic.fork";
 
 // AppSidebarLayout owns this so drawer and Settings remounts preserve the chosen project scope.

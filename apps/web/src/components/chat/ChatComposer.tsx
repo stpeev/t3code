@@ -311,8 +311,8 @@ import { deriveLatestContextWindowSnapshot } from "@t3tools/client-runtime/conte
 import {
   resolveContextWindowModelDisplayName,
   shouldReserveContextWindowMeter,
-} from "./ContextWindowMeter.logic";
-import { handleSlashCommandFork, useChatComposerFork } from "./ChatComposer.fork";
+} from "./ContextWindowMeter.logic.fork";
+import { handleSlashCommandFork, getChatComposerFork } from "./ChatComposer.fork";
 import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
@@ -793,7 +793,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canMoveEditingQueuedMessageToStash,
     onMoveEditingQueuedMessageToStash,
   } = props;
-  const chatComposerFork = useChatComposerFork(props);
+  const chatComposerFork = getChatComposerFork(props);
   const activeContextWindow = deriveLatestContextWindowSnapshot(
     contextWindowEntries,
     contextWindowLiveUsage,
@@ -2461,8 +2461,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         applyPromptReplacement,
         setComposerHighlightedItemId,
         onContextUsageCommand: chatComposerFork.onContextUsageCommand,
-        planModeUiEnabled,
-        handleInteractionModeChange,
       });
       return;
     }

@@ -15,7 +15,20 @@ export type ContextWindowSnapshot = NullableContextWindowUsage & {
   readonly updatedAt: string;
 };
 
-export function formatContextWindowTokens(value: number | null): string {
+const formats = new Map<string, Intl.NumberFormat>();
+
+function formatFraction(value: number, locale: string | undefined): string {
+  const key = locale ?? "";
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false });
+    formats.set(key, format);
+  }
+  return format.format(value);
+}
+
+// Callers may pass a formatting locale so the value re-formats on a language switch.
+export function formatContextWindowTokens(value: number | null, locale?: string): string {
   if (value === null || !Number.isFinite(value)) {
     return "0";
   }
@@ -23,12 +36,12 @@ export function formatContextWindowTokens(value: number | null): string {
     return `${Math.round(value)}`;
   }
   if (value < 10_000) {
-    return `${(value / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+    return `${formatFraction(value / 1_000, locale)}k`;
   }
   if (value < 999_500) {
     return `${Math.round(value / 1_000)}k`;
   }
-  return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}m`;
+  return `${formatFraction(value / 1_000_000, locale)}m`;
 }
 
 export function formatContextWindowPercentage(value: number | null): string | null {
@@ -163,6 +176,7 @@ export function summarizeContextUsage(
 export {
   deriveLatestContextWindowSnapshot,
   hasDismissedResumeCompaction,
+  keptProviderTurns,
   latestProviderTurnTokenUsage,
   shouldOfferResumeCompaction,
 } from "./state/contextWindow.ts";

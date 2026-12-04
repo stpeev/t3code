@@ -1,3 +1,4 @@
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import {
   deriveLastTurnUsage,
   deriveLatestContextWindowSnapshot,
@@ -10,11 +11,7 @@ import { useSelectedThreadVisibleTurnItems } from "../../state/use-thread-detail
  * the selected thread.
  */
 export function useThreadRouteScreenFork(
-  selectedThreadDetail: {
-    readonly providerTurns?: ReadonlyArray<{ readonly tokenUsage?: unknown }>;
-    readonly providerThreads: ReadonlyArray<{ readonly id: string }>;
-    readonly thread: { readonly activeProviderThreadId: string };
-  } | null,
+  selectedThreadDetail: OrchestrationV2ThreadProjection | null,
 ) {
   const selectedVisibleTurnItems = useSelectedThreadVisibleTurnItems();
   // Same inputs as the web composer meter: live provider usage, then the provider thread, then compactions.

@@ -1,8 +1,3 @@
-import {
-  deriveLatestContextWindowSnapshot,
-  type ContextWindowSnapshot,
-} from "@t3tools/client-runtime/context-window";
-
 import { extendReplacementRangeForTrailingSpace } from "../../composer-logic";
 
 declare module "./ChatComposer" {
@@ -17,7 +12,7 @@ declare module "./ChatComposer" {
  * calls this hook and reads the returned object where the fork adds the command
  * availability flag and the opener.
  */
-export function useChatComposerFork(props: { onContextUsageCommand?: (() => void) | undefined }) {
+export function getChatComposerFork(props: { onContextUsageCommand?: (() => void) | undefined }) {
   const { onContextUsageCommand } = props;
   const contextUsageCommandAvailable = onContextUsageCommand !== undefined;
   return { onContextUsageCommand, contextUsageCommandAvailable };
@@ -31,8 +26,6 @@ export function handleSlashCommandFork({
   applyPromptReplacement,
   setComposerHighlightedItemId,
   onContextUsageCommand,
-  planModeUiEnabled,
-  handleInteractionModeChange,
 }: {
   item: { readonly command: string };
   trigger: { readonly rangeStart: number; readonly rangeEnd: number };
@@ -45,8 +38,6 @@ export function handleSlashCommandFork({
   ) => boolean;
   setComposerHighlightedItemId: (id: string | null) => void;
   onContextUsageCommand?: (() => void) | undefined;
-  planModeUiEnabled: boolean;
-  handleInteractionModeChange: (mode: "plan" | "default") => void;
 }) {
   if (item.command === "context-usage") {
     const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {

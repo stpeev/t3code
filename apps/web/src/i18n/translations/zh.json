@@ -1,6 +1,5 @@
 {
   "58340a699c9ec941": "侧聊",
-  "80b5e637e4e2b99b": "评论必须锚定到差异中的某一行。",
   "ee478f4526b4ca8f": "会话",
   "e059497cb4d3306a": [
     [
@@ -428,7 +427,7 @@
   "9cc3c721b0c8d818": "尚不清楚是否已关联",
   "e4a5c813644623b8": "已关联",
   "925784e5630d12ab": "此应用未连接到该机器",
-  "e4e3a0e32860a38a": "你在该机器上的登录状态无法创建配对码",
+  "e4e3a0e32860a38a": "你在该机器上的会话无法创建配对码",
   "82410ee7e0b0a43f": "没有其他机器可访问的地址",
   "16dce40186d05bc8": [
     [
@@ -440,7 +439,7 @@
     [
       "target"
     ],
-    " 无法反向关联：你在该机器上的登录状态无法创建关联。"
+    " 无法反向关联：你在该机器上的会话无法创建关联。"
   ],
   "8568ddd1a91a3dc7": [
     [
@@ -450,7 +449,7 @@
     [
       "source"
     ],
-    " 上的登录状态无法创建配对码。"
+    " 上的会话无法创建配对码。"
   ],
   "228db7a2da45aef5": [
     [
@@ -877,8 +876,8 @@
     ]
   ],
   "fdd298e5952bda51": "请回答问题后再编辑排队消息",
-  "efe351f7ec99eea8": "无法朗读此回复。",
-  "15dd6ee655517763": "无法继续朗读。",
+  "efe351f7ec99eea8": "Could not read this response.",
+  "15dd6ee655517763": "Could not resume speech.",
   "84207cfdd492fd97": "背景说明，无代码",
   "79ffc779b271fe0b": [
     [
@@ -937,8 +936,8 @@
     " 需要 body、headers 或 query 下的路径，以及一个值。"
   ],
   "56bee13ecd65205d": "安全存储，绝不会展示给智能体",
-  "8e204ff0a93b163a": "不会出现在聊天中，而是存放在一个私密文件里，此智能体的命令可在 24 小时内读取",
-  "a378af4be3c2c500": "不会出现在聊天中，而是存放在私密文件里，此智能体的命令可在 24 小时内读取",
+  "8e204ff0a93b163a": "不会出现在对话中，而是存放在一个私密文件里，此智能体的命令可在 24 小时内读取",
+  "a378af4be3c2c500": "不会出现在对话中，而是存放在私密文件里，此智能体的命令可在 24 小时内读取",
   "a5d0450a81e31cfa": "粘贴凭据",
   "5b9acf8a434c232e": "已安全保存并保密",
   "383ec0d25615ca90": [
@@ -2844,12 +2843,19 @@
       "count",
       "plural",
       {
-        "other": [
-          "已检查 MCP 服务器 ",
+        "one": [
+          "Checked MCP servers ",
           [
             "count"
           ],
-          " 次"
+          " time"
+        ],
+        "other": [
+          "Checked MCP servers ",
+          [
+            "count"
+          ],
+          " times"
         ]
       }
     ]
@@ -2859,12 +2865,19 @@
       "count",
       "plural",
       {
-        "other": [
-          "尝试检查 MCP 服务器 ",
+        "one": [
+          "Tried to check MCP servers ",
           [
             "count"
           ],
-          " 次"
+          " time"
+        ],
+        "other": [
+          "Tried to check MCP servers ",
+          [
+            "count"
+          ],
+          " times"
         ]
       }
     ]
@@ -2874,12 +2887,19 @@
       "count",
       "plural",
       {
-        "other": [
-          "已设置 ",
+        "one": [
+          "Set up ",
           [
             "count"
           ],
-          " 个 MCP 服务器"
+          " MCP server"
+        ],
+        "other": [
+          "Set up ",
+          [
+            "count"
+          ],
+          " MCP servers"
         ]
       }
     ]
@@ -2889,12 +2909,19 @@
       "count",
       "plural",
       {
-        "other": [
-          "尝试设置 ",
+        "one": [
+          "Tried to set up ",
           [
             "count"
           ],
-          " 个 MCP 服务器"
+          " MCP server"
+        ],
+        "other": [
+          "Tried to set up ",
+          [
+            "count"
+          ],
+          " MCP servers"
         ]
       }
     ]
@@ -2904,12 +2931,19 @@
       "count",
       "plural",
       {
-        "other": [
-          "已移除 ",
+        "one": [
+          "Removed ",
           [
             "count"
           ],
-          " 个 MCP 服务器"
+          " MCP server"
+        ],
+        "other": [
+          "Removed ",
+          [
+            "count"
+          ],
+          " MCP servers"
         ]
       }
     ]
@@ -2919,12 +2953,19 @@
       "count",
       "plural",
       {
-        "other": [
-          "尝试移除 ",
+        "one": [
+          "Tried to remove ",
           [
             "count"
           ],
-          " 个 MCP 服务器"
+          " MCP server"
+        ],
+        "other": [
+          "Tried to remove ",
+          [
+            "count"
+          ],
+          " MCP servers"
         ]
       }
     ]
@@ -4101,7 +4142,7 @@
   "cf8ae88059c0f90f": "PR",
   "aa9d6b9fc5e5238a": "已关联的 issue",
   "f6ee86dff72ea9ff": "提供方",
-  "bbb06b41a032f146": "运行中的子智能体",
+  "bbb06b41a032f146": "运行中的子代理",
   "62d0b7045746d0a3": "时间和状态",
   "13ad3a7e72d0e655": "Pipeline stage",
   "064952735a6b1186": "间隔",
@@ -4251,36 +4292,35 @@
     " 运行的 T3 Code 版本较旧"
   ],
   "1264a8595d7f54c0": "此设备的时钟不准确",
-<<<<<<< HEAD
   "4b3c32488aeb6888": [
-    "此设备在 ",
+    "This device's session on ",
     [
       "host"
     ],
-    " 上的登录状态已过期"
+    " expired"
   ],
   "4f999b756625e3c9": [
-    "此设备对 ",
+    "This device's access to ",
     [
       "host"
     ],
-    " 的访问权限已被撤销"
+    " was revoked"
   ],
   "2c0262f6931c8c4d": [
+    "T3 Code on ",
     [
       "host"
     ],
-    " 上的 T3 Code 未收到此设备的登录信息"
+    " did not receive this device's sign-in"
   ],
-  "96b19540d3b0d48b": "T3 Connect 拒绝了此设备的登录证明",
+  "96b19540d3b0d48b": "T3 Connect rejected this device's sign-in proof",
   "133b5b6c6db541b9": [
+    "T3 Code on ",
     [
       "host"
     ],
-    " 上的 T3 Code 拒绝了此设备的登录证明"
+    " rejected this device's sign-in proof"
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "7f1fbbeca06af652": [
     [
       "host"
@@ -4362,16 +4402,12 @@
     ],
     " 的隧道"
   ],
-<<<<<<< HEAD
   "99764ff16fb386f2": [
-    "此设备没有访问 ",
+    "This device does not have permission to access ",
     [
       "host"
-    ],
-    " 的权限"
+    ]
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "51ae508ed80acee6": [
     [
       "host"
@@ -4437,68 +4473,65 @@
     ],
     " 上开启自动日期与时间，然后重试。"
   ],
-<<<<<<< HEAD
   "f121312ffb55e385": [
-    "此设备在 ",
+    "This device's session on ",
     [
       "host"
     ],
-    " 上的登录状态已过期。请重试，或退出 T3 Connect 后重新登录。"
+    " expired. Retry, or sign out of T3 Connect and sign in again."
   ],
   "296de0abdaad2844": [
-    "此设备在 ",
+    "This device's session on ",
     [
       "host"
     ],
-    " 上的登录状态已过期。请使用 ",
+    " expired. Pair it again with a new pairing link from ",
     [
       "host"
     ],
-    " 提供的新配对链接重新配对。"
+    "."
   ],
   "055014fc8f5555d6": [
-    "此设备对 ",
+    "This device's access to ",
     [
       "host"
     ],
-    " 的访问权限已被撤销。请重试，或在 ",
+    " was revoked. Retry, or approve this device again on ",
     [
       "host"
     ],
-    " 上重新批准此设备。"
+    "."
   ],
   "f74bda2f439dc17e": [
-    "此设备对 ",
+    "This device's access to ",
     [
       "host"
     ],
-    " 的访问权限已被撤销。请使用 ",
+    " was revoked. Pair it again with a new pairing link from ",
     [
       "host"
     ],
-    " 提供的新配对链接重新配对。"
+    "."
   ],
-  "2e7dc4607c528a79": "请重试。如果仍然失败，请退出 T3 Connect 后重新登录。",
+  "2e7dc4607c528a79": "Retry. If it keeps failing, sign out of T3 Connect and sign in again.",
   "16c7db717f07a9cc": [
-    "请检查 ",
+    "Check whether a reverse proxy in front of ",
     [
       "host"
     ],
-    " 前面的反向代理是否移除了 Authorization 请求头，或使用 ",
+    " is stripping the Authorization header, or pair this device again with a new pairing link from ",
     [
       "host"
     ],
-    " 提供的新配对链接重新配对此设备。"
+    "."
   ],
   "f6b8265f592c9ff9": [
-    "请重试。如果仍然失败，请检查此设备与 ",
+    "Retry. If it keeps failing, check any proxy between this device and ",
     [
       "host"
     ],
-    " 之间的代理，或重新配对此设备。"
+    ", or pair this device again."
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "959db46811a67482": "请确认此设备与主机登录了同一个 T3 Connect 账户。",
   "08623649139481e8": [
     "请在 ",
@@ -4551,28 +4584,29 @@
   "78e71c35396e1200": "此设备上的 VPN、防火墙或 DNS 过滤器可能会阻止隧道连接。",
   "1a91e028fcc66d25": "请尝试其他网络，或添加 Tailscale 地址等直连线路。",
   "cfce15ec99663778": [
-    "此设备在 ",
+    "This device's sign-in to ",
     [
       "host"
     ],
-    " 上的登录未授予所需的访问权限。请重试，或退出 T3 Connect 后重新登录。"
+    " does not grant the required access. Retry, or sign out of T3 Connect and sign in again."
   ],
   "be9c037310085460": [
-    "此设备在 ",
+    "This device's sign-in to ",
     [
       "host"
     ],
-    " 上的登录未授予所需的访问权限。请使用 ",
+    " does not grant the required access. Pair it again with a pairing link from ",
     [
       "host"
     ],
-    " 提供且包含所需权限的配对链接重新配对。"
+    " that grants the needed permissions."
   ],
   "a424fe10a4cfed9d": [
+    "T3 Code on ",
     [
       "host"
     ],
-    " 上的 T3 Code 未接受此设备的登录。请重试，或退出 T3 Connect 后重新登录。"
+    " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
   ],
   "a13e24621d73dee1": [
     "此设备在 ",
@@ -4647,9 +4681,9 @@
     ],
     "）。请移除此连接后重新添加。"
   ],
-  "57b997ea239b01eb": "环境未收到此请求的凭据。",
-  "4e35f20768655e8d": "环境的登录状态已过期。",
-  "3db2fe8775c0c11c": "环境的登录状态已被撤销。",
+  "57b997ea239b01eb": "The environment did not receive credentials for this request.",
+  "4e35f20768655e8d": "The environment session has expired.",
+  "3db2fe8775c0c11c": "The environment session was revoked.",
   "6a7eefcdebd51956": "环境凭据无效。",
   "0a923bdf389555ac": "环境凭据未授予所需的访问权限。",
   "b554ce38015db36b": "环境拒绝了身份验证请求。",
@@ -4691,22 +4725,19 @@
     ],
     "。请将其添加为独立环境。"
   ],
-<<<<<<< HEAD
-  "a00650204a67f954": "只有 T3 Connect 找到的地址才能直接配对。",
-  "3706b4712aa54731": "请先连接到此环境，再进行直接配对。",
-  "4d46008614db6682": "请先通过 T3 Connect 连接到此环境，再进行直接配对。",
-  "19ec7f443ee94399": "请在此环境中更新 T3 Code 以直接配对。",
+  "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
+  "3706b4712aa54731": "Connect to this environment before pairing directly.",
+  "4d46008614db6682": "Connect to this environment through T3 Connect before pairing directly.",
+  "19ec7f443ee94399": "Update T3 Code on this environment to pair directly.",
   "2f27f3ecb9bf8c15": [
-    "环境无法签发配对码：",
+    "The environment could not issue a pairing code: ",
     [
       "cause"
     ]
   ],
-  "fdf05ae83a79abfe": "此环境已不再保存。",
-  "515cd49a93147b17": "此设备无法签署配对请求。",
-  "392aee0f679754d8": "你在配对过程中退出了 T3 Connect。",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "fdf05ae83a79abfe": "This environment is no longer saved.",
+  "515cd49a93147b17": "This device could not sign the pairing request.",
+  "392aee0f679754d8": "You signed out of T3 Connect while pairing.",
   "9e0bfb0117e752dd": "环境 URL 无效。",
   "78b74c9039fcde9a": "只能编辑已保存的 bearer 环境。",
   "3aebd53b885b54da": "已保存的 bearer 凭据不可用。",
@@ -4754,10 +4785,7 @@
     ],
     "。请在该环境的设置中将其添加为路由。"
   ],
-<<<<<<< HEAD
-  "cf60d69dc03bf548": "配对期间，此线路已更改或移除。",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "cf60d69dc03bf548": "This route changed or was removed while pairing.",
   "dbd54874f8c4c135": "路由顺序必须包含每条已保存的路由，且不能重复。",
   "35ae3cbd471897be": [
     "连接配置 ",
@@ -4824,7 +4852,7 @@
     ]
   ],
   "9689a1f05388dacc": "此浏览器无法播放该设备的 WebRTC 画面。",
-  "fb333d76045b519b": "此设备已不可用。请重新打开以继续。",
+  "fb333d76045b519b": "This device is no longer available. Open it again to continue.",
   "a39d28427152ff07": "此 Device Hub 不提供固定的 Duo 显示画面。",
   "f87190afbed03e8a": "已无法接收设备画面，正在重新连接…",
   "734a300760368b8c": [
@@ -4988,21 +5016,18 @@
     ],
     "）。"
   ],
-<<<<<<< HEAD
-  "8aa9ad39cfb09049": "中继正在限制来自此环境的智能体活动更新。",
-  "60b223a4ed49fb07": "此机器的密钥已更改。请刷新并重新核对代码。",
+  "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment.",
+  "60b223a4ed49fb07": "This machine's key changed. Refresh and compare the code again.",
   "93cd1976850fed52": [
-    "中继拒绝了机器请求（",
+    "Relay rejected the machine request (",
     [
       "reason"
     ],
-    "）。"
+    ")."
   ],
-  "2bd26446508bc312": "此机器请求已不存在。",
-  "c68e969fff89a16e": "此机器请求已被处理。",
-  "6fc38d4f0413a5d5": "等待此地址的机器过多。",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "2bd26446508bc312": "This machine request no longer exists.",
+  "c68e969fff89a16e": "This machine request was already handled.",
+  "6fc38d4f0413a5d5": "Too many machines are waiting for this address.",
   "95690dfe04bff138": [
     "中继发生了内部错误（",
     [
@@ -5035,9 +5060,9 @@
   "aac81e62cf8cd19b": "中继查询 T3 Chat 关联超时。",
   "fd16edb8e14be650": "中继请求 T3 Chat 关联超时。",
   "3757a7e7e6614061": "中继取消 T3 Chat 关联超时。",
-  "ee5ae0984a30bebf": "加载机器请求超时。",
-  "d9496b9763a7f3b3": "添加机器超时。",
-  "54466884913fc9fd": "拒绝机器超时。",
+  "ee5ae0984a30bebf": "Loading machine requests timed out.",
+  "d9496b9763a7f3b3": "Adding the machine timed out.",
+  "54466884913fc9fd": "Rejecting the machine timed out.",
   "3972e190f347696f": "中继 URL 必须是安全的绝对 HTTPS 源地址。",
   "ea5ada135b0ccf17": "无法通过中继交换 DPoP 访问 token。",
   "737d3906ffff5cc6": "无法交换中继 DPoP 访问 token：",
@@ -5069,12 +5094,12 @@
   "2a84feba2a5a0f50": "无法开始关联 T3 Chat：",
   "2574c185a04794cc": "无法通过中继取消 T3 Chat 关联。",
   "9aede2e3f482a399": "无法取消关联 T3 Chat 账户：",
-  "3fee85a44fb6e14e": "无法加载机器请求。",
-  "56aab9a5adf8bd92": "无法加载机器请求：",
-  "64d07c90396d11ae": "无法添加该机器。",
-  "d94081fe7365f85b": "无法添加该机器：",
-  "a91876ba6f77c9da": "无法拒绝该机器。",
-  "9d4f6d521e23b390": "无法拒绝该机器：",
+  "3fee85a44fb6e14e": "Could not load machine requests.",
+  "56aab9a5adf8bd92": "Could not load machine requests:",
+  "64d07c90396d11ae": "Could not add the machine.",
+  "d94081fe7365f85b": "Could not add the machine:",
+  "a91876ba6f77c9da": "Could not reject the machine.",
+  "9d4f6d521e23b390": "Could not reject the machine:",
   "732a89aba392f0e2": "中继授予了意外的 DPoP 访问 token 权限范围。",
   "5f452876d6f22e93": "无法创建中继 token 的 DPoP 证明。",
   "5ccb5d6ac62fb4c4": "无法创建中继请求的 DPoP 证明。",
@@ -5084,7 +5109,7 @@
   "5dcd1920bf4390e5": "请先登录 T3 Connect，再注销环境。",
   "90eecee7de5a621f": "请先登录 T3 Connect，再关联 T3 Chat。",
   "165d0f587b040a74": "请先登录 T3 Connect，再取消关联 T3 Chat。",
-  "92ec6fee3f2afee1": "添加或拒绝机器前，请先登录 T3 Connect。",
+  "92ec6fee3f2afee1": "Sign in to T3 Connect before adding or rejecting a machine.",
   "4ab74e5b04bcbbdb": "请先登录 T3 Connect，再加载中继数据。",
   "f50c2c167df8c59e": "无法加载 T3 Connect 数据。",
   "3d04fa76db44a4c8": [
@@ -5344,10 +5369,10 @@
   "a4cec41b7334e4c0": "分支已与上游分叉。请先变基或合并。",
   "ffc50cdf55ade72c": "拉取",
   "773c05ddfc6e1fd3": "分支已是最新，无需操作。",
-  "4ff099da295322ea": "工作树没有更改。请先修改再提交。",
+  "4ff099da295322ea": "工作树没有改动。请先修改再提交。",
   "3185100fcff5e9b5": "当前无法提交。",
   "208b09bf47d09af2": "游离 HEAD：请先检出一个分支再推送。",
-  "4c0ada2e443d6ec8": "推送前请先提交或贮藏本地更改。",
+  "4c0ada2e443d6ec8": "推送前请先提交或贮藏本地改动。",
   "967be4590b4e8cee": "分支落后于上游。请先拉取或变基再推送。",
   "2f6451d740159f3f": "推送前请添加名为 “origin” 的远端。",
   "ab6c5c4ec7614435": "当前无法推送。",
@@ -5704,8 +5729,8 @@
   "bebcd316dae945d9": "仅移除项目条目，磁盘上的文件会保留。",
   "35dbd4fa0d95b57e": "此项目组中的其他条目不受影响。",
   "0e54bead1984a4c7": "此操作无法撤销。",
-  "dfed99393c514126": "此环境的登录状态已过期。请刷新页面或重新配对此设备。",
-  "e86e515f1ecc08b7": "此环境的登录状态已被撤销。请重新配对此设备以恢复访问权限。",
+  "dfed99393c514126": "This environment session has expired. Refresh the page or pair this device again.",
+  "e86e515f1ecc08b7": "This environment session was revoked. Pair this device again to restore access.",
   "fc2ffe5f298d89fa": "此环境的登录状态已失效（invalid_credential）。请刷新页面，或退出并重新打开 T3 Code。",
   "f35ed412353e4761": "环境未响应 PR 请求。",
   "fbd8f6c6e68baa18": "环境已被移除。",
@@ -6058,15 +6083,12 @@
       "last"
     ]
   ],
-<<<<<<< HEAD
   "9cbfb8fc9be6b579": [
-    "正在监视拉取请求 ",
+    "Watching pull requests ",
     [
       "references"
     ]
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "6c9cb181dee397d3": [
     "等待中 · ",
     [
@@ -8369,12 +8391,12 @@
       "status",
       "select",
       {
-        "completed": "已列出 MCP 服务器",
-        "declined": "已拒绝列出 MCP 服务器",
-        "failed": "无法列出 MCP 服务器",
-        "inProgress": "正在列出 MCP 服务器",
-        "other": "正在列出 MCP 服务器",
-        "stopped": "已停止列出 MCP 服务器"
+        "completed": "Listed MCP servers",
+        "declined": "Declined to list MCP servers",
+        "failed": "Failed to list MCP servers",
+        "inProgress": "Listing MCP servers",
+        "other": "Listing MCP servers",
+        "stopped": "Stopped listing MCP servers"
       }
     ]
   ],
@@ -8383,12 +8405,12 @@
       "status",
       "select",
       {
-        "completed": "已设置 MCP 服务器",
-        "declined": "已拒绝设置 MCP 服务器",
-        "failed": "无法设置 MCP 服务器",
-        "inProgress": "正在设置 MCP 服务器",
-        "other": "正在设置 MCP 服务器",
-        "stopped": "已停止设置 MCP 服务器"
+        "completed": "Set up an MCP server",
+        "declined": "Declined to set up an MCP server",
+        "failed": "Failed to set up an MCP server",
+        "inProgress": "Setting up an MCP server",
+        "other": "Setting up an MCP server",
+        "stopped": "Stopped setting up an MCP server"
       }
     ]
   ],
@@ -8397,12 +8419,12 @@
       "status",
       "select",
       {
-        "completed": "已移除 MCP 服务器",
-        "declined": "已拒绝移除 MCP 服务器",
-        "failed": "无法移除 MCP 服务器",
-        "inProgress": "正在移除 MCP 服务器",
-        "other": "正在移除 MCP 服务器",
-        "stopped": "已停止移除 MCP 服务器"
+        "completed": "Removed an MCP server",
+        "declined": "Declined to remove an MCP server",
+        "failed": "Failed to remove an MCP server",
+        "inProgress": "Removing an MCP server",
+        "other": "Removing an MCP server",
+        "stopped": "Stopped removing an MCP server"
       }
     ]
   ],
@@ -8753,7 +8775,7 @@
   "54c8274338c255ec": "更改版本控制",
   "f66e29b8b0fff02b": "提交、推送、管理分支和仓库，以及修改 pull request。",
   "1d97fd51ea7cfe62": "读取文件",
-  "58d242340f308726": "浏览主机文件、搜索工作区和查看本地更改。",
+  "58d242340f308726": "浏览主机文件、搜索工作区和查看本地改动。",
   "96abb2b9f5588524": "写入文件",
   "47767104cca3319b": "编辑工作区文件，并将计划保存到磁盘。",
   "5986a583df122852": "查看访问权限",
@@ -8973,9 +8995,9 @@
   "4dd1e2dd1d52ded5": "更新环境偏好设置",
   "ed540e076c53684e": "读取主题",
   "d2adc348f98c2ee6": "设置主题",
-  "97c5edf5963a188d": "列出 MCP 服务器",
-  "eb9a5eca00ab1289": "设置 MCP 服务器",
-  "8c543c73a3b7c3f5": "移除 MCP 服务器",
+  "97c5edf5963a188d": "List MCP servers",
+  "eb9a5eca00ab1289": "Set up an MCP server",
+  "8c543c73a3b7c3f5": "Remove an MCP server",
   "5d0073f8f89c6872": "启动项目会话",
   "4409a4deca3eda41": "列出项目",
   "f9e808763f69d497": "读取项目",
@@ -10044,9 +10066,6 @@
   "7d4bb884e519b298": "克隆完成后会复制这些文件。Git 整体忽略的文件夹（如 node_modules）不会被复制。",
   "10da7d087cc8511f": "关闭",
   "68c3fc91482c027e": "关闭（Esc）",
-  "cfbdf75fdb0c8102": "自定义前端",
-  "3fe91fa543770231": "配置…",
-  "a348c948219c6dbf": "恢复内置前端",
   "9cf217639b7829ef": "切换主侧边栏",
   "5a5871ff4f304d82": [
     "切换主侧边栏 (",
@@ -10164,17 +10183,6 @@
     [
       "branch"
     ]
-<<<<<<< HEAD
-=======
-  ],
-  "56e37d3423dd9ed7": [
-    "创建新引用“",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "”"
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   ],
   "31dd9b8bd4791f58": "Create new ref \"",
   "c05939f02fcb26ca": "\"",
@@ -10307,7 +10315,7 @@
       }
     ]
   ],
-  "145baffff9aafcf6": "开始新聊天以切换提供方",
+  "145baffff9aafcf6": "开始新对话以切换提供方",
   "7b703205a4518826": "此会话开始后不支持切换提供方。",
   "7b4c5b2f6a7cacd3": "会话已更改。请选择一条消息重新回退。",
   "b4166372ce095fd6": "等待会话回退超时。",
@@ -10338,7 +10346,7 @@
   ],
   "42c2b330d1501e1d": "附件不可用。",
   "e4213495c52a2956": "无法中断当前这一轮。",
-  "5a396eeba2174be7": "无法添加到聊天",
+  "5a396eeba2174be7": "无法添加到对话",
   "730483f0d07d3c11": "输入框正忙，请在就绪后重试。",
   "271a3606de81e9f3": "来自应用的消息需要已开始的会话。",
   "94dd8557c6472b2a": "无法发送应用的消息。",
@@ -10354,7 +10362,7 @@
   "04c97ae61f290b83": "发送第一条消息后才能开始侧聊。",
   "48b6684ebd5e0190": "会话的工作树设置完成后可用。",
   "f8abce94738017ae": "无法压缩上下文。",
-  "b5c3bd0f05b3cde3": "聊天当前无法接收输入。",
+  "b5c3bd0f05b3cde3": "对话当前无法接收输入。",
   "a4207f6bc2774754": [
     [
       "count",
@@ -10457,6 +10465,9 @@
   "571ffaa4bc0b1432": "不关联项目新建会话",
   "9a9813c9ac981d18": "排查 issue",
   "e11e974339bb75ad": "由智能体排查 T3 Code 的问题并协助提交 issue",
+  "cfbdf75fdb0c8102": "Custom frontend",
+  "3fe91fa543770231": "Configure…",
+  "a348c948219c6dbf": "Restore bundled frontend",
   "f6386ab1adfc0f0a": "在当前会话中查找",
   "0a11016604287688": "在浏览器页面中查找",
   "1e4799a24780496c": "复制提示词链接",
@@ -10465,7 +10476,7 @@
   "646a8bc95b317f8c": "复制会话",
   "a9d175e987c826db": "为会话关联 PR",
   "521642b9445bb6f1": "显示已关联项",
-  "1157f537c401b4c1": "显示子智能体",
+  "1157f537c401b4c1": "Show subagents",
   "ee6c5844f9bfa854": "与访客共享",
   "2d3d7b18b952105e": "重启智能体会话",
   "9f8126ae246984b2": "智能体会话将重启",
@@ -10627,7 +10638,6 @@
     ],
     "（本地）"
   ],
-<<<<<<< HEAD
   "67e3c201ffcdf3e5": [
     "Start ",
     [
@@ -10641,8 +10651,6 @@
   "fee3a6f9562ecf82": "Open pipelines.json",
   "ed5bb4702bbc3196": "Created pipelines.json",
   "e8284e068ed95100": "It starts with an example pipeline. Saving the file reloads it.",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "d475af445162f952": [
     "已转发端口 ",
     [
@@ -10730,16 +10738,22 @@
     ]
   ],
   "eafabd7f251f7a5b": [
-    "有新设备登录了 ",
+    "New device signed in to ",
     [
       "count",
       "plural",
       {
+        "one": [
+          [
+            "count"
+          ],
+          " environment"
+        ],
         "other": [
           [
             "count"
           ],
-          " 个环境"
+          " environments"
         ]
       }
     ]
@@ -10838,7 +10852,6 @@
   "ee3d9f83f7b1f447": "复制文件路径",
   "f0f10661820bdfea": "已复制",
   "3ca50086601d8df1": "复制路径",
-<<<<<<< HEAD
   "8e35e48079c12eea": "Close find in diff",
   "d4085228c8d14956": "Find in diff",
   "a5c773ea160bd33a": "关闭查找",
@@ -10851,8 +10864,6 @@
   "f48e8c19582157e8": "Show changes and files",
   "647d0f1fcd176e83": "Loading files…",
   "ae999fdedb5860cb": "No changed files.",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "9698567b5b6edd9d": [
     "展开 ",
     [
@@ -10875,7 +10886,7 @@
     ]
   ],
   "dd2bf8db8f44ab76": "未提交的更改",
-  "bdad1a43dd00bd8f": "更改",
+  "bdad1a43dd00bd8f": "改动",
   "47e42af053fd291e": [
     "第 ",
     [
@@ -10888,9 +10899,9 @@
   "44ef16f15cee8fc2": "项目文件夹",
   "e1672565cc9545a3": "正在加载工具调用差异…",
   "fe4b289ff5686116": "正在加载检查点差异…",
-  "8fa199f02cb1cd36": "正在加载未提交的更改…",
+  "8fa199f02cb1cd36": "正在加载未提交的改动…",
   "77db329b7ed9ed27": "正在加载提交…",
-  "3f0383fb3807f7e0": "正在加载更改…",
+  "3f0383fb3807f7e0": "正在加载改动…",
   "6a04fa75dce373d6": "此选择没有可用的差异文件内容。",
   "9f481f15058d36fd": [
     "差异范围：",
@@ -10937,23 +10948,6 @@
       "base"
     ]
   ],
-<<<<<<< HEAD
-=======
-  "8b9b279bf2affa77": [
-    "更改比较目标。当前为 ",
-    [
-      "base"
-    ]
-  ],
-  "cc12394d7d358d10": [
-    "使用 ",
-    [
-      "ref"
-    ],
-    " 的远端版本"
-  ],
-  "16a6f79120a3515c": "仅远端",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "8188ab76f4bf694c": "正在刷新差异",
   "3858a2a5c20c7612": "刷新差异",
   "465febf92b6bed6c": "正在刷新差异…",
@@ -10966,8 +10960,8 @@
   "e3bb0984fbe0d8db": "开启差异自动换行",
   "14971f92754134f4": "关闭自动换行",
   "a03251d945b936ec": "开启自动换行",
-  "8efc1a41d8bcc24f": "显示空白字符更改",
-  "952373cdc545df22": "隐藏空白字符更改",
+  "8efc1a41d8bcc24f": "显示空白字符改动",
+  "952373cdc545df22": "隐藏空白字符改动",
   "f6cda4f7a8ff1ba6": "隐藏测试文件",
   "ecbb9b90f0a72d45": [
     [
@@ -10984,12 +10978,10 @@
       }
     ]
   ],
-  "af9108e599eef9ba": "隐藏文件树",
-  "58087f17fa326f0f": "显示文件树",
-  "0940e342864b9ff4": "正在显示已跟踪的更改。无法加载未跟踪的更改。刷新以重试。",
-  "528d326efd26ea0b": "正在显示已跟踪的更改。正在检查未跟踪的文件…",
+  "0940e342864b9ff4": "正在显示已跟踪的改动。无法加载未跟踪的改动。刷新以重试。",
+  "528d326efd26ea0b": "正在显示已跟踪的改动。正在检查未跟踪的文件…",
   "6655640e377adfe6": "此预览超出大小限制。显示的更改不完整。总计包含所有更改。",
-  "c935146ed628e321": "此预览超出大小限制。显示的更改不完整。",
+  "c935146ed628e321": "此预览超出大小限制。显示的改动不完整。",
   "d8b3515d930dbead": [
     "此工具调用更改了 ",
     [
@@ -11002,7 +10994,7 @@
     " 个。"
   ],
   "89a9b0978998f956": "内容为空。",
-  "86baff2955934c9e": "此选择没有净更改。",
+  "86baff2955934c9e": "此选择没有净改动。",
   "0c034466ee848dbd": "此选择没有可用的补丁。",
   "3305c46717f8dac4": [
     [
@@ -11020,14 +11012,7 @@
     ]
   ],
   "311f529785cd0043": "显示测试文件",
-  "5b7b7366f302e12a": "调整“更改”文件区的宽度",
-  "9223c987b1aa4fd1": [
-    [
-      "section"
-    ],
-    " 文件"
-  ],
-  "3e9ddb26c2c59bcc": "更改",
+  "3e9ddb26c2c59bcc": "改动",
   "d293587abc871e7c": "未提交的更改",
   "8f3906e1adcda127": "最近一轮",
   "519ec66932ac6e85": "Commit",
@@ -11065,7 +11050,7 @@
   "b787aa9ced655c64": "笔记本电脑",
   "1dee05196915a0c0": "迷你电脑",
   "e72aa4c8d6e56a06": "工作站",
-  "02f954df6654aca8": "正在拉取最新更改…",
+  "02f954df6654aca8": "正在拉取最新改动…",
   "d200c02e56cb9211": "正在启动版本控制操作…",
   "ee305820609daa52": [
     "创建 ",
@@ -11274,7 +11259,7 @@
     "。你可以继续使用此引用，或创建功能引用并在其上运行相同操作。"
   ],
   "4baef1042216985d": [
-    "没有可提交的更改，因此无法命名功能分支。请自行创建分支，或继续在 ",
+    "没有可提交的改动，因此无法命名功能分支。请自行创建分支，或继续在 ",
     [
       "branch"
     ],
@@ -12009,21 +11994,21 @@
   "2335d6f52bdeccfa": "Dock the panel to use this tab.",
   "34b8bdbfac01d0fa": "Dock in main window",
   "158a785cabe10dda": "工作区面板",
-  "bd64f274f3a7c225": "浏览器预览仅在 T3 Code 桌面应用中可用。",
-  "0391227db64b87f9": "终端面板仅在项目会话中可用。",
-  "102c7f0fb471514a": "打开项目后才能使用文件面板。",
+  "bd64f274f3a7c225": "Browser previews are only available in the T3 Code desktop app.",
+  "0391227db64b87f9": "Terminal surfaces are only available from a project thread.",
+  "102c7f0fb471514a": "Files are only available when a project is open.",
   "a99181af069139ed": "Diff is only available in Git repositories.",
-  "8bd90cda18ebade3": "此会话的分支尚无 pull request。",
-  "a6eca6c52b605d23": "此会话没有已关联项。",
-  "7c0ef22b4d86d3b2": "设备仅在会话中可用。",
-  "812a2837be6f89a7": "此会话还没有子智能体。",
+  "8bd90cda18ebade3": "This thread's branch has no pull request yet.",
+  "a6eca6c52b605d23": "This thread has no linked items.",
+  "7c0ef22b4d86d3b2": "Devices are only available from a thread.",
+  "812a2837be6f89a7": "This thread has no subagents yet.",
   "55c60f20f43cc38d": "仅桌面应用可用。",
-  "867cd06c54968cc5": "打开项目后可用。",
-  "087a6522627d7159": "仅适用于 Git 仓库。",
-  "73b40c54f292b3df": "此分支尚无 pull request。",
-  "e5fd2e5bc474f6f6": "没有可用的已关联项。",
-  "386a6a7a91f8971f": "在会话中可用。",
-  "af78759c2937cec5": "此会话中还没有子智能体。",
+  "867cd06c54968cc5": "Available when a project is open.",
+  "087a6522627d7159": "Available for Git repositories.",
+  "73b40c54f292b3df": "No pull request on this branch yet.",
+  "e5fd2e5bc474f6f6": "No linked items available.",
+  "386a6a7a91f8971f": "Available from a thread.",
+  "af78759c2937cec5": "No subagents in this thread yet.",
   "a431afada3e32d25": "发送第一条消息后可用。",
   "e16e8202786b7d0a": "取消标签静音",
   "b9a80f392159f169": "将标签静音",
@@ -12033,13 +12018,10 @@
   "40fbe6a49d8e0c2b": "差异",
   "1764defd1d3b1deb": "设备",
   "c3117cc485d775d5": "查看 iOS 模拟器或 Android 模拟器。",
-  "9a471246c0b75e69": "子智能体",
-  "87c43dba480dd8e0": "查看并打开此会话正在运行的子智能体。",
+  "9a471246c0b75e69": "Subagents",
+  "87c43dba480dd8e0": "Watch and open subagents running for this thread.",
   "e00d3a5841d2ccdc": "在会话继续运行的同时追问一个旁支问题。",
-<<<<<<< HEAD
   "3b14d39c5094189f": "已关联项",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "39727ba5f67a4a40": [
     [
       "label"
@@ -12082,7 +12064,7 @@
     ]
   ],
   "21eea487049664c8": "在主视图中打开",
-  "5ecf4ad2b003c0c6": "保持打开",
+  "5ecf4ad2b003c0c6": "Keep open",
   "c8f1a564df775b96": "重命名",
   "59ae8adc37d6edc8": "复制",
   "0d1065ad89bd06ba": "关闭选中的标签页",
@@ -12295,40 +12277,8 @@
   "00659cc1f70ba570": "取消置顶会话失败",
   "b06495be9eda6e6c": "调整活跃会话顺序失败",
   "dff11c9fb579760b": "调整置顶会话顺序失败",
-  "44ef83b3044fe629": "未能更新会话分组",
+  "44ef83b3044fe629": "Failed to update the thread group",
   "28aac5ae57d05f80": "无法将会话设为稍后处理",
-<<<<<<< HEAD
-=======
-  "4155b76a259950e4": [
-    "搞定（",
-    [
-      "count"
-    ],
-    "）"
-  ],
-  "09c559484f1464e3": [
-    "稍后处理（",
-    [
-      "count"
-    ],
-    "）"
-  ],
-  "bc5ec5a92e253965": "自定义…",
-  "0dd9c50df357f591": [
-    "标为未读（",
-    [
-      "count"
-    ],
-    "）"
-  ],
-  "fc5b2a4b55f5fcc0": [
-    "删除（",
-    [
-      "count"
-    ],
-    "）"
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "0deb66c028bd202e": [
     [
       "count",
@@ -12534,15 +12484,15 @@
       "title"
     ]
   ],
-  "109d9b2e249f0b3b": "部分会话未能更新",
-  "69b4919df47f81df": "请检查连接并重试。",
-  "e383e5fef833243b": "重命名分组",
-  "016a8894ec3445da": "取消分组",
-  "3f6d72fd4277b411": "添加到分组",
-  "1d712cbfb1c36bc6": "分组名称",
+  "109d9b2e249f0b3b": "Some threads could not be updated",
+  "69b4919df47f81df": "Check the connection and try again.",
+  "e383e5fef833243b": "Rename group",
+  "016a8894ec3445da": "Ungroup threads",
+  "3f6d72fd4277b411": "Add to group",
+  "1d712cbfb1c36bc6": "Group name",
   "ab72d114d0d156a9": "保存",
-  "17a26127d9e6c769": "创建分组",
-  "b1d47cb8da547ee1": "会话会保留在当前列表中。",
+  "17a26127d9e6c769": "Create group",
+  "b1d47cb8da547ee1": "Threads stay in their current lists.",
   "91dd9851247de1ac": "此环境",
   "02158996aa76f7f1": "正在搜索…",
   "4fb8f22ba6bb3b31": "搜索失败",
@@ -12565,10 +12515,10 @@
   "2f664754d005d9a7": "未找到活动会话。",
   "6095e59daf8ac2d6": "已关联",
   "c14ef1651db95d7f": "打开会话",
-  "d1f5354a78226035": "此会话已在独立窗口中打开",
-  "8f854df0cff4fba4": "移回此处",
-  "42b160509203f90d": "显示窗口",
-  "f3de0e2fedbaace6": "无法加载此会话",
+  "d1f5354a78226035": "This thread is in its own window",
+  "8f854df0cff4fba4": "Bring back here",
+  "42b160509203f90d": "Show window",
+  "f3de0e2fedbaace6": "Could not load this thread",
   "70bdebaa3d291d3b": "会话不可用",
   "a351ebbdcf1a3f7a": "此会话位于本应用未连接的环境中。",
   "54fccb6e1ebbd42a": [
@@ -12885,6 +12835,44 @@
     ]
   ],
   "81a0a9e28d128393": "终端进程正在运行",
+  "231c9f85d96ddef0": [
+    "议题 ",
+    [
+      "key"
+    ],
+    "：",
+    [
+      "title"
+    ],
+    "，",
+    [
+      "state"
+    ]
+  ],
+  "35e3215e8ad8e268": [
+    "issue ",
+    [
+      "key"
+    ],
+    "：",
+    [
+      "title"
+    ]
+  ],
+  "aa39617918698ec0": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [
+          [
+            "count"
+          ],
+          " 个关联议题"
+        ]
+      }
+    ]
+  ],
   "156e2b42b0b5133e": [
     [
       "count",
@@ -12934,7 +12922,7 @@
   ],
   "56f37ff8ca568059": "堆叠",
   "6831e9a46cbd8939": "链",
-  "3326a14ee3ac5341": "添加到聊天",
+  "3326a14ee3ac5341": "添加到对话",
   "54346cbaeca965aa": "复制",
   "e210444d674a40d1": "粘贴",
   "c84cb9c747bf311d": "全选",
@@ -13045,7 +13033,7 @@
       "i": 2,
       "c": "t3.json"
     },
-    " 中自己的命令来准备工作树线程。这些命令在此环境的机器上以你的权限运行，不受任何智能体沙盒限制。命令内容每次更改时都会再次询问你。"
+    " 中自己的命令来准备工作树线程。这些命令在此环境的机器上以你的权限运行，不受任何代理沙盒限制。命令内容每次更改时都会再次询问你。"
   ],
   "46807acd02a4ff72": "批准并继续",
   "720e66619feea1db": [
@@ -13072,10 +13060,6 @@
       "title"
     ]
   ],
-<<<<<<< HEAD
-=======
-  "ebabfd5ade14ab44": "审查评论",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "46514921584caa25": [
     [
       "count",
@@ -13288,6 +13272,7 @@
   "6fe02f72ebeedc56": "配置",
   "1a1f6c37865a03ce": "构建",
   "b4126ac8b7bff51c": "调试",
+  "a58c31c2faf929f3": "找不到脚本。",
   "d24bd290598ff8dc": "此连接无法更改项目操作。",
   "63e94a56d1d6fda2": "此连接无法修改快捷键。",
   "23aec268bfdb8bfa": "名称不能为空。",
@@ -13355,17 +13340,14 @@
   "c5fc2d75a8e09dbd": "路径",
   "e33e526a47f7ef55": "分支",
   "ab5f392a477e78d2": "丢弃草稿",
-  "c15e52da0ef2e91b": "移至分组…",
-  "f6781685f0d26730": "添加到分组…",
-  "acddde18cffaf642": "移至分组",
-  "f5abe37d221769d7": "新建分组…",
-  "78b96e6088c4cb45": "从分组中移除",
+  "c15e52da0ef2e91b": "Move to group…",
+  "f6781685f0d26730": "Add to group…",
+  "acddde18cffaf642": "Move to group",
+  "f5abe37d221769d7": "New group…",
+  "78b96e6088c4cb45": "Remove from group",
   "4764ea56fa675e1b": "在会话中查找",
-<<<<<<< HEAD
-  "4e4aef4304d3d46b": "返回主窗口",
-  "fdce7a834dd0dc4e": "弹出到独立窗口",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "4e4aef4304d3d46b": "Return to main window",
+  "fdce7a834dd0dc4e": "Pop out into window",
   "b0ee53f27b5d15c8": [
     "在 ",
     [
@@ -13582,15 +13564,12 @@
       "cause"
     ]
   ],
-<<<<<<< HEAD
   "90dc1a10c5f91071": [
-    "无法列出已置顶的目标：",
+    "Could not list pinned targets: ",
     [
       "cause"
     ]
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "85597037a07d509b": [
     "无法注册连接：",
     [
@@ -13615,15 +13594,12 @@
       "cause"
     ]
   ],
-<<<<<<< HEAD
   "a76c815f75905b7c": [
-    "无法设置连接置顶状态：",
+    "Could not set connection pinned: ",
     [
       "cause"
     ]
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "a07cfe14a1b67ee4": [
     "无法加载外壳：",
     [
@@ -13886,15 +13862,10 @@
   ],
   "d1904a749c9a71c2": "复制文本时剪贴板 API 不可用。",
   "609cb65aa4b24ee9": "无法将文本复制到剪贴板。",
-<<<<<<< HEAD
-  "2738331b829934c0": "无法置顶环境",
-  "97f8c83ea826b655": "无法取消置顶环境",
-  "fd9d8d170c75cbb5": "置顶环境失败。",
-  "4836930a469c8a9c": "取消置顶环境失败。",
-=======
-  "a2e88c6000ce259f": "读取文本时剪贴板 API 不可用。",
-  "29e03bbf849d87e3": "无法从剪贴板读取文本。",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "2738331b829934c0": "Could not pin environment",
+  "97f8c83ea826b655": "Could not unpin environment",
+  "fd9d8d170c75cbb5": "Failed to pin the environment.",
+  "4836930a469c8a9c": "Failed to unpin the environment.",
   "d0615e8d78797816": [
     "无法创建 ",
     [
@@ -14048,26 +14019,6 @@
   "9ade536105186bfc": "此环境的服务器尚不支持置顶。请更新服务器后再使用“置顶”。",
   "9f6d295cdaf7958b": "此环境的服务器尚不支持重新排列置顶会话。请更新服务器后再调整置顶顺序。",
   "3b890173a6021412": "请更新此环境的服务器，以重新排列活动会话。",
-<<<<<<< HEAD
-=======
-  "54604e3f4e62f601": [
-    "取消置顶分组“",
-    [
-      "name"
-    ],
-    "”？"
-  ],
-  "a7c968e6e1d16e87": "这会将分组中的会话移出置顶区域。",
-  "d1b05dce314d9c1e": "取消置顶会话“此会话”？",
-  "d76787f796274a3c": [
-    "取消置顶会话“",
-    [
-      "title"
-    ],
-    "”？"
-  ],
-  "6695b76e97426e7a": "这会将会话移出置顶区域。",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "705d2c620bd5c963": "会话已删除，但跳转失败",
   "e7948a6f2bea1555": "无法撤销归档",
   "99a1e8b0fadf39c2": "此会话是唯一关联到该工作树的会话：",
@@ -14089,13 +14040,13 @@
   "f61766fb193b1c87": "无法撤销取消置顶",
   "94a54b6af4ff09a7": "无法撤销“搞定”",
   "54604e3f4e62f601": [
-    "取消置顶分组“",
+    "Unpin group \"",
     [
       "name"
     ],
-    "”？"
+    "\"?"
   ],
-  "a7c968e6e1d16e87": "这会将分组中的会话移出置顶区域。",
+  "a7c968e6e1d16e87": "This will move the group's threads out of your pinned section.",
   "d1b05dce314d9c1e": "取消置顶会话“此会话”？",
   "d76787f796274a3c": [
     "取消置顶会话“",
@@ -14377,7 +14328,7 @@
   ],
   "a76e3ae104cb075e": "返回首页",
   "32f0bf2767460473": "重新加载应用",
-  "636ff2633ab8e813": "使用内置前端",
+  "636ff2633ab8e813": "Use bundled frontend",
   "e1ee7933d7e81c9e": "错误报告",
   "dc51ec5b41e61ba0": "首页",
   "a1c2e064ead9e88d": "无法新建会话",
@@ -14795,20 +14746,20 @@
     },
     " 个字符。"
   ],
-  "3c8a9de1773bb67a": "放弃你的评论？",
+  "3c8a9de1773bb67a": "Discard your comment?",
   "97585565390197f6": "放弃",
-  "abac141768d80661": "继续编辑",
+  "abac141768d80661": "Keep editing",
   "4ba4497d44b69930": "无法打开引用的回复",
   "9589508432b3f913": "请再次点击引用重试。",
   "6d81f52fa8882a54": "引用的原文已变化",
   "e6314752a98ebf43": "正在显示原回复，已保存的引用内容不变。",
-  "f6b33f6c6ccc404d": "选区操作",
+  "f6b33f6c6ccc404d": "Selection actions",
   "ffabe82493bb2edc": "选中的内容太长，无法引用",
   "9e1e62e0dcb6c4a6": "在输入框中引用选中内容",
   "3f14c9a413fb5094": "请缩短选中内容",
   "66181bbbc33b88fc": "引用",
-  "b6b373dd217d8ca9": "在侧聊中提问",
-  "a64fc1719e73c34e": "从这里朗读",
+  "b6b373dd217d8ca9": "Ask in side chat",
+  "a64fc1719e73c34e": "Read from here",
   "b4e94c16db1d9373": "子智能体",
   "a296bc3c238859b9": "命令",
   "b6ef047cb7b6c0dd": "监控",
@@ -14962,14 +14913,14 @@
     },
     "？"
   ],
-  "2ce5b965862599cc": "你有未提交的更改。它们会带到另一个分支；如果有冲突，则无法切换。",
+  "2ce5b965862599cc": "你有未提交的改动。它们会带到另一个分支；如果有冲突，则无法切换。",
   "c4280e2f9ff0e319": "切换分支",
   "2369e92930d2d529": "从这里开始编辑？",
-  "987f9aa263ef7cfd": "聊天将回退到这条消息之前，你的提示词和附件会回到输入框。选择“同时还原仓库”还会撤销你在此会话的仓库工作树中自己做的修改。项目文件夹本身的文件保持不变。",
-  "2028c02df18f2ccd": "聊天将回退到这条消息之前，你的提示词和附件会回到输入框。选择“同时还原文件”还会撤销你自己做的修改。",
+  "987f9aa263ef7cfd": "对话将回退到这条消息之前，你的提示词和附件会回到输入框。选择“同时还原仓库”还会撤销你在此会话的仓库工作树中自己做的修改。项目文件夹本身的文件保持不变。",
+  "2028c02df18f2ccd": "对话将回退到这条消息之前，你的提示词和附件会回到输入框。选择“同时还原文件”还会撤销你自己做的修改。",
   "cf29d70fe35f9529": "同时还原仓库",
   "95021203628e2378": "同时还原文件",
-  "c1c9ebabaa960f8c": "回退并保留更改",
+  "c1c9ebabaa960f8c": "回退并保留改动",
   "a1aa5adb2216d8b8": [
     "来自 ",
     [
@@ -15133,10 +15084,7 @@
     ]
   ],
   "1f7eedafdb6423d7": "正在发送消息",
-<<<<<<< HEAD
   "2ad094dd477a0f2e": "Scroll to your last prompt",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "25c5ce0cd564a6eb": [
     [
       "option"
@@ -15419,7 +15367,6 @@
   "5c40f1cc9782862d": "点击显示账户",
   "e8077c880effb48e": "点击隐藏账户",
   "6df4c22a9ae17336": "管理用量",
-<<<<<<< HEAD
   "00992b508f5cdee0": [
     "Context window ",
     [
@@ -15453,22 +15400,10 @@
     " compacts automatically when needed."
   ],
   "6aa6204471bcf63b": "上下文会在需要时自动压缩。",
-=======
-  "afdcf9a76edcdcff": [
-    [
-      "additions"
-    ],
-    " 处新增，",
-    [
-      "deletions"
-    ],
-    " 处删除"
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
-  "4c363d865e9f082e": "选择项目",
   "348af08b0abfeedd": "添加项目",
+  "4c363d865e9f082e": "选择项目",
   "3054a3b9fe618eeb": [
-    "分组：",
+    "In group ",
     [
       "name"
     ]
@@ -15512,7 +15447,6 @@
   "ddb7e6f8ce99e657": "只有能在这台机器上运行智能体的人，才能发送或拒绝这份报告。",
   "03c1eb603c112f47": "不发送",
   "653405e4ed498d9f": "发送",
-<<<<<<< HEAD
   "f983c86e40757526": [
     "第 ",
     [
@@ -15520,8 +15454,6 @@
     ],
     " 行"
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "a2d36524ccd2b5fb": [
     "第 ",
     [
@@ -15794,7 +15726,6 @@
     " 读取…"
   ],
   "c3e8cd9bf44e2f43": "正在显示之前读取的内容。",
-<<<<<<< HEAD
   "df5fdc7a4d8c2be3": [
     "位于 ",
     {
@@ -15802,8 +15733,6 @@
       "v": "v"
     }
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "40feda290b02e463": [
     "语言：",
     [
@@ -15822,7 +15751,6 @@
   "1b701d046029f013": "无法在浏览器中打开文件",
   "e302f2ff8b95e12b": "复制相对路径失败",
   "62464c2e857ca14f": "复制完整路径失败",
-  "b0f0eb1ac68d5dc8": "剪贴板 API 不可用。",
   "c0da2587fc795ced": "预览媒体",
   "ca22903258f8a238": "在内置浏览器中打开",
   "46377bad527326ed": "下载",
@@ -15925,12 +15853,13 @@
     ]
   ],
   "44217ed844aab32e": [
-    "不再询问是否登录 ",
+    "Don't ask to sign in to ",
     [
       "server"
-    ]
+    ],
+    " again"
   ],
-  "7833bb766b06f6d4": "不再询问",
+  "7833bb766b06f6d4": "Don't ask again",
   "03266c0790a8be16": [
     "已登录 ",
     [
@@ -15941,9 +15870,9 @@
     [
       "server"
     ],
-    " 需要在 T3 Code 中登录"
+    " needs a sign-in in T3 Code"
   ],
-  "40444c5493b45927": "智能体需要此登录才能使用该服务器。你将在浏览器中完成登录。",
+  "40444c5493b45927": "The agent needs this sign-in to use the server. You'll finish it in your browser.",
   "8aecbd38f1facf71": "请在浏览器中批准访问。之后浏览器会打开一个可能无法加载的页面：复制该页面的地址并粘贴到这里。",
   "2281dc87b05d4a4c": "正在开始登录…",
   "f91296e641fed934": "打开登录页面",
@@ -15984,7 +15913,7 @@
   ],
   "42b5d2e261922d73": "已被替代的尝试",
   "c2cd1abeed1da46d": "上下文压缩",
-  "96596a9c1cf43dcc": "无法朗读",
+  "96596a9c1cf43dcc": "Could not read aloud",
   "b155a9a21242207e": "上下文来自",
   "fe3b3460786d3529": "隶属于",
   "06eaa31e4413f4f0": "打开父会话",
@@ -16225,7 +16154,6 @@
   ],
   "9d058a18b3bf4322": "切换终端抽屉",
   "69605e01d600b453": "终端抽屉不可用",
-<<<<<<< HEAD
   "4689c87f037ade38": [
     "Show panel window (",
     [
@@ -16234,8 +16162,6 @@
     ")"
   ],
   "3ef81a01a6d3fc7e": "Show panel window",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c8931991393ed6ef": [
     "切换右侧面板 (",
     [
@@ -16274,7 +16200,7 @@
   "edc383735f7efaa6": "计划操作",
   "b873028b281c2720": "已复制！",
   "493f112918702671": "复制到剪贴板",
-  "83573caaca81c9e4": "折叠计划",
+  "83573caaca81c9e4": "收起计划",
   "ab327fb1fdb92a79": "展开计划",
   "0a9329ecdd07ae0d": "正在保存…",
   "ac670afc4c280e6f": "下载为 Markdown",
@@ -16360,30 +16286,28 @@
     [
       "provider"
     ],
-    " 尚未在 ",
+    " is not set up on ",
     [
       "computer"
-    ],
-    " 上设置"
+    ]
   ],
   "6b73fbb752c59656": [
     [
       "provider"
     ],
-    " 尚未在 ",
+    " is not signed in on ",
     [
       "computer"
-    ],
-    " 上登录"
+    ]
   ],
-  "4a14ba73f6dafbae": "安装并登录，大约需要一分钟。",
-  "dee784c753004b05": "登录后即可在此使用。",
+  "4a14ba73f6dafbae": "Install it and sign in. It takes about a minute.",
+  "dee784c753004b05": "Sign in to use it here.",
   "c363944848453019": [
-    "关闭 ",
+    "Dismiss ",
     [
       "provider"
     ],
-    " 设置"
+    " setup"
   ],
   "dce129cd3f56619c": [
     [
@@ -16561,16 +16485,16 @@
   "de5c52c3f47ff209": "由 T3 Code 发送",
   "ded43a280aed9f20": "打开会话",
   "7635dd64bbbe10ec": "打开自动化",
-  "a5f0bcfda41e0b8c": "继续朗读",
-  "945aec5c9eb93728": "暂停朗读",
+  "a5f0bcfda41e0b8c": "Resume reading",
+  "945aec5c9eb93728": "Pause reading",
   "e8390228d598643b": "朗读",
-  "da71f3e542e592d1": "正在准备朗读",
+  "da71f3e542e592d1": "Preparing to read",
   "93efe2d31392f93f": "已暂停",
-  "1651b2b4470b3502": "正在朗读",
-  "ee5965c6551e270b": "跳到当前位置",
-  "3156457de567e2e3": "朗读语速",
-  "88e63f144acff25e": "停止朗读",
-  "912fdb97fe4427d7": "取消语音生成",
+  "1651b2b4470b3502": "Reading aloud",
+  "ee5965c6551e270b": "Jump to current",
+  "3156457de567e2e3": "Read-aloud speed",
+  "88e63f144acff25e": "Stop reading",
+  "912fdb97fe4427d7": "Cancel speech generation",
   "6f0e108a57a89d78": "PR 不可用",
   "41a63028636d3638": "请更新此环境的 T3 Code 服务器后再浏览 pull request。",
   "9d4dd7d1d3c2c1bf": "issue 不可用",
@@ -16582,10 +16506,7 @@
     ]
   ],
   "993dcd04611f9571": "安全保存",
-<<<<<<< HEAD
-  "37369a29116b293b": "返回子智能体列表",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "37369a29116b293b": "Back to subagents",
   "c4e024a0269050de": [
     "删除侧聊“",
     [
@@ -16600,7 +16521,11 @@
   "1c6364f171ad0ff0": "把这段侧聊附加到主会话的下一条消息中。",
   "45c215da3febd92d": "删除侧聊",
   "62f78eb2a68beddf": "关闭侧聊",
-  "a5e57fdfde50aade": "添加到聊天",
+  "8d085c9ed0273724": "Stop entire workflow",
+  "e7f34f4a3a1ad8ad": "Stop subagent",
+  "a5e57fdfde50aade": "添加到对话",
+  "70821a606b7a7b4f": "停止整个工作流",
+  "3237699bd13dd4bb": "停止子智能体",
   "492a438bf9dbd45d": "这段侧聊已删除。",
   "255a537ab23ddd2d": "这个会话已不可用。",
   "40e1974e273b1144": [
@@ -16634,16 +16559,6 @@
       "label"
     ]
   ],
-<<<<<<< HEAD
-=======
-  "f983c86e40757526": [
-    "第 ",
-    [
-      "lineStart"
-    ],
-    " 行"
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "5ab46cb99970414f": "截取的终端输出",
   "557a3ede45db441c": [
     "终端片段，",
@@ -16822,16 +16737,6 @@
     },
     " 个"
   ],
-  "35e3215e8ad8e268": [
-    "issue ",
-    [
-      "key"
-    ],
-    "：",
-    [
-      "title"
-    ]
-  ],
   "0d98ad687ea383e8": [
     [
       "count",
@@ -16856,15 +16761,29 @@
   "e3738ef0423ddfe7": "恢复默认值",
   "378baf0052fef265": [
     [
-      "count"
-    ],
-    " 个磁盘共剩余 ",
-    [
       "free"
+    ],
+    " free across ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " disk"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " disks"
+        ]
+      }
     ]
   ],
   "0ac46648469c172c": [
-    "已用 ",
     [
       "used"
     ],
@@ -16872,55 +16791,53 @@
     [
       "total"
     ],
-    " (",
+    " used (",
     [
       "percent"
     ],
     "%)"
   ],
   "dad537d19fd2b20d": [
-    "剩余 ",
     [
       "free"
     ],
-    "（共 ",
+    " free of ",
     [
       "total"
-    ],
-    "）"
+    ]
   ],
   "db135655b9ec1f23": [
-    "已用 ",
     [
       "percent"
     ],
-    "% · 1 个磁盘 · ",
+    "% used · 1 disk · ",
     [
       "name"
     ]
   ],
   "5e392fe6184a9cfd": [
-    "已用 ",
     [
       "percent"
     ],
-    "%"
+    "% used"
   ],
   "6e3c8364346c2462": [
-    "磁盘空间即将用尽 · 剩余 ",
+    "Almost out of disk space · ",
     [
       "free"
-    ]
+    ],
+    " free"
   ],
   "73c1c19ec2b2398d": "磁盘空间即将用尽",
-  "dc7dde9e5aa8c55e": "磁盘满后智能体会失败。请清理空间或删除不再使用的工作树。",
+  "dc7dde9e5aa8c55e": "Agents fail once the disk is full. Free space or remove unused worktrees.",
   "58a95270c996a4c9": [
-    "磁盘空间不足 · 剩余 ",
+    "Running low on disk space · ",
     [
       "free"
-    ]
+    ],
+    " free"
   ],
-  "8c4d63afc3ec27fc": "磁盘空间不足",
+  "8c4d63afc3ec27fc": "Running low on disk space",
   "6db1a671fe0d556c": "机器负载",
   "a249c54a2e2de3b4": "CPU",
   "15166c1be00d83be": "不可用",
@@ -16941,18 +16858,18 @@
   "2a38ecc77815d9a8": "系统释放内存时智能体会反复等待。",
   "b4d3e3d43fd03323": "磁盘",
   "41301931ddd142c7": [
-    "已用 ",
     [
       "used"
     ],
-    " / ",
+    " of ",
     [
       "total"
     ],
-    "，剩余 ",
+    " used, ",
     [
       "free"
-    ]
+    ],
+    " free"
   ],
   "8ab1235557b08956": "选择要显示的内容",
   "f3e7ef7251a8e6f4": "已添加到输入框",
@@ -17224,19 +17141,16 @@
     ],
     "%"
   ],
-<<<<<<< HEAD
   "ce5c14971ba74aae": [
     [
       "label"
     ],
-    "：已用 ",
+    ": ",
     [
       "used"
     ],
-    "%"
+    "% used"
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "b2623d5adf5b4887": [
     [
       "label"
@@ -17267,23 +17181,20 @@
       "sources"
     ]
   ],
-<<<<<<< HEAD
   "ca834f7ebabb9f37": [
     [
       "label"
     ],
-    "：",
-    [
-      "accounts"
-    ],
-    " 个账号共已用 ",
+    ": ",
     [
       "used"
     ],
-    "%"
+    "% used across ",
+    [
+      "accounts"
+    ],
+    " accounts"
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "bdcef6cf8a531442": [
     [
       "label"
@@ -17318,10 +17229,6 @@
   "847d9f569fae7112": "复制给管理员的申请",
   "de15a761c845d969": "上一个匹配项",
   "0a64b8e3c2f85eed": "下一个匹配项",
-<<<<<<< HEAD
-=======
-  "a5c773ea160bd33a": "关闭查找",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "4a4f474fd09e90fd": [
     "正在移至 ",
     [
@@ -17411,7 +17318,7 @@
     [
       "title"
     ],
-    " 聊天"
+    " 对话"
   ],
   "008cfd4cecc13fd4": [
     "停止工作流 ",
@@ -17486,11 +17393,11 @@
   "63cba75f47f3e20a": "闲置",
   "0591b6893eeba4d0": "未知",
   "318dd11ac35246e4": "打开侧聊",
-  "0f8308bcf13f9677": "在此聊天中打开上下文转移",
+  "0f8308bcf13f9677": "在此对话中打开上下文转移",
   "f1026d907399cab9": "打开子智能体",
-  "6742274b2a6874d7": "在此聊天中打开父智能体",
-  "2f99392641dd648d": "在此聊天中打开分叉",
-  "d953677bb0d9bf59": "在此聊天中打开父会话",
+  "6742274b2a6874d7": "在此对话中打开父智能体",
+  "2f99392641dd648d": "在此对话中打开分叉",
+  "d953677bb0d9bf59": "在此对话中打开父会话",
   "9700c9049eca60f7": "相关会话",
   "a0670e2dc3d3c7af": [
     "在 ",
@@ -17519,11 +17426,6 @@
   "2f1833ad03b2c8e2": "之前的智能体",
   "a5e8accd9ab1ecdd": "无法合并回去",
   "23d9cb78e50a71b5": "无法断开智能体会话",
-<<<<<<< HEAD
-=======
-  "4366cec76d6e7174": "无法停止子智能体",
-  "82da957e7e4f0b27": "无法停止工作流",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "7816664d19416de2": [
     "合并回 ",
     [
@@ -17553,7 +17455,7 @@
     " 个运行中"
   ],
   "205aebd39280171b": "会话关系",
-  "06dea1c0b1c820eb": "在面板中打开子智能体",
+  "06dea1c0b1c820eb": "Open subagents in panel",
   "e9cc11706d0f04d4": "更多会话操作",
   "e570baebc968676c": [
     "侧聊 · ",
@@ -17659,9 +17561,9 @@
   ],
   "92347683e33e9f02": "转发到本机，供这里的任何应用使用",
   "3c7763243445b28d": "停止服务器",
-  "ab3eb29c2afd79f9": "需要输入",
-  "bb587c71ad619254": "无法加载子智能体",
-  "56a3cb02e961194c": "暂无子智能体",
+  "ab3eb29c2afd79f9": "Needs input",
+  "bb587c71ad619254": "Could not load subagents",
+  "56a3cb02e961194c": "No subagents yet",
   "98221e86b713e652": "正在检查…",
   "82bae19370780d87": "重新检查",
   "16a8dea865f34121": "目标项目",
@@ -17906,7 +17808,7 @@
     }
   ],
   "91aadfc843c600de": "验证 Google 账户",
-  "a2aaca7ff8310186": "打开聊天",
+  "a2aaca7ff8310186": "打开对话",
   "3a02a2fef4bc8115": "活动",
   "2e3883e61e916493": "图片",
   "ba2e438fdf4bed98": "工具调用",
@@ -18227,7 +18129,7 @@
           [
             "repositories"
           ],
-          " 没有这些轮次之前的快照，因此保留了更改。请在那里检查未提交的更改。"
+          " 没有这些轮次之前的快照，因此保留了改动。请在那里检查未提交的改动。"
         ]
       }
     ]
@@ -18252,10 +18154,7 @@
   "908cb49cd4195300": "它可能已被删除。选中的文字仍保存在你的引用中。",
   "10a45d54cc33133e": "Questions cannot be jumped to yet",
   "8b12cec191057d09": "选中的文字仍保存在你的引用中。",
-<<<<<<< HEAD
   "93df0db4a795b0c2": "这个引用指向的不是助手回复",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "0114626b2f60c7b9": [
     "大约 ",
     [
@@ -18263,10 +18162,6 @@
     ],
     " token 时会自动压缩。"
   ],
-<<<<<<< HEAD
-=======
-  "6aa6204471bcf63b": "上下文会在需要时自动压缩。",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "599230b637e5b1a8": "正在等待服务器，之后才能发送文件附件",
   "68c7c2b2ff49a6a3": "这个服务器目前不接受文件附件。请移除文件后再发送。",
   "bf3caac043a810a5": "Pipeline not started",
@@ -18342,7 +18237,7 @@
   ],
   "cbe29abb29b7b6e7": "环境与工作树",
   "4a5b2fa42b4f00e5": "分支与 PR",
-  "aa3c0b142e86e0b7": "更改",
+  "aa3c0b142e86e0b7": "改动",
   "89b47ad6c14843e3": "服务器",
   "bc3eb65b3b8e1dd9": "会话关系",
   "ae019410a77801db": "智能体任务",
@@ -18478,6 +18373,13 @@
   "0a58171324dc365f": "无法打开预览",
   "d20f79d41609a48e": "聊天代码块",
   "31b60d3150b19482": "这个问题不能附带附件。",
+  "422734bb99eac85f": [
+    "每条消息最多可附加 ",
+    [
+      "max"
+    ],
+    " 个文件。"
+  ],
   "ae7c801438d57a3c": [
     "无法将“",
     [
@@ -18485,16 +18387,6 @@
     ],
     "”读取为图片。"
   ],
-<<<<<<< HEAD
-=======
-  "422734bb99eac85f": [
-    "每条消息最多可附加 ",
-    [
-      "max"
-    ],
-    " 个文件。"
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "e6fe89c225496515": [
     "'",
     [
@@ -18502,7 +18394,6 @@
     ],
     "' 不是受支持的图片类型。请附加 GIF、HEIC、HEIF、JPEG、PNG 或 WebP 图片。"
   ],
-<<<<<<< HEAD
   "019717b4c58809c6": [
     "“",
     [
@@ -18510,15 +18401,6 @@
     ],
     "”过大，即使压缩后也无法附加。"
   ],
-  "422734bb99eac85f": [
-    "每条消息最多可附加 ",
-    [
-      "max"
-    ],
-    " 个文件。"
-  ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "d4e09351930b6f94": [
     "'",
     [
@@ -18543,16 +18425,6 @@
     ],
     " 可将大段内容直接粘贴到正文中。"
   ],
-<<<<<<< HEAD
-=======
-  "019717b4c58809c6": [
-    "“",
-    [
-      "name"
-    ],
-    "”过大，即使压缩后也无法附加。"
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "0fcedfe017ea763a": [
     "无法恢复 ",
     [
@@ -18710,8 +18582,8 @@
   "5608ecc50b01947d": "暂存的机器无法加入回答",
   "ef4cb923bcc27e45": "暂存的文件属于另一个环境",
   "accf62d0df299c53": "请在收到这些文件的环境中恢复这条提示词。",
-  "3a642798c6a63f6d": "暂存的线程提及属于另一个环境",
-  "766a05f89d701f65": "请在能读取这些线程的环境中恢复这条提示词。",
+  "3a642798c6a63f6d": "Stashed thread mentions belong to another environment",
+  "766a05f89d701f65": "Restore this prompt in an environment that can read those threads.",
   "0fd73b26bb7d56d5": "请在图片保存完成后再恢复此提示词。",
   "ba7c2c6a906261d5": "已恢复的提示词可能会再次出现在暂存中",
   "8cab6f88570418eb": "浏览器存储拒绝了这次更新，所以刷新后这条记录可能仍在。",
@@ -18833,7 +18705,6 @@
   "403ea72058c9e917": "重试",
   "0b4734029bbd1829": "脚本已删除，但由于权限变化，无法移除它的快捷键。",
   "547d15c444d601ac": "脚本已保存，但此连接已无法修改快捷键。",
-  "a58c31c2faf929f3": "找不到脚本。",
   "ba23dd67ab86b83e": [
     "已删除操作“",
     [
@@ -18872,7 +18743,7 @@
     ],
     " 个附件。"
   ],
-  "e52142cc42fac170": "之前的编辑已保存，请检查新更改后再次保存。",
+  "e52142cc42fac170": "之前的编辑已保存，请检查新改动后再次保存。",
   "52174c81d384c1b8": "无法打开浏览器",
   "3221101c38c16210": "Path copied",
   "8431b608a2a2db79": "侧聊已创建，但没有同步到此客户端。",
@@ -19205,12 +19076,12 @@
   "caaf2ca5395728f5": "不再显示",
   "fb4516dffeebe159": "完成",
   "a4461ecfdea68985": "你的账户中还没有其他已发布的环境。在其他设备上发布后，它会显示在这里。",
-  "f86e7e678621647e": "无法添加机器",
-  "8b883c038d6b98a6": "无法拒绝机器",
-  "d87189f4efe88d9a": "请稍后重试。",
-  "cd54512f1e4f9f95": "等待加入的机器",
+  "f86e7e678621647e": "Could not add machine",
+  "8b883c038d6b98a6": "Could not reject machine",
+  "d87189f4efe88d9a": "Try again in a moment.",
+  "cd54512f1e4f9f95": "Machines waiting to join",
   "d0f0ffdbc8828415": [
-    "自报：",
+    "Reported: ",
     {
       "i": 1,
       "v": "v"
@@ -19220,31 +19091,32 @@
       "i": 2,
       "v": "v"
     },
-    "，T3 Code ",
+    ", T3 Code",
+    " ",
     {
       "i": 3,
       "v": "v"
     }
   ],
   "e68641b96cc3941d": [
-    "来源：",
+    "Seen from ",
     {
       "i": 1,
       "v": "v"
     }
   ],
   "b8993e80e33c44b6": [
-    "请求于 ",
+    "Requested ",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "b8cdfff5c128f754": "拒绝",
-  "826346d0d6895dd7": "添加机器",
-  "60886391b6fa0380": "此请求的密钥不匹配。请拒绝它。",
-  "53d86c6c1d6bd54c": "仅当机器显示此代码时才添加。",
-  "ed5a32eddd489a9d": "正在等待机器连接",
+  "b8cdfff5c128f754": "Reject",
+  "826346d0d6895dd7": "Add machine",
+  "60886391b6fa0380": "This request's key does not match. Reject it.",
+  "53d86c6c1d6bd54c": "Add it only if the machine shows this code.",
+  "ed5a32eddd489a9d": "Waiting for the machine to connect",
   "1a8f76b3aee18b3c": "正在检查当前安装",
   "eff1b91c43c2b398": "正在等待安装程序",
   "5e9af86ca862bfd6": "正在下载中继客户端",
@@ -19406,7 +19278,7 @@
   "fe5152e353840f46": "特大",
   "316ac452c3c225a4": "竖屏",
   "82a09d4d33882f96": "横屏",
-  "6c6205b3a994634c": "让设备悬浮在聊天上方",
+  "6c6205b3a994634c": "让设备悬浮在对话上方",
   "139dbbc06b2cbf27": "关闭设备面板",
   "7c916d3cbe84d426": "笔记本支架",
   "6e22cbe17bed242f": "帐篷支架",
@@ -19761,7 +19633,6 @@
     ],
     "）。"
   ],
-<<<<<<< HEAD
   "aa5b5b185cfdcd1a": [
     "Change comparison target. Currently ",
     [
@@ -19777,7 +19648,7 @@
   "16a6f79120a3515c": "仅远端",
   "8483a29f54430a23": "Remote",
   "9cc4c84be333328c": "没有匹配的引用。",
-  "5f35cdb6701a255d": "自动",
+  "5f35cdb6701a255d": "Automatic",
   "e5463739226a8465": "仅远端",
   "a2dea02fddef1750": "Merge of",
   "7974314a8f53c841": "Parent",
@@ -19799,8 +19670,6 @@
   "2a9a7df0a7f88190": "Show all changes on this branch",
   "d81d3c7bb06941ba": "Working tree",
   "10f761b6bf75c2c5": "Clean",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "f3722f25e8b86480": "删除评论",
   "af7899e312a4e8a6": "添加评论…",
   "2460963f1dc69e20": [
@@ -19820,7 +19689,7 @@
   "fb7f161a96a63695": "正在加载差异…",
   "b69b7d542a6b90d3": "重试加载差异",
   "77b6eadd6d957a32": "部分差异预览",
-  "d0cb6c38a4897276": "此文件过大，无法完整显示。统计包含全部更改。",
+  "d0cb6c38a4897276": "此文件过大，无法完整显示。统计包含全部改动。",
   "0b4cc8a51ae0f25f": "折叠全部文件夹",
   "da8a86d407f89058": "展开全部文件夹",
   "5b7a10450b9b39b8": "No results",
@@ -20031,7 +19900,7 @@
   "c505637f45050dc1": "打开预览",
   "9b06e8601b5b3727": "复制提及",
   "b0e67819483ba238": "复制提及失败",
-  "95acc5776c80a51d": "请为此项目打开一个聊天后重试。",
+  "95acc5776c80a51d": "请为此项目打开一个对话后重试。",
   "da538f16f19de0d3": "加载中…",
   "4a60f865b23293c1": [
     "搜索 ",
@@ -20153,7 +20022,7 @@
   ],
   "b75105bef8f564a4": "仅显示前 1,024 列。查看源码或保存文件时会保留所有列。",
   "2a6e1b1f209c3888": "此文件为空。",
-  "00599d4c3d46849e": "在文件中查找",
+  "00599d4c3d46849e": "Find in file",
   "250129789c199d0e": [
     "Comment on ",
     [
@@ -20383,7 +20252,7 @@
   "18f26fa9b4f77e2a": "无法访问工作区文件夹。",
   "623482ca8f86ccef": "无法访问或读取该文件，它可能已不存在或无权访问。",
   "ae5369a4ed8ad286": "正在加载文件",
-  "e94ce5cca0d498b3": "仍要加载",
+  "e94ce5cca0d498b3": "Load anyway",
   "f1437ead1647b865": "无法加载文件。请关闭后重试。",
   "ff043b6f11a3c75e": "此文件太大，无法预览。",
   "f4e1658ddcf4dca4": "无法预览此文件。",
@@ -21036,193 +20905,162 @@
   "a57764994115b134": "无法加载你保存的设置。",
   "ea18b97c64846a15": "T3 Code 无法确认此工作区。",
   "cc423ba542c74378": "重新加载",
-  "148cf2b3cf1dc68a": "复制登录代码时剪贴板 API 不可用。",
-  "462408c0af7ee994": "无法将登录代码复制到剪贴板。",
-<<<<<<< HEAD
-  "b9c52595a28114dd": "无法安装。",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "148cf2b3cf1dc68a": "Clipboard API is unavailable while copying the sign-in code.",
+  "462408c0af7ee994": "Failed to copy the sign-in code to the clipboard.",
+  "b9c52595a28114dd": "Could not install.",
   "9b69b797e414b981": [
-    "无法开始登录 ",
+    "Could not start sign-in to ",
     [
       "agent"
     ],
-    "。"
+    "."
   ],
-<<<<<<< HEAD
-  "c870f332717d2183": "无法登录。请重试。",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
-  "4591b4cd227d043e": "已安装 · 下一个",
-  "0275eb1124b6ad4a": "下一个",
-  "8eacea665a81477b": "未设置",
+  "c870f332717d2183": "Could not sign in. Try again.",
+  "4591b4cd227d043e": "Installed · up next",
+  "0275eb1124b6ad4a": "Up next",
+  "8eacea665a81477b": "Not set up",
   "2fd5c6bab62300f4": "更新",
   "c1e424b1544bf550": "详情",
   "5104a3fd52b9baa2": [
-    "设置 ",
+    "Set up ",
     [
       "agent"
     ]
   ],
   "263bbf1f89b24081": [
-    "正在安装 · ",
+    "Installing · ",
     [
       "downloaded"
     ],
-    " / ",
+    " of ",
     [
       "total"
     ],
     " MB"
   ],
   "dda722035074c27b": [
-    "第 ",
+    "Step ",
     [
       "step"
     ],
-    " 步，共 ",
+    " of ",
     [
       "total"
-    ],
-    " 步"
+    ]
   ],
   "b7a51955fca275ca": [
-    "取消设置：",
+    "Cancel setup: ",
     [
       "agent"
     ]
   ],
-<<<<<<< HEAD
-=======
-  "c870f332717d2183": "无法登录。请重试。",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "8301f8ff80b05204": "无法打开登录页面。请复制链接并在浏览器中打开。",
   "fca4fee455eb9f83": [
-    "已安装 · ",
+    "Installed · ",
     [
       "version"
     ]
   ],
-  "621605b2a21e3ef5": "已安装",
+  "621605b2a21e3ef5": "Installed",
   "f05e14274ba999ff": [
     "安装 ",
     [
       "agent"
     ]
   ],
-<<<<<<< HEAD
-=======
-  "b9c52595a28114dd": "无法安装。",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
-  "3cb18bcc0f51cfd2": "正在启动官方安装程序…",
-  "fafa2027faa4bc6f": "使用官方安装程序安装。",
-  "1f9bc880de61009e": "安装",
-  "f171602fc732804c": "隐藏命令",
-  "baeff3aad0343559": "显示命令",
+  "3cb18bcc0f51cfd2": "Starting the official installer…",
+  "fafa2027faa4bc6f": "Installs with the official installer.",
+  "1f9bc880de61009e": "Install",
+  "f171602fc732804c": "Hide command",
+  "baeff3aad0343559": "Show command",
   "173661b658bcef5b": [
-    "登录 ",
+    "Sign in to ",
     [
       "agent"
     ]
   ],
-  "80a8c489bfe923f6": "无法登录。",
-  "da3538849237eff4": "正在检查登录…",
-  "30e0e6c6c14637ab": "登录已停止。",
-  "1dc0940634d324a9": "正在准备登录页面…",
-  "7b87ecd5d1497d56": "登录页面",
-<<<<<<< HEAD
-=======
-  "e960190b2d7ffefd": [
-    "已打开 ",
-    [
-      "host"
-    ]
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "80a8c489bfe923f6": "Could not sign in.",
+  "da3538849237eff4": "Checking your sign-in…",
+  "30e0e6c6c14637ab": "Sign-in stopped.",
+  "1dc0940634d324a9": "Getting the sign-in page ready…",
+  "7b87ecd5d1497d56": "the sign-in page",
   "32f61b4fa30d9d3e": [
-    "在 ",
-    [
-      "host"
-    ],
-    " 登录"
-  ],
-<<<<<<< HEAD
-  "e960190b2d7ffefd": [
-    "已打开 ",
+    "Sign in at ",
     [
       "host"
     ]
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
-  "f1163af4ee00a757": [
-    "请在 ",
+  "e960190b2d7ffefd": [
     [
       "host"
     ],
-    " 完成登录。完成后此页面会更新。"
+    " opened"
+  ],
+  "f1163af4ee00a757": [
+    "Finish signing in at ",
+    [
+      "host"
+    ],
+    ". This page updates when you are done."
   ],
   "2cf71d200399706e": [
-    "将在新标签页中打开 ",
+    "This opens ",
     [
       "host"
     ],
-    "。用你的账号登录，然后回到这里。"
+    " in a new tab. Sign in with your account, then come back here."
   ],
   "68cefbce5ffdea09": [
-    "打开 ",
+    "Open ",
     [
       "host"
     ]
   ],
   "d06020f3ae92e53d": [
-    "完成后 ",
     [
       "host"
     ],
-    " 会显示一个代码。请粘贴到这里。"
+    " shows a code when you finish. Paste it here."
   ],
-  "f7fb3d2fbe739eec": "完成",
+  "f7fb3d2fbe739eec": "Finish",
   "842e4cebfe93d23f": [
-    "来自 ",
+    "Code from ",
     [
       "host"
-    ],
-    " 的代码"
+    ]
   ],
   "e59a86a0ed250222": [
-    "在 ",
+    "Enter it at ",
     [
       "host"
-    ],
-    " 输入"
+    ]
   ],
   "a8ada2e08c85bfec": [
-    "请在 ",
+    "Finish at ",
     [
       "host"
     ],
-    " 完成。完成后此页面会更新。"
+    ". This page updates when you are done."
   ],
   "c5425ea5ecdf5fcf": [
-    "将在新标签页中打开 ",
+    "This opens ",
     [
       "host"
     ],
-    "。在那里粘贴你的代码。"
+    " in a new tab. Paste your code there."
   ],
-  "0c9ac171477867e2": "你的代码",
-  "38d0ce562f196c74": "复制你的代码",
+  "0c9ac171477867e2": "Your code",
+  "38d0ce562f196c74": "Copy your code",
   "2eb756ce7da7d95d": "就绪",
   "4ed27bf946e504db": "设置",
-  "c89526a757823139": "此服务器无法为你安装。请在这里的终端中安装。",
-  "245104e37f2b1ee4": "请在这里的终端中登录。完成后此页面会更新。",
-  "6a33b3b66c6e7b3a": "重新开始",
-  "9f273d9038db2df4": "再次打开",
-  "5925b078f4b29d31": "第一次使用？请在 ChatGPT 安全设置中开启设备代码登录。",
+  "c89526a757823139": "This server cannot install it for you. Install it in a terminal here.",
+  "245104e37f2b1ee4": "Sign in from a terminal here. This page updates when you are done.",
+  "6a33b3b66c6e7b3a": "Start again",
+  "9f273d9038db2df4": "Open again",
+  "5925b078f4b29d31": "First time? Turn on device code sign-in in ChatGPT security settings.",
   "be77eeb30301c795": "复制配对码",
-  "334f545e31230af8": "其他登录方式",
-  "082d6b5048cbd8b4": "使用终端",
+  "334f545e31230af8": "Other ways to sign in",
+  "082d6b5048cbd8b4": "Use a terminal",
   "d3552539c76d387a": "已达扫描上限，部分项目或对话可能缺失。",
   "27e2c59b9e59f246": "此连接无法导入项目或会话历史。",
   "6ac430698dc9d51d": "正在完成设置",
@@ -21246,7 +21084,7 @@
   "b56e9401514cd4dd": "无法完成设置",
   "33d42c9d59f5feb3": "无法保存你的设置，请重试。",
   "271368293f28803c": "欢迎",
-  "6736fa884520a914": "项目 · 第一个智能体就绪后",
+  "6736fa884520a914": "Projects · after your first agent is ready",
   "20ef7845b99603bb": "正在导入…",
   "e15b25bd53fb80a4": [
     [
@@ -21265,30 +21103,36 @@
   ],
   "642ecfa8af2c8496": "导入会话并开始",
   "ac9167d5a510730a": "开始",
-  "6bb4f61dd7ada5b5": "一切就绪。",
+  "6bb4f61dd7ada5b5": "You're set.",
   "7d5509b89344d487": [
     [
       "count",
       "plural",
       {
+        "one": [
+          [
+            "count"
+          ],
+          " agent ready."
+        ],
         "other": [
           [
             "count"
           ],
-          " 个智能体已就绪。"
+          " agents ready."
         ]
       }
     ]
   ],
-  "43849f5989514f7f": "设置你的智能体。",
+  "43849f5989514f7f": "Set up your agents.",
   "5305bbc5e369b63b": [
-    "在 ",
+    "Set up your agents on ",
     [
       "computer"
     ],
-    " 上设置你的智能体。"
+    "."
   ],
-  "379879dcccc4b8de": "安装、登录、粘贴代码。",
+  "379879dcccc4b8de": "Install, sign in, paste a code.",
   "1c91c20dd24869e1": [
     "无法开启 ",
     [
@@ -21329,12 +21173,19 @@
       "count",
       "plural",
       {
-        "other": [
-          "导入 ",
+        "one": [
+          "Import ",
           [
             "count"
           ],
-          " 个项目及其会话"
+          " project and its threads"
+        ],
+        "other": [
+          "Import ",
+          [
+            "count"
+          ],
+          " projects and their threads"
         ]
       }
     ]
@@ -21471,7 +21322,7 @@
     "。"
   ],
   "f77d000c0710f066": "启用",
-  "867aad9fa51d58df": "全部设置",
+  "867aad9fa51d58df": "Set up all",
   "d45aa3e45e1f98e3": [
     "正在检查 ",
     {
@@ -21492,7 +21343,7 @@
     " 会话历史，以找到你工作过的文件夹及其 git 远程仓库。"
   ],
   "f38cfff76578bff1": "查找我的项目",
-  "1c90379ba4454864": "同时显示这些智能体的用量统计（可能会读取其登录信息以查询限额）",
+  "1c90379ba4454864": "同时显示这些代理的用量统计（可能会读取其登录信息以查询限额）",
   "2b05cda909713662": [
     "正在从你的 ",
     {
@@ -21579,7 +21430,7 @@
   "19cf537d0519677f": "截取屏幕截图",
   "65e5249652a40535": "截图 · 按住 Shift 点击可录制",
   "bdfd50409fc94532": "关闭悬浮预览",
-  "fcb0c27fdfa168c2": "让预览悬浮在聊天上方",
+  "fcb0c27fdfa168c2": "让预览悬浮在对话上方",
   "7ad96f31631500a0": "返回",
   "7b997d0cd8ace5ec": "前进",
   "ceb444e5e6a5e6f0": "在系统浏览器中打开",
@@ -21687,6 +21538,7 @@
   "fd70fd2901ce4695": "附加到聊天",
   "f5c8b08a9b00899b": "无法复制截图路径",
   "a46a40ee11ab130e": "无法复制录制文件路径",
+  "b0f0eb1ac68d5dc8": "剪贴板 API 不可用。",
   "409b7b3fddc75973": "无法停止录制",
   "cb25da6e6a0ee47f": "无法开始录制",
   "51c6114e19228270": "无法截取屏幕截图",
@@ -22118,10 +21970,12 @@
   "b220feac2662ad6e": "已查看",
   "5ed25b84783d8069": "这些勾选保存在此处，而非托管平台",
   "ca67d4891e3a5259": "无法读取你的勾选",
-  "0e7b7ed3ae845fce": "此计数只涵盖更改的一部分",
+  "0e7b7ed3ae845fce": "此计数只涵盖改动的一部分",
   "c9ad21889a59a7f5": "此差异的一部分未显示",
-  "8a52f98a7c002b34": "请基于完整更改添加行内评论",
+  "8a52f98a7c002b34": "请基于完整改动添加行内评论",
   "e92e5e418cebaf3e": "差异选项",
+  "af9108e599eef9ba": "隐藏文件树",
+  "58087f17fa326f0f": "显示文件树",
   "e6aa7d6cb8c10fb1": [
     "正在加载 ",
     [
@@ -22148,7 +22002,7 @@
     ],
     " 没有文件更改。"
   ],
-  "3d254f51c3c13c52": "此提交没有文件更改。",
+  "3d254f51c3c13c52": "此提交没有文件改动。",
   "dfe5565a158d0542": "不在当前差异中的对话",
   "4133604b272aa20f": "不在已加载差异中的对话",
   "bd862e2901e43c32": [
@@ -22201,11 +22055,11 @@
       "v": "v"
     }
   ],
-  "1c70364624c9ff9d": "此更改的文件数超过托管平台一次能返回的勾选数量，因此计数偏小，下方部分勾选框初始为空。",
-  "d01be46a5dda7091": "托管平台未提供此差异的一部分：二进制文件，或体积过大无法内联显示的更改。",
-  "0af8911d9ea884e3": "评论会锚定到整个更改，请切换到“全部提交”再写评论。",
+  "1c70364624c9ff9d": "此改动的文件数超过托管平台一次能返回的勾选数量，因此计数偏小，下方部分勾选框初始为空。",
+  "d01be46a5dda7091": "托管平台未提供此差异的一部分：二进制文件，或体积过大无法内联显示的改动。",
+  "0af8911d9ea884e3": "评论会锚定到整个改动，请切换到“全部提交”再写评论。",
   "41997756eb5309f0": "差异选项",
-  "d9bb5198dee0cfb9": "隐藏空白字符更改",
+  "d9bb5198dee0cfb9": "隐藏空白字符改动",
   "c6f9bb1c747cc0f0": "自动换行",
   "cc988b75573bfe24": "堆叠",
   "1ca9279177fc7377": "并排",
@@ -22570,22 +22424,19 @@
     " 位于其专属工作树中，并已在其上打开一个会话。"
   ],
   "8c5f332ff347a550": "工作副本已就绪",
-<<<<<<< HEAD
   "34bb5bc6948a02bf": [
-    "无法加载",
+    "Could not load ",
     [
       "term",
       "select",
       {
-        "cr": "变更请求",
-        "mr": " MR ",
-        "other": " PR "
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
       }
     ],
-    "活动"
+    " activity"
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "1517e82329a0bdd1": [
     "删除分支 ",
     [
@@ -22634,7 +22485,7 @@
   "6b9d2b7e175ebfa0": "正在检查堆叠归属…",
   "d3e7281c3d7f33f1": "自动合并",
   "d37a348d26551bcc": [
-    "折叠 ",
+    "收起 ",
     [
       "term",
       "select",
@@ -22818,12 +22669,12 @@
   "17d60a07476eb42f": "审查者",
   "ab8222ce9132da09": "描述",
   "6c14b6f2efbf820c": "请在“设置 → 版本控制与 issue”中检查审查导览模型。",
-  "0ca61af04ea4ec60": "正在阅读更改…",
+  "0ca61af04ea4ec60": "正在阅读改动…",
   "8ef41b4800721c82": "正在编写审查导览",
   "0c73e4c861a65a24": "还没有审查导览",
   "da5fce0e699f036b": "无法编写审查导览",
-  "62130ebf52fc7259": "智能体正在阅读此更改。更改较大时需要几分钟。你可以离开，就绪后会收到通知。",
-  "d2b16acc2521e9f2": "导览会按阅读顺序带你查看更改中的代码，并指出需要维护者判断的问题。",
+  "62130ebf52fc7259": "智能体正在阅读此改动。改动较大时需要几分钟。你可以离开，就绪后会收到通知。",
+  "d2b16acc2521e9f2": "导览会按阅读顺序带你查看改动中的代码，并指出需要维护者判断的问题。",
   "67a00ee3872d64a9": "正在重写此导览。新版本就绪后会通知你。",
   "2039a182936c952f": "编写于最近一次推送之前。",
   "89fe22755a8eca0f": "无法重写此导览。请在“设置 → 版本控制”中检查审查导览模型。",
@@ -22990,6 +22841,7 @@
   "4a0fe16bbac8d9cf": "添加表情回应",
   "0a1e46afca4b6be6": "标记为未解决",
   "fa70d2a49fb3a393": "解决",
+  "80b5e637e4e2b99b": "Comments must be anchored to a line within the diff.",
   "704006c1c712ddb9": "放弃此评论",
   "7df673527a70fc21": [
     [
@@ -24462,10 +24314,6 @@
     ],
     "'。"
   ],
-<<<<<<< HEAD
-=======
-  "df0b1926f0b24578": "添加提供方",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c269e209043238c5": "显示更多",
   "f26ff5861e819ae9": "更多提供方",
   "b52d5696e3dd83ca": "手动输入",
@@ -24505,7 +24353,7 @@
   "92dc35c84197a455": "强调色",
   "a32bedfa7112003e": "选择器中显示的可选标记。",
   "a48b34d1adb829b6": "正在添加…",
-  "2d83ef9a9653d5cc": "登录 Codex",
+  "2d83ef9a9653d5cc": "Sign in to Codex",
   "90678cefd1e1704a": "继续登录",
   "8e7ed4a9fd24edb6": "添加实例",
   "7d7b55d8d56519b0": [
@@ -24516,7 +24364,7 @@
     },
     " 上添加账户或配置提供方。"
   ],
-  "ad7e13b5449c0e58": "改为连接 ChatGPT 账户",
+  "ad7e13b5449c0e58": "Connect a ChatGPT account instead",
   "87885e38700e366f": "或从 ACP Registry 中选择",
   "2b69552f9e747c4e": "搜索注册表",
   "9588289bb956e0d6": "文档",
@@ -24625,12 +24473,13 @@
   "d0091af66f464127": "正在检查已连接的环境。",
   "733f2678bd120c7e": "已归档会话将显示在这里。",
   "5792186af998d39a": [
-    "归档于 ",
+    "Archived",
+    " ",
     {
       "i": 1,
       "v": "v"
     },
-    " · 创建于 ",
+    " · Created ",
     {
       "i": 2,
       "v": "v"
@@ -25534,8 +25383,8 @@
   "4014c9f0505a6337": "无法获取网络开放信息。",
   "49811d498a77ce28": "主环境",
   "7174ec78d27b54d4": "此机器的更多操作",
-  "70cf445fcddd0a13": "取消置顶",
-  "a0264063c718257f": "置顶",
+  "70cf445fcddd0a13": "Unpin",
+  "a0264063c718257f": "Pin",
   "32f50e2de26da758": "版本",
   "7bc4713b617218c1": "服务器",
   "a6fb12d3c1a0859c": "重试更新",
@@ -25602,8 +25451,8 @@
   "2a0148ea9068a814": "HTTPS 端口",
   "7f4f2ba57d3d1c76": "请输入 1 到 65535 之间的端口。",
   "82af9c66caf2f40c": "HTTPS 端点",
-  "3f48a92617b7e6ce": "已置顶",
-  "f505b62311ba6476": "其他环境",
+  "3f48a92617b7e6ce": "Pinned",
+  "f505b62311ba6476": "Other environments",
   "7925ae502ce5cf55": "值",
   "ed9c8f4da4edf8e3": "候选项值",
   "05464c1206795a4e": "候选项标签",
@@ -25770,7 +25619,7 @@
   "0b94a344e96fcd76": "本机已可用",
   "6f07262f55e55748": "已连接",
   "d0ff3301635f91ab": "显示错误",
-  "2a2a42b92a143046": "此设备主机已不存在。",
+  "2a2a42b92a143046": "This device host no longer exists.",
   "22ae7f418a124cfb": "保存主机",
   "95ba87d3f22e9cdd": "设备列表可能不完整",
   "265a9156386708bf": "iOS 列表可能不完整",
@@ -25876,12 +25725,12 @@
     [
       "label"
     ],
-    " 详情"
+    " details"
   ],
   "a8f05727e4d69325": "已复制追踪 ID",
   "2cf70b56d2730517": "复制完整追踪 ID",
   "9af1bc483925f286": [
-    "折叠 ",
+    "收起 ",
     [
       "name"
     ]
@@ -26105,10 +25954,7 @@
   "9296fad97c2a6585": "已检测到",
   "aa32886149a65e0e": "默认",
   "9eb4c2de6252d332": "图标",
-<<<<<<< HEAD
-  "d26940b4c84bc412": "无法直接配对",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "d26940b4c84bc412": "Could not pair directly",
   "95634e58e3d06733": [
     "移除 ",
     [
@@ -26134,10 +25980,7 @@
     " 的线路，优先线路在前"
   ],
   "e0714695efb14842": "自动发现",
-<<<<<<< HEAD
-  "7277ba8fdbec9bf4": "已直接配对",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "7277ba8fdbec9bf4": "paired directly",
   "e61af87abfb993fc": [
     "重新排序 ",
     [
@@ -26158,11 +26001,11 @@
   "ead3fcfb887f845b": "添加线路",
   "cc0b642bad761dcd": "正在使用",
   "9270e2da9105b813": "登录被拒绝",
-  "cae9a2562d292fb2": "退出 T3 Connect 或切换账号时会被移除。",
+  "cae9a2562d292fb2": "Removed when you sign out of T3 Connect or switch accounts.",
   "191fa21f1cfda1ef": "主机拒绝了此设备的登录。请通过“添加线路”重新配对此地址。",
-  "1ed563e1ec14a8ef": "配对此地址后，即使没有 T3 Connect 也能继续使用。主机会在“共享与访问”中列出此设备。",
-  "7fb949a3145125c8": "正在配对…",
-  "621b9cb6cfa5b290": "直接配对",
+  "1ed563e1ec14a8ef": "Pair this address so it keeps working without T3 Connect. The host lists this device under Sharing & access.",
+  "7fb949a3145125c8": "Pairing…",
+  "621b9cb6cfa5b290": "Pair directly",
   "219bc3612d646a01": "移除线路",
   "e2095f820dbc3072": [
     "通过 ",
@@ -26585,7 +26428,7 @@
     ]
   ],
   "fce3c612dd8fcf83": "没有关联",
-  "cf9b02151c1da7f2": "折叠",
+  "cf9b02151c1da7f2": "收起",
   "32579446d2d58b56": "在地图上显示",
   "5bd3710d01a7adb0": "按名称筛选这些机器",
   "e8d82adfda357fd2": "按名称筛选",
@@ -26934,7 +26777,7 @@
   "4a8e8711b4bc9801": "输入框：使用相反的排队或引导操作",
   "e576e5296c0e150a": "输入框：在后台启动",
   "306462f7543ee037": "输入框：发送并新建会话",
-  "bc2de252931791fe": "输入框：发送并前往下一个会话",
+  "bc2de252931791fe": "Composer: Send and Go to Next Thread",
   "b5bff551bd7a6858": "输入框：开始或结束听写",
   "2f33fd4ba878579a": "队列：发送第一条排队消息",
   "f86dc7ceaa1160a9": "队列：编辑最后一条排队消息",
@@ -27139,15 +26982,14 @@
   "9d32746c0e493ffb": "测试版",
   "305873990baf4738": "按项目文件夹对侧边栏的会话分组。置顶会话保留在顶部，“稍后处理”和“已搞定”分组显示在文件夹下方。",
   "ccc1e5c173b087a2": "简洁侧边栏（按项目分组）",
-  "450a2adc716f74ab": "将这台机器上相关的会话与其他项目和机器的会话一起归拢在侧边栏中。这台机器上的智能体可以读取和更改分组。请为每台机器分别开启。关闭时，会话仍保留分组，但任何地方都不会显示。",
-  "2f50aa20dc2b1bf0": "会话分组",
+  "450a2adc716f74ab": "Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. While off, its threads keep their groups but nothing shows them.",
+  "2f50aa20dc2b1bf0": "Thread groups",
   "d15c3375b72fa1de": "将文件夹中的线程显示为两行：标题，以及你在“外观”中放到侧边栏线程卡片上的项目。",
   "6601877529f4e924": "双行文件夹列表",
-  "3c308ae0ad70a2b1": "右键点击会话即可在独立窗口中打开。",
-  "d5955ff43dc976f4": "独立会话窗口",
+  "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
+  "d5955ff43dc976f4": "Thread pop-out windows",
   "53d1365efb943e75": "与访客共享会话，访客可在浏览器中实时查看，并发送需要你批准的消息。登录 T3 Connect 后即可使用访客链接。",
   "8d64869059ad6f90": "访客链接",
-  "1c1929d5704758d3": "关联环境",
   "612cd1682e2c6ea7": "从此服务器 T3 主目录下 workflows 文件夹中的文件运行多步骤工作流。可从命令面板打开。关闭期间，该文件夹中的内容都不会运行；运行会等到重新开启后继续。",
   "b43641ed4dc3539a": "工作流",
   "1740c3938dd7faa9": "每个工作流在历史中保留的已跳过运行数量。较早的已跳过运行会被删除；执行过操作的运行始终保留。",
@@ -27156,7 +26998,7 @@
   "bb45f1f3e73b1a88": "各不相同",
   "1fdf38562bbcf86e": "Claude 或 Codex 完成一轮回复后，在空输入框中预测下一条消息。按 Tab 使用它。每次预测都会在你的套餐上产生一次额外的缓存请求。需要 Codex 0.165+。Claude 会话在重启后更新。",
   "ab8c13ed56c1c28b": "建议下一条提示词",
-  "4674823505f89562": "智能体通过 T3 Code 访问 HTTP MCP 服务器，由 T3 Code 登录，并且不把登录信息放进智能体的配置。在别处登录过的服务器需要在这里重新登录。已打开的会话会在其智能体重启后切换。",
+  "4674823505f89562": "代理通过 T3 Code 访问 HTTP MCP 服务器，由 T3 Code 登录，并且不把登录信息放进代理的配置。在别处登录过的服务器需要在这里重新登录。已打开的会话会在其代理重启后切换。",
   "889c35cc22f62748": "MCP 网关",
   "a9a30551ce8c448f": "Simlock 设备主机",
   "852caba091be79ab": "在 Mac 上，从缓存在 T3 主目录中的工作副本克隆新的工作树，无需逐个写入每个文件。无法使用时改为 Git 的常规检出。关闭后会删除缓存。",
@@ -27403,7 +27245,7 @@
     [
       "label"
     ],
-    "？此处的智能体将不再在那里工作；如果 ",
+    "？此处的代理将不再在那里工作；如果 ",
     [
       "label"
     ],
@@ -27468,97 +27310,96 @@
   "ad4c0dc7cb149010": "重启并关闭",
   "6cf55bab5d92fa90": "重启并开启",
   "46d479d1b152442f": [
-    "已保存 ",
+    "Saved ",
     [
       "server"
     ]
   ],
   "d4a54e392cc7b9aa": [
-    "已添加 ",
+    "Added ",
     [
       "server"
     ]
   ],
-  "f59c4eab59b5c8dd": "添加 MCP 服务器",
+  "f59c4eab59b5c8dd": "Add an MCP server",
   "d3262164682ff1f5": [
-    "编辑 ",
+    "Edit ",
     [
       "server"
     ]
   ],
   "66436082d2f0231b": [
-    "将 ",
+    "Add ",
     [
       "server"
     ],
-    " 添加到 T3 Code"
+    " to T3 Code"
   ],
-  "8c7e8e15a62e2dea": "T3 Code 的连接方式",
-  "b9c4c7d3dfe7987e": "客户端注册",
-  "e97d4e7821636f8b": "已保存。输入新值即可替换。",
-  "29dd981bf838aad1": "仅当客户端有密钥时",
+  "8c7e8e15a62e2dea": "How T3 Code reaches it",
+  "b9c4c7d3dfe7987e": "Client registration",
+  "e97d4e7821636f8b": "Saved. Type to replace it.",
+  "29dd981bf838aad1": "Only if the client has one",
   "a09e9567c6f08d66": [
-    "T3 Code 不会保留这些设置：",
+    "T3 Code doesn't keep these settings: ",
     [
       "settings"
     ],
-    "。"
+    "."
   ],
-  "be21b2f58d2e4c60": "标头名称",
-  "1894118c5ac15892": "变量名称",
-  "3bcdb4aa83c99ebf": "值",
+  "be21b2f58d2e4c60": "Header name",
+  "1894118c5ac15892": "Variable name",
+  "3bcdb4aa83c99ebf": "Value",
   "427ae6ae4b00ea39": [
-    "标头 ",
+    "Value of header ",
     [
       "name"
-    ],
-    " 的值"
+    ]
   ],
   "9d81377ebcc1ad8c": [
+    "Value of ",
     [
       "name"
-    ],
-    " 的值"
+    ]
   ],
-  "305dbd9eab931373": "移除标头",
-  "a8f1086a51ee475d": "移除变量",
-  "6c0859dc1af3b156": "每个智能体都从 T3 Code 获取它。智能体自己的配置保持不变。",
-  "c6441dec648218e1": "此环境中的每个智能体都会获取它。",
+  "305dbd9eab931373": "Remove header",
+  "a8f1086a51ee475d": "Remove variable",
+  "6c0859dc1af3b156": "Every agent gets it from T3 Code. The agent's own config stays as it is.",
+  "c6441dec648218e1": "Every agent in this environment gets it.",
   "dc634d8a4725cea7": "URL",
-  "4b38d6d240fa28ea": "参数，每行一个",
-  "6447d18e36447191": "标头",
-  "9cdd790f59a62a8e": "环境变量",
-  "c9ecf66bcd100d79": "添加标头",
+  "4b38d6d240fa28ea": "Arguments, one per line",
+  "6447d18e36447191": "Headers",
+  "9cdd790f59a62a8e": "Environment variables",
+  "c9ecf66bcd100d79": "Add header",
   "68a76cecbc1e0b6d": "添加变量",
   "51084dc8b78ed141": [
-    "写入 ",
+    "Write ",
     {
       "t": "code",
       "i": 1,
       "c": "${NAME}"
     },
-    " 即可从环境变量读取值，而不是保存在这里。"
+    " to read a value from the environment's variables instead of saving it here."
   ],
-  "8bc4b2121710b2ea": "客户端注册",
-  "503855211a14e0ae": "手动",
-  "f119b08bc6441449": "对于 Google 等不允许 T3 Code 注册客户端的服务器，请使用你在服务器上注册的客户端。",
-  "86e96d05466345ab": "当服务器使用 OAuth 登录并允许时，T3 Code 会自行注册客户端。",
-  "43c1f0f9ff920a00": "客户端 ID",
-  "c684ff9c409fc8c0": "客户端密钥",
-  "2645be659a9140fb": "签发方（如非服务器本身）",
-  "7cdd2d273988c65d": "令牌端点（如不在签发方地址上）",
-  "ef9d2fa913e924e7": "此 MCP 服务器已不存在。",
-  "27b44316eab62b46": "添加服务器",
-  "47ad995f980033f7": "T3 Code 已有同名服务器。",
-  "d5ae1220fef464ca": "请使用小写字母、数字、- 和 _，并以字母开头。",
-  "b8f689eb90bde889": "请输入启动服务器的命令。",
-  "5997d8db800cf069": "请输入服务器的 URL。",
-  "eed34bc76fe74838": "请输入 http:// 或 https:// URL。",
-  "7c9b0b2119661b39": "请输入你注册的客户端 ID。",
-  "c2ac0eee8da337ef": "请起一个不含空格的名称。",
-  "25a4a012dd886310": "此名称已在上方使用。",
-  "00d8e3b4b0df9b81": "请输入值，或将其移除。",
-  "5528dc2da8d80128": "机密",
+  "8bc4b2121710b2ea": "Client registration",
+  "503855211a14e0ae": "Manual",
+  "f119b08bc6441449": "Use a client you registered with the server, for servers such as Google's that don't let T3 Code register one.",
+  "86e96d05466345ab": "T3 Code registers a client itself when the server signs in with OAuth and allows it.",
+  "43c1f0f9ff920a00": "Client ID",
+  "c684ff9c409fc8c0": "Client secret",
+  "2645be659a9140fb": "Issuer, if not the server's own",
+  "7cdd2d273988c65d": "Token endpoint, if not on the issuer's address",
+  "ef9d2fa913e924e7": "This MCP server no longer exists.",
+  "27b44316eab62b46": "Add server",
+  "47ad995f980033f7": "T3 Code already has a server with this name.",
+  "d5ae1220fef464ca": "Use lowercase letters, digits, - and _, starting with a letter.",
+  "b8f689eb90bde889": "Enter the command that starts the server.",
+  "5997d8db800cf069": "Enter the server's URL.",
+  "eed34bc76fe74838": "Enter an http:// or https:// URL.",
+  "7c9b0b2119661b39": "Enter the client ID you registered.",
+  "c2ac0eee8da337ef": "Give it a name without spaces.",
+  "25a4a012dd886310": "This name is already used above.",
+  "00d8e3b4b0df9b81": "Enter a value, or remove it.",
+  "5528dc2da8d80128": "Secret",
   "cf6dd5eb5d624b4b": "麦克风，优先使用排在前面的设备",
   "77ed3a8ee4c895f3": [
     "上移 ",
@@ -27652,19 +27493,16 @@
   "ef17f1556922239b": "此浏览器不支持通知。仍可选择“仅声音”。",
   "9ee6f063bf6f5ed6": "请在浏览器或系统设置中允许通知，然后重新选择此选项。仍可选择“仅声音”。",
   "492e983fffbd2d95": "会话通知",
-<<<<<<< HEAD
-  "09b131a81b2a523b": "无法开始使用 OpenRouter 登录。请重试。",
-  "02157f2744ed96c4": "OpenRouter 未接受此次登录。请重新登录。",
-  "293d38ac52586556": "无法连接到 OpenRouter。请重试。",
-  "e395a22746810e5d": "此次 OpenRouter 登录已过期。请重新登录。",
-  "f4abbd30baa9742f": "OpenRouter 不接受此代码。请重新登录。",
-  "3b93e2367d454a12": "来自 OpenRouter 的代码",
-  "efe494823426a7f9": "重新登录",
-  "fa06965dfd9ea0d0": "使用 OpenRouter 登录",
-  "afbadb4e8f9cf280": "在 OpenRouter 上完成登录，然后回到这里。",
-  "394673f8222519ae": "或粘贴 API 密钥",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "09b131a81b2a523b": "Couldn’t start signing in with OpenRouter. Try again.",
+  "02157f2744ed96c4": "OpenRouter didn’t accept this sign-in. Sign in again.",
+  "293d38ac52586556": "Couldn’t reach OpenRouter. Try again.",
+  "e395a22746810e5d": "This OpenRouter sign-in expired. Sign in again.",
+  "f4abbd30baa9742f": "OpenRouter didn’t accept this code. Sign in again.",
+  "3b93e2367d454a12": "Code from OpenRouter",
+  "efe494823426a7f9": "Sign in again",
+  "fa06965dfd9ea0d0": "Sign in with OpenRouter",
+  "afbadb4e8f9cf280": "Finish signing in on OpenRouter, then come back here.",
+  "394673f8222519ae": "or paste an API key",
   "6fecb28c9edcca49": [
     "许可清单请求失败，状态码为 ",
     [
@@ -27713,7 +27551,6 @@
   "dfabc4c20ab78d41": "没有匹配的许可。",
   "a6f0345697704afa": "正在加载开源声明…",
   "b52370a0dcac31a2": "重播面板动画预览",
-<<<<<<< HEAD
   "fb3fb5a9925e5d75": "Could not save pipelines.json",
   "4ede561fdac6da18": "pipelines.json saved",
   "fb71430ed7bc01e6": [
@@ -27765,8 +27602,6 @@
   "6db9d84e612c31c1": "Revert",
   "a36c546f930bd744": "Start from an example",
   "e1bd3c6ca2792c6d": "Save to all connected machines",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "1ecf552066a9867c": [
     "发送 ",
     [
@@ -27832,8 +27667,8 @@
   "bd34acae7e784884": "重置默认权限为默认值",
   "87116d3aa4641da2": "默认权限",
   "5dd232f61ab522d2": "自动拉取",
-  "5c38d73cf458df9c": "工作副本没有本地更改或未推送的提交时，自动更新此项目的默认分支。",
-  "46184b754fe5b194": "工作副本没有本地更改或未推送的提交时，自动更新默认分支。项目可以覆盖此设置。",
+  "5c38d73cf458df9c": "工作副本没有本地改动或未推送的提交时，自动更新此项目的默认分支。",
+  "46184b754fe5b194": "工作副本没有本地改动或未推送的提交时，自动更新默认分支。项目可以覆盖此设置。",
   "f3615838d74a4416": "重置默认自动拉取为默认值",
   "0cea10482d460bc6": "将自动拉取重置为关闭",
   "4151c479194b4590": "默认自动拉取",
@@ -28513,16 +28348,12 @@
     ],
     " 提供方设置为默认值"
   ],
-<<<<<<< HEAD
-=======
-  "1a0c999db1e9896a": "添加提供方",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "5f4280344b1853ea": "刷新提供方状态",
   "2aa206bd0360e04e": [
     [
       "name"
     ],
-    " 设置"
+    " setup"
   ],
   "adee23dfba3ea5b5": "运行此提供方的设备。",
   "1d487dc5b3bc2704": [
@@ -28535,18 +28366,18 @@
   "a7480b33edca5a5a": "提供方设置为只读。",
   "4a5322248e3eb6a1": "需要更新",
   "fb86ececef091faa": [
-    "请更新此环境以管理 ",
+    "Update this environment to manage ",
     [
       "name"
     ],
-    "。"
+    "."
   ],
   "4737b0dad5c901c7": [
-    "正在检查 ",
+    "Checking ",
     [
       "name"
     ],
-    "。"
+    "."
   ],
   "194825587b4774fd": [
     "正在下载 ",
@@ -28560,26 +28391,26 @@
     " MB。"
   ],
   "db6a463e0ab588d4": [
-    "正在解压 ",
+    "Extracting ",
     [
       "name"
     ],
-    "。"
+    "."
   ],
   "0d638292306b307d": "已安装。",
   "724c25945d4c04d5": [
-    "配置的 ",
+    "The configured ",
     [
       "name"
     ],
-    " 可执行文件不可用。"
+    " binary is unavailable."
   ],
   "15ad1883cffd8252": [
-    "配置的 ",
+    "The configured ",
     [
       "name"
     ],
-    " 可执行文件尚未检查。"
+    " binary has not been checked."
   ],
   "c43633124300955f": [
     "需下载 ",
@@ -28600,17 +28431,17 @@
   ],
   "f4bdaf05eef27e2a": "正在移除运行环境",
   "5238c68d252eb7bf": [
-    "安装和管理 ",
+    "Install and manage ",
     [
       "name"
     ],
-    "。"
+    "."
   ],
   "eacca1311c486942": [
     [
       "name"
     ],
-    " 下载"
+    " download"
   ],
   "0f617530b2649b5d": "正在取消安装",
   "69c610cad71bf4d5": "正在启动安装",
@@ -28621,7 +28452,7 @@
     ]
   ],
   "94a0ee4100b8c7f5": [
-    "重新安装 ",
+    "Reinstall ",
     [
       "name"
     ]
@@ -28665,56 +28496,59 @@
   ],
   "ae4761ddc038b102": "此处信任的机器可借助彼此的版本控制访问权限读取 PR 数据。需要在两台机器上都启用。“读取并操作”可能使用比权限所属机器更广的权限。此设置仅适用于当前设备。",
   "06b1ecea7b15828d": [
-    "使用 ",
+    "Read replies aloud with ",
     [
       "name"
     ],
-    " 朗读回复？"
+    "?"
   ],
-  "bee4ec4cd3cfddf7": "更新密钥后朗读仍保持开启。",
+  "bee4ec4cd3cfddf7": "Updating the key keeps read aloud on.",
   "d714166664a03cf0": [
-    "在 ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    " 上使用 ",
+    "Everyone using ",
     {
       "i": 1,
       "v": "v"
     },
-    " 进行听写或朗读的所有人都将失去访问权限。"
+    " for dictation or read aloud on",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " ",
+    "will lose access."
   ],
   "6a2aa7285096e11d": [
-    "你播放的回复会通过 ",
+    "Replies you play are sent to ",
     {
+      "i": 1,
+      "v": "v"
+    },
+    " through",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
       "c": {
         "i": 3,
         "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
+      }
     },
-    " 发送到 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "，费用计入其 API 密钥。该密钥与听写共用。"
+    ", which bills its API key. The key is shared with dictation."
   ],
   "82c3fa468dc6423c": [
-    "连接到 ",
+    "Connect to ",
     {
       "i": 1,
       "v": "v"
     },
-    " 以继续。"
+    " to continue."
   ],
-  "b0900f4938210634": "API 密钥",
+  "b0900f4938210634": "API key",
   "0387aace40c65bee": [
     "停止使用你的 ",
     [
@@ -28728,8 +28562,8 @@
       "name"
     ]
   ],
-  "d36051f565e7adbe": "无法下载模型。请检查环境的连接和磁盘空间。",
-  "0a75e07822f0a9dc": "无法更改模型。请重试。",
+  "d36051f565e7adbe": "Could not download the model. Check the environment’s connection and disk space.",
+  "0a75e07822f0a9dc": "Could not change the model. Try again.",
   "b04636a77e7686a9": "推荐",
   "d7a188a723ac7d5a": [
     [
@@ -28766,75 +28600,74 @@
     ],
     " 下载"
   ],
-  "71c234bec79ffadf": "逐词同步",
-  "3c7e71927fd34fac": "精确跟随朗读的每个词，并从你选择的词直接开始朗读。没有它时，高亮位置为估算。该模型仅限非商业用途。",
-  "6824eba4ad58e35a": "取消下载逐词同步模型",
-  "6914a3bab90407f8": "删除逐词同步模型",
+  "71c234bec79ffadf": "Word timing",
+  "3c7e71927fd34fac": "Follows each spoken word exactly and starts reading right at the word you pick. Without it, the highlight is estimated. The model is for non-commercial use only.",
+  "6824eba4ad58e35a": "Cancel word timing download",
+  "6914a3bab90407f8": "Delete the word timing model",
   "28b12cbfd2d8ff59": [
-    "下载（",
+    "Download ",
     [
       "size"
-    ],
-    "）"
+    ]
   ],
-  "5980af7915ca477f": "在该路径下未找到语音模型文件。",
+  "5980af7915ca477f": "No speech model file was found at that path.",
   "f604a0ac7b8d5637": "此环境上已有的模型文件或文件夹路径",
   "18cdcfdb859e8bde": "已在别处下载过？粘贴模型文件或文件夹路径",
   "4c322a734555389a": "最小",
-  "7cf85962765685ae": "只需下载一次到所选环境，朗读回复时文本不会离开该环境。",
-  "5022f68899d7f68b": "搜索语音模型",
-  "a895ce2cca36dcc5": "朗读模型",
-  "885e0aee8c35a656": "无法加载语音模型。请检查所选环境和提供方配置。",
-  "261386581f512a13": "语音提供方",
+  "7cf85962765685ae": "Downloaded once to the selected environment, which reads replies without the text leaving it.",
+  "5022f68899d7f68b": "Search speech models",
+  "a895ce2cca36dcc5": "Read-aloud models",
+  "885e0aee8c35a656": "Could not load speech models. Check the selected environment and provider configuration.",
+  "261386581f512a13": "Speech provider",
   "9ed2e7d282523c0e": [
     [
       "environment"
     ],
-    " 没有 ",
+    " has no ",
     [
       "company"
     ],
-    " API 密钥。请使用密钥按钮添加。"
+    " API key. Add one with the key button."
   ],
   "effc8d20d853fff8": [
-    "此环境没有 ",
+    "This environment has no ",
     [
       "company"
     ],
-    " API 密钥。请使用密钥按钮添加。"
+    " API key. Add one with the key button."
   ],
-  "281d3070965b1ad3": "使用“复制”旁边的播放按钮朗读已完成的回复。托管提供方会通过所选环境接收回复文本；本地模型在该环境上运行。",
-  "6245b7bc0bbe2c25": "朗读提供方",
+  "281d3070965b1ad3": "Read completed replies with the play button beside Copy. Hosted providers receive the response text through the selected environment; a local model runs on it.",
+  "6245b7bc0bbe2c25": "Read-aloud provider",
   "2852779774344558": "已选择的环境（不可用）",
   "53e6bb4bce806746": "环境不可用",
-  "16686b85fec51704": "系统语音",
-  "dae732e30148d98c": "关闭",
-  "d5d3f2346f187a20": "管理朗读密钥",
-  "b4ce3aedbbaf7da7": "模型",
+  "16686b85fec51704": "System voices",
+  "dae732e30148d98c": "Off",
+  "d5d3f2346f187a20": "Manage read-aloud key",
+  "b4ce3aedbbaf7da7": "Model",
   "22ad648f364e866c": [
-    "朗读回复所用的 ",
+    "The ",
     [
       "company"
     ],
-    " 模型。"
+    " model that reads replies aloud."
   ],
-  "46358e5ef2c56554": "朗读模型",
-  "19e2a9ff13a49122": "语音",
-  "eebf4c72cea52c81": "留空则使用提供方的默认声音。",
-  "3a00471c7a24c9ca": "默认",
-  "191adbb054026bc0": "朗读声音",
-  "97f5396b2104de65": "搜索声音",
-  "95392c8b9041ca83": "默认声音",
-  "b971c34c2a6001c1": "语速",
-  "b406fdff78ca6204": "播放速度。",
-  "06159fe223ae0433": "跳过代码块",
-  "8e581086faee8a75": "朗读正文和行内标识符，不朗读代码块。",
-  "a7ed9f047a895afc": "朗读时跳过代码块",
-  "c4bc14284dfb850e": "试听",
-  "327315889483ee44": "使用所选语音提供方播放一段简短示例。",
-  "184c28e16922152d": "这里是 T3 Code。你的智能体回复已可以朗读。",
-  "95be9183d2878d55": "停止试听",
-  "92d17671e6a4dff8": "播放试听",
+  "46358e5ef2c56554": "Read-aloud model",
+  "19e2a9ff13a49122": "Voice",
+  "eebf4c72cea52c81": "An empty value uses the provider’s default voice.",
+  "3a00471c7a24c9ca": "Default",
+  "191adbb054026bc0": "Read-aloud voice",
+  "97f5396b2104de65": "Search voices",
+  "95392c8b9041ca83": "Default voice",
+  "b971c34c2a6001c1": "Speed",
+  "b406fdff78ca6204": "Playback speed.",
+  "06159fe223ae0433": "Skip code blocks",
+  "8e581086faee8a75": "Read the prose and inline identifiers without narrating fenced code blocks.",
+  "a7ed9f047a895afc": "Skip code blocks when reading",
+  "c4bc14284dfb850e": "Preview",
+  "327315889483ee44": "Play a short sample using the selected speech provider.",
+  "184c28e16922152d": "This is T3 Code. Your agent’s response is ready to read aloud.",
+  "95be9183d2878d55": "Stop preview",
+  "92d17671e6a4dff8": "Play preview",
   "41713934f94f2521": [
     "正在使用你位于 ",
     {
@@ -28853,20 +28686,21 @@
       "i": 1,
       "v": "v"
     },
+    " ",
     {
+      "t": "span",
+      "i": 2,
       "c": [
-        "（经由 ",
+        "via",
+        " ",
         {
           "i": 3,
           "v": "v"
-        },
-        "）"
-      ],
-      "i": 2,
-      "t": "span"
+        }
+      ]
     }
   ],
-  "26aafec418058787": "在此设备上",
+  "26aafec418058787": "On this device",
   "23196cabaa71f1da": "在环境中",
   "0380a55af2abd035": [
     "通过 ",
@@ -28876,12 +28710,12 @@
     },
     " 使用云端"
   ],
-  "6793112a0a873441": "管理密钥",
-  "172bd168010e1783": "没有匹配的语音模型。",
-  "15cf1e5f6faf65ee": "没有匹配的声音。",
-  "add9fe899cdbb545": "连接到此环境后才能重命名它。",
-  "b628f596e7e9e45d": "在此环境中更新 T3 Code 后才能重命名它。",
-  "d9b307729a2ddeaf": "机器名称",
+  "6793112a0a873441": "Manage key",
+  "172bd168010e1783": "No speech model matches.",
+  "15cf1e5f6faf65ee": "No voice matches.",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "b628f596e7e9e45d": "Update T3 Code on this environment to rename it.",
+  "d9b307729a2ddeaf": "Machine name",
   "7a5b4572ef7aeae7": "重命名环境",
   "5316e9d9a5da0eb9": [
     [
@@ -29210,21 +29044,18 @@
     " 服务器"
   ],
   "7c16da895b8f6c2a": "更新",
-<<<<<<< HEAD
   "36fe056f9e13d36f": [
-    "取消置顶 ",
+    "Unpin ",
     [
       "label"
     ]
   ],
   "b71568956ab7ff02": [
-    "置顶 ",
+    "Pin ",
     [
       "label"
     ]
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "b0c86b3130480d20": [
     "关闭 ",
     [
@@ -29248,31 +29079,31 @@
   "72d9ee76f49fdc3f": "隐藏线路",
   "ef20582ba8216c2d": "从此设备移除…",
   "aaa7548f8f1caed4": [
-    "隧道已连接。请将此 URL 提供给 ChatGPT 等托管智能体：",
+    "隧道已连接。请将此 URL 提供给 ChatGPT 等托管代理：",
     [
       "url"
     ]
   ],
   "eda6494582f84615": [
-    "T3 Connect 目前无法访问。隧道恢复后，托管智能体即可使用此 URL：",
+    "T3 Connect 目前无法访问。隧道恢复后，托管代理即可使用此 URL：",
     [
       "url"
     ]
   ],
   "1172f362d3063199": [
-    "请将此 URL 提供给 ChatGPT 等托管智能体：",
+    "请将此 URL 提供给 ChatGPT 等托管代理：",
     [
       "url"
     ]
   ],
   "f43cde9caafdd870": [
-    "请将此 URL 提供给在本机上运行的智能体：",
+    "请将此 URL 提供给在本机上运行的代理：",
     [
       "url"
     ]
   ],
   "b1c1013f48732aec": [
-    "请将此 URL 提供给能够访问此环境的智能体：",
+    "请将此 URL 提供给能够访问此环境的代理：",
     [
       "url"
     ]
@@ -29350,29 +29181,6 @@
     ],
     " 上没有任务"
   ],
-<<<<<<< HEAD
-=======
-  "ee29435a561b86a5": "未安排",
-  "91c0fe1419e4a850": "不到一分钟后",
-  "7137f6f0bd5b92f5": [
-    [
-      "minutes"
-    ],
-    " 分钟后"
-  ],
-  "6a7f69bef2f46ade": [
-    [
-      "hours"
-    ],
-    " 小时后"
-  ],
-  "1f2255cd761b5a11": [
-    [
-      "days"
-    ],
-    " 天后"
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c234d189cb320d47": "从未运行",
   "fc52382a95ac165d": "运行中",
   "5ff891d376a6312e": "成功",
@@ -29433,10 +29241,7 @@
   "916cac37cfe13e64": "此操作无法撤销。",
   "b0526919863fa87e": "无法更新定时任务",
   "1c4e8f979f5fe1f0": "正在监听",
-<<<<<<< HEAD
   "ee29435a561b86a5": "未安排",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "9eef6c4b1c023fee": [
     "启用 ",
     [
@@ -29623,7 +29428,7 @@
   "a844a27ea5562bea": "从首次投递开始计算合并窗口，窗口结束时仅使用最新请求内容运行一次。键为空时正常运行。",
   "3251afd79525a3fd": "要求签名",
   "c44384bc2871dca0": "拒绝请求体缺少有效 HMAC-SHA256 签名的请求。",
-  "b2c855fe7aff25cf": "运行于",
+  "b2c855fe7aff25cf": "Run on",
   "aceef99b454c3fd2": "运行时间",
   "06c1387ed52a09c7": "星期",
   "c252355a8f2e8f2d": "运行间隔",
@@ -29783,6 +29588,7 @@
     ]
   ],
   "d75009ff8e9d41d5": "自定义",
+  "636bd8a40cf879c5": "Inherits",
   "3c99f6570374198e": "默认",
   "4a83e6aa0f812ca9": [
     [
@@ -29915,12 +29721,12 @@
   "7be755d463d8e89c": "差异颜色",
   "8093a166374c3111": "面板动画",
   "4289aa2fe13992f5": "语言",
-  "c3a48b9bbe9004ae": "显示已用比例",
+  "c3a48b9bbe9004ae": "Show usage consumed",
   "3ac964c639e5b2de": "时间格式",
   "6a994710fa6038b8": "应用内通知",
   "34e6a30e96e3a25c": "项目分组",
   "c1ad7ceaf68ebad5": "项目排序",
-  "557a6e22489fb58d": "工作中分组",
+  "557a6e22489fb58d": "运行中分组",
   "2cbe9321e5d8acd4": "自动将不活跃的会话标为已搞定",
   "388f38e8ab00ab3f": "保留有关联 PR 的会话",
   "b30df6c651944a20": "合并后自动将会话标为已搞定",
@@ -29931,7 +29737,8 @@
   "50ae4184e50fc9f0": "输入框上下文",
   "5b0e2687bc15a535": "侧边栏线程行",
   "7ab7e47220db2448": "差异文件默认状态",
-  "705185649eb930eb": "差异空白字符更改",
+  "705185649eb930eb": "差异空白字符改动",
+  "1108860eb12b1a2c": "Open subagents, pull requests, and changes panels proactively",
   "086390aaf8ac8864": "在斜杠菜单中显示技能",
   "42b8c5170cf04ca8": "Fold finished turns",
   "a8b9148b7c375981": "富文本输入框",
@@ -29970,7 +29777,7 @@
   "d3fcfd3978110b84": "重置项目分组为默认值",
   "dc07aa37cbf0c321": "项目分组",
   "2d56fec612cd7754": "重置项目排序为默认值",
-  "a5169b903d6a9126": "重置“工作中”分组为默认值",
+  "a5169b903d6a9126": "重置“运行中”分区为默认值",
   "3ab816eed991790d": "确认操作",
   "4eb6ec087020ac5a": "重置取消置顶确认为默认值",
   "9bbc5272ef9e9c14": "确认取消置顶会话",
@@ -29983,7 +29790,7 @@
   "d270fb0473096c24": "重置退出快捷键行为为默认值",
   "3d5b9f9cfd475dd8": "退出快捷键行为",
   "5800d26cbadde60a": "显示",
-  "39b83a62239554fc": "将用量限制进度条方向重置为默认值",
+  "39b83a62239554fc": "Reset usage limit bar direction to default",
   "62510e88066336b3": "重置语言为默认值",
   "aa80c8dc867a6598": "Choose the corner of the window where notifications and other toasts appear.",
   "bdf5c82298e5356e": "Reset notification position to default",
@@ -30068,7 +29875,7 @@
   "968e6c674606ef15": "重置屏幕阅读器播报为默认值",
   "e105b889a58b66db": "将会话状态（如需要审批）和名称放在窗口标题开头，便于屏幕阅读器在切换应用时优先朗读。任务栏、共享屏幕和时间记录工具也会显示这些内容。",
   "ca90d2aed2c19d8e": "重置屏幕阅读器窗口标题为默认值",
-  "a97964cc6a5c7b10": "选择新增和删除内容（包括更改计数）的颜色。",
+  "a97964cc6a5c7b10": "选择新增和删除内容（包括改动计数）的颜色。",
   "6f943acc4c3b13f1": "重置差异颜色为默认值",
   "18b4948181700915": "蓝色与橙色",
   "fe215b38cb1b07f6": "红色与绿色",
@@ -30081,12 +29888,12 @@
   "a50b7c09d8ff3f61": "Reset fold finished turns to default",
   "4bc8c3519ef58ed0": "设置差异面板是否默认忽略仅涉及空白字符的改动。",
   "98342a19dc0f7bb5": "重置差异空白更改为默认值",
-  "3938ffd87b2fa1a5": "默认隐藏空白字符更改",
+  "3938ffd87b2fa1a5": "默认隐藏空白字符改动",
   "53ae361d4ac01e63": "打开差异或 pull request 的“代码”标签页时，文件默认展开还是折叠。",
   "ff16061e72d7207b": "重置默认差异文件状态为默认值",
   "2af9803f8d97f2e2": "折叠",
   "0f2f621b14cb9594": "展开",
-  "5343a6d5a58c9fee": "优先打开运行中的子智能体和关联的 pull request；否则在更改至少 3 个文件或 50 行时打开“更改”面板。",
+  "5343a6d5a58c9fee": "Open active subagents and linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.",
   "04f0afcb696860e0": "重置主动面板为默认值",
   "d0f59e3bd18a620a": "空闲且超过 200,000 token 的 Claude 会话何时压缩：在你回来后、提示缓存即将过期前，或从不压缩。每个 Claude 提供方都可以单独覆盖此设置。",
   "c4187917b1a58a7f": "重置压缩空闲会话为默认值",
@@ -30148,13 +29955,13 @@
   "cbf6a6bbc17e75e1": "当应用处于前台，其他会话完成、失败或需要输入或批准时显示提示。",
   "83ca942c7163904f": "将不同环境中的相同仓库合并显示。",
   "609da998ca13521e": "侧边栏项目选择器和命令面板中的项目排序。",
-  "b4c541137a76b351": "将正在执行和监控的会话折叠到“工作中”分组。需要你处理时，它们会回到收件箱顶部。实验功能中的简洁侧边栏不显示此分组。",
+  "b4c541137a76b351": "将正在执行和监控的会话收起到“运行中”分组。需要你处理时，它们会回到收件箱顶部。实验功能中的简洁侧边栏不显示此分组。",
   "e815f49e5abedcfd": "取消置顶会话前询问。",
   "41210f99adeeba78": "点击会话行内的归档按钮后，需再次点击才会归档。",
   "84f3d2cefc8d2a74": "删除会话及其聊天记录前询问。",
   "ca169211b232a6c4": "在关闭终端并停止其中运行的进程之前进行询问。",
   "3fc130f1e8170073": "长按模式也支持快速按两次退出。",
-  "3c6389b97a0c96f7": "让用量限制条从已用 0% 增长到 100%，而不是随剩余额度减少。",
+  "3c6389b97a0c96f7": "Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.",
   "72c7fda6ae301e6d": "系统默认跟随浏览器或操作系统的语言。",
   "b9ebecdb8db71466": "系统默认使用浏览器或操作系统的时钟偏好。",
   "62f8a7774dc1ffb7": "加入队列",
@@ -30349,15 +30156,15 @@
   "be82bbfef472ab44": "未找到设置",
   "6dc60d2bf74253b3": "显示所有导航项",
   "4ffc7bec32e0b867": [
-    "导航项：已启用 ",
+    "Navigation entries: ",
     [
       "enabled"
     ],
-    "/",
+    " of ",
     [
       "total"
     ],
-    " 项"
+    " on"
   ],
   "e164e8883d084536": "选择侧边栏中显示的链接。设置始终可见。保存在此设备上。",
   "7d79f3ae32610465": [
@@ -30695,21 +30502,13 @@
       }
     ]
   ],
-  "10a85bb6ce4c7947": [
-    [
-      "count",
-      "plural",
-      {
-        "other": "天"
-      }
-    ]
-  ],
   "4982cc81f15d2b83": [
     [
       "count",
       "plural",
       {
-        "other": "天"
+        "one": "day",
+        "other": "days"
       }
     ]
   ],
@@ -30944,11 +30743,8 @@
   "d15cc7522e8d9637": "在 GitHub 上管理",
   "70a1cf200c5e035f": "未认证",
   "4a9aafccd5a90045": "状态未知",
-<<<<<<< HEAD
   "f297fd71c2225a7b": "parent branch guessing",
   "84edf27ba20224c9": "Guess the parent branch",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "00d2c8feec6306fc": [
     "展开或收起 ",
     [
@@ -31123,7 +30919,7 @@
   "f366112fbffd0d14": "输入每个所选环境应使用的指令。",
   "e45109c8a2f99a65": "提交标题不超过 60 个字符，pull request 说明保持简短直白。",
   "d368f8bcfca38fdd": "自定义提交与 pull request 指令",
-  "dbfe853f1c951250": "为 pull request 添加“导览”标签页。智能体会解释更改，并指出需要审查的决策。",
+  "dbfe853f1c951250": "为 pull request 添加“导览”标签页。智能体会解释改动，并指出需要审查的决策。",
   "1376d0133ea47960": "审查导览",
   "d5369c73812d6bce": "必须是编程智能体：它会分多步阅读 pull request。关闭时使用文案模型；若文案模型是文本生成器，则改用 Codex 或 Claude。",
   "dec43e2a35a7a286": "审查导览模型",
@@ -31220,7 +31016,7 @@
     "/ 30 秒"
   ],
   "cabd8a3de13ec801": "任何本地文件",
-  "4d6851557ad60082": "未提交的更改",
+  "4d6851557ad60082": "未提交的改动",
   "768b9a26068535b1": "已编辑的跟踪文件",
   "80efb3b748eec039": [
     "每台机器均为 ",
@@ -31228,11 +31024,7 @@
       "counts"
     ]
   ],
-<<<<<<< HEAD
   "76479074d8049575": "Folder where new worktrees are created: an absolute path on any drive, such as D:\\worktrees or ~/worktrees, or a relative subfolder of each project's root, such as .claude/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.",
-=======
-  "a075d846d0c9faef": "新工作树的创建位置，可选择任意磁盘，例如 D:\\worktrees 或 ~/worktrees。现有工作树的位置不变。留空时使用 T3 主目录。",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "d8db23c37e3b4683": "重置工作树位置为默认值",
   "06488e13efb35ebc": "工作树位置",
   "95e2dbc011342486": [
@@ -31246,6 +31038,15 @@
       "label"
     ],
     "（天）"
+  ],
+  "10a85bb6ce4c7947": [
+    [
+      "count",
+      "plural",
+      {
+        "other": "天"
+      }
+    ]
   ],
   "878dfa56ffa95ed2": [
     "增加 ",
@@ -31364,7 +31165,7 @@
   "4b79ca149209a529": "使用各机器的工作树清理设置。",
   "7d8ffe2859155d11": "自定义",
   "152b32038c047f5d": "删除会话时删除工作树",
-  "b56e53355a6f79d5": "删除活跃或已归档会话时，移除不再使用的工作树。保留有本地更改的工作树。",
+  "b56e53355a6f79d5": "删除活跃或已归档会话时，移除不再使用的工作树。保留有本地改动的工作树。",
   "cc60f718e80871cf": "删除已合并的工作树",
   "a13c935d29f2427f": "移除 pull request 已合并且提交已包含在默认分支中的工作树。",
   "bea353d916b41c16": "删除不活跃的工作树",
@@ -31377,68 +31178,12 @@
   "3a8efe91af5691da": "包括已忽略的文件，但不含 node_modules。",
   "57b6da999c6ba69d": "删除未跟踪和已忽略的文件，包括 .env。",
   "1076a32182269155": "保留改动和未跟踪的文件。删除已忽略的文件，包括 .env。",
-  "574584b1cd0a6a88": "保留有本地更改的工作树",
+  "574584b1cd0a6a88": "保留有本地改动的工作树",
   "4c9d23857ae8ff93": "产物与日志",
   "e065d797ff57c64b": "删除旧浏览器产物",
   "bd4222786f070821": "删除保存超过设定天数的浏览器截图和录制。旧的截图和录制链接将无法打开。",
   "2c7c50c2fa083703": "删除旧轮转日志",
   "9b4cb2120752a649": "删除超过设定天数且不再写入的轮转日志文件。保留当前日志。",
-  "b421ab1c80f1ea92": "任何本地文件",
-  "189c753a02fed5f2": "未提交的改动",
-  "8ccc880c41e5e646": "已编辑的跟踪文件",
-  "dde724d790183148": "每台机器均为 {counts}",
-  "101ea5e06bcbab05": "新工作树的创建位置，可选择任意磁盘，例如 D:\\worktrees 或 ~/worktrees。现有工作树的位置不变。留空时使用 T3 主目录。",
-  "c7d07d2bed742b25": "重置工作树位置为默认值",
-  "da6138080e9709f7": "工作树位置",
-  "8711a1de99862971": "减少 {label}",
-  "dc96c09cd7c6e3de": "{label}（天）",
-  "568556fb7ba81f65": "增加 {label}",
-  "4889f7885396c26b": "工作树",
-  "2d96fe39105aae8f": "轮转日志",
-  "1214c77f4bf1ee81": "浏览器产物",
-  "d9e33a2a8d404a96": "{omitted, plural, other {{environment}：另有 {count} 个结果。}}",
-  "c8192b219451a0d0": "已移除 {removed} 项，保留 {kept} 项，失败 {failed} 项",
-  "cbd8bf91a856906a": "已移除 {removed} 项，保留 {kept} 项",
-  "754564dc0b82aff7": "{count, plural, other {上次运行：{when}。已回收 {bytes}。有 {count} 项无法移除。}}",
-  "efbc17ec8ca4410e": "上次运行：{when}。已回收 {bytes}。",
-  "dfb592864b0f6c24": "无法加载上次运行记录。",
-  "dc46686aee0439ed": "正在加载上次运行记录…",
-  "3719ceced4b9f235": "尚未运行清理。",
-  "7295ef78b7179bef": "{label} 清理失败",
-  "fa9ff87775b5fecc": "无法在 {label} 上运行清理",
-  "e34367e495289538": "清理",
-  "9f0ff9f8f6205221": "请先启用一条清理规则。",
-  "2a83c8767b3e1918": "正在删除…",
-  "09688748bad5da1c": "立即删除",
-  "527a2b6d78ecd186": "上次运行",
-  "1c2aff0e7746630f": "更新所选环境后即可使用存储清理，或选择支持此功能的机器。",
-  "10bfcbb24db0e2c3": "所选机器的设置各不相同",
-  "6b6620f2a67fd1fd": "请先更新所选机器，再配置项目工作树清理。",
-  "ab5c8420b30542fb": "自动清理工作树",
-  "4a237f41ce592b7f": "保留此项目的工作树，直到你手动删除。",
-  "00b8ffd8ea6e6a93": "此项目使用以下规则。",
-  "72c279824d15a999": "使用各机器的工作树清理设置。",
-  "b5702d0b64866b08": "自定义",
-  "c009c901f3eefe78": "删除会话时删除工作树",
-  "431c7cd6d50102b7": "删除活跃或已归档会话时，移除不再使用的工作树。保留有本地改动的工作树。",
-  "b70574afdcac8b7e": "删除已合并的工作树",
-  "0e343ae57335818e": "移除 pull request 已合并且提交已包含在默认分支中的工作树。",
-  "fe935d4285ae7c13": "删除不活跃的工作树",
-  "2ea5413a226ebda1": "会话闲置达到设定天数后移除其工作树。保留分支和会话历史。",
-  "d809adf558688c40": "删除已收尾的工作树",
-  "8f84c4a643dd0c98": "离线机器不会收到此设置",
-  "e698aad0e2214f80": "会话收尾达到设定天数后移除其工作树。设为 0 天时，在下次清理时移除。保留分支和会话历史。",
-  "fc8fda1373d72890": "删除无改动的工作树",
-  "b3aa872c6a63ab3a": "移除相较于默认分支没有新增提交的工作树。",
-  "8f780b72a41b690f": "包括已忽略的文件，但不含 node_modules。",
-  "e14c9bc6f8397282": "删除未跟踪和已忽略的文件，包括 .env。",
-  "512b81ec53587030": "保留改动和未跟踪的文件。删除已忽略的文件，包括 .env。",
-  "dedbe2e53ad42127": "保留有本地改动的工作树",
-  "f9544ac51c5f1e53": "产物与日志",
-  "4257cdcb9c317795": "删除旧浏览器产物",
-  "b0d0aebadc521ed1": "删除保存超过设定天数的浏览器截图和录制。旧的截图和录制链接将无法打开。",
-  "fe4208562792c313": "删除旧轮转日志",
-  "8debac9c8e9cff47": "删除超过设定天数且不再写入的轮转日志文件。保留当前日志。",
   "80d58a3fd4e4212a": "项目",
   "de770505be25f1ff": "文件夹",
   "ada7b9a4d96959d2": "会话",
@@ -31452,7 +31197,7 @@
   "9e2be427e443b069": "继承",
   "d292627e33bc2cc2": "自定义",
   "a899361f5deb3476": "任何本地文件",
-  "8c92f29a2b29adb5": "未提交的更改",
+  "8c92f29a2b29adb5": "未提交的改动",
   "deb572d6e83f3818": "已编辑的跟踪文件",
   "4b155ec368397cd9": "Implementation",
   "a14a82ae09c77c1f": "Delegated tasks that write or change code.",
@@ -31599,10 +31344,6 @@
     ]
   ],
   "62ed9af1f3e53073": "保存并继续",
-<<<<<<< HEAD
-=======
-  "a08041ce01ad26cd": "搜索模型",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "9ad488fdfbc6d6b0": [
     "无法加载 ",
     [
@@ -31655,7 +31396,7 @@
   "2e487089c231536b": "服务",
   "c732b08a5fa8c3d7": "基础 URL",
   "3953d1cccd71ab7e": "名称（可选）",
-  "ab87d14b862648c5": "此文本生成器已不存在。",
+  "ab87d14b862648c5": "This text generator no longer exists.",
   "9d9bb2b3999c408b": [
     {
       "i": 1,
@@ -31838,7 +31579,7 @@
   "962f37a526531b9b": "无法保存主题。",
   "693e114c9f789723": "无法创建主题。",
   "c167a54bfb678882": "主题名称",
-  "84eb7b3d58c53952": "例如 Rosewood",
+  "84eb7b3d58c53952": "e.g. Rosewood",
   "8f4856b31829e80b": "主题外观",
   "879a50cb8891852d": "筛选颜色",
   "bf893040e7e8c981": "使用高级主题颜色",
@@ -32250,104 +31991,105 @@
   "101fae6e491fcc9e": "追加到新建或重新生成会话标题的提示词中。",
   "c8d5543577ecec87": "重置会话标题说明为默认值",
   "4a1a459e284d0d3e": "标题保持简短，开头点明主题。",
-  "66029954dc3532cb": "MCP 服务器",
-  "c5f83d20a9dc96d6": "MCP 服务器适用于整个环境。选择“所有项目”即可更改。",
+  "66029954dc3532cb": "MCP servers",
+  "c5f83d20a9dc96d6": "MCP servers apply to the whole environment. Select All projects to change them.",
   "f0636125267e255b": [
-    "无法退出登录：",
+    "Couldn't sign out of ",
     [
       "server"
     ]
   ],
   "7f29049c25857579": [
-    "已退出登录：",
+    "Signed out of ",
     [
       "server"
     ]
   ],
   "50c4ca8304c74866": [
-    "无法移除 ",
+    "Couldn't remove ",
     [
       "server"
     ]
   ],
   "e63d54d19bfab6c5": [
-    "已移除 ",
+    "Removed ",
     [
       "server"
     ]
   ],
   "3945df5ce3096fc9": [
-    "退出登录：",
+    "Sign out of ",
     [
       "server"
     ]
   ],
   "ca1bdac0c5379462": [
-    "重新检查 ",
+    "Check ",
+    [
+      "server"
+    ],
+    " again"
+  ],
+  "4f9386d0bebc066a": [
+    "More for ",
     [
       "server"
     ]
   ],
-  "4f9386d0bebc066a": [
-    [
-      "server"
-    ],
-    " 的更多操作"
-  ],
   "68175de4e6df4d1d": [
-    "移除 ",
+    "Remove ",
     [
       "server"
     ],
-    "？"
+    "?"
   ],
-  "ed16b7112186fcee": "在你的智能体中找到",
-  "ac0e43322ffe0fa7": "显示来自以下来源的服务器",
-  "79a8700babd53540": "已在 T3 Code 中。",
-  "4d1ac47e59ac5c68": "使用 SSE，T3 Code 暂不支持。",
-  "62f675cebd956a18": "已关闭",
-  "e2ee6e4a9f2bcaaa": "已在设置中关闭。T3 Code 仍保留其登录信息。",
-  "0462bb0803bc46c8": "本地",
-  "cc1a9b02fe13c9a9": "在本机运行。T3 Code 仍保留其登录信息。",
-  "4fb23f60717d69d3": "明文 HTTP",
-  "507dc2d8e54de112": "通往其他机器的未加密 HTTP，T3 Code 不会向其发送登录信息。T3 Code 仍保留其登录信息。",
-  "eb18941d08cbd941": "无法连接",
-  "56f2dbd498ad43c7": "无法连接到它以检查是否需要登录。",
-  "6e26e63dc5feafca": "使用标头",
-  "f32721eb9465ffc3": "使用此处设置的标头。每个智能体都会获取它。",
-  "599789f783e8fee1": "无需登录",
-  "9eac33b5dfe37339": "无需登录。每个智能体都会获取它。",
-  "df44fd2648fe2216": "在本机运行，由智能体自行启动。",
-  "9707bea3eb79cb1a": "通往其他机器的未加密 HTTP，T3 Code 不会向其发送登录信息。",
-  "87f474254f5564fe": "已在设置中关闭。",
-  "d7bf7c4fdd617190": "正在检查你的 MCP 服务器…",
-  "0b5843cf39b250c2": "无法检查你的 MCP 服务器",
-  "91024f68f8908901": "没有 MCP 服务器",
-  "cdbde8a55afbeccc": "在这里添加，或从下方智能体使用的服务器中添加。",
-  "dd2e77252c30ab9d": "此环境尚未配置 MCP 服务器。",
-  "d2186474e9a34805": "服务器",
-  "e0f1789c4964d62c": "地址或命令",
-  "27e7ad8e58037a82": "MCP 网关已关闭，因此无法在此登录。",
-  "19eb5d33bba23381": "MCP 网关已关闭，因此智能体不会使用这些登录信息。",
-  "412211be51fc42c1": "MCP 网关已关闭。在实验功能中开启后即可在此使用登录信息。",
-  "96a93da2b0cbb58c": "打开实验功能",
-  "1513719fec2eab1c": "已登录",
-  "09699211838572a5": "需要登录",
-  "4cfc9c05b5b568d7": "其他服务器",
-  "ce3e67b64d87bb9c": "正在退出登录…",
-  "b8754f7527d78d38": "智能体不再从 T3 Code 获取它，T3 Code 也会退出登录。",
-  "e1c877654d08f0ac": "智能体不再从 T3 Code 获取它。",
-  "871c4d2ef9412bb1": "来自智能体自身配置的服务器。添加后会复制到 T3 Code，不会修改原文件。",
-  "7d15dc75ec276b91": "正在读取智能体的配置…",
-  "14f96c8b70800339": "无法读取智能体的配置",
-  "afa0931235ed3081": "未找到 MCP 服务器",
-  "4002187b09b9de57": "Claude、Codex、Grok Build、Kiro、Antigravity 和 fx 的配置中都没有服务器。",
-  "3a47c1420ef44a91": "所有智能体",
-  "e9f4c03a60bb16e0": "来源",
-  "1c5d25b5c3efcf91": "SSE 传输",
-  "21e94917129d1ec8": "已添加",
-  "3b7f35692d960ae2": "不支持",
-  "954a6cf2ca4a8afd": "添加",
+  "ed16b7112186fcee": "Found in your agents",
+  "ac0e43322ffe0fa7": "Show servers from",
+  "79a8700babd53540": "Already in T3 Code.",
+  "4d1ac47e59ac5c68": "Uses SSE, which T3 Code doesn't support.",
+  "62f675cebd956a18": "Turned off",
+  "e2ee6e4a9f2bcaaa": "Turned off in settings. T3 Code still holds its sign-in.",
+  "0462bb0803bc46c8": "Local",
+  "cc1a9b02fe13c9a9": "Runs on this machine. T3 Code still holds its sign-in.",
+  "4fb23f60717d69d3": "Plain HTTP",
+  "507dc2d8e54de112": "Plain HTTP to another machine; T3 Code won't send it a sign-in. T3 Code still holds its sign-in.",
+  "eb18941d08cbd941": "Unreachable",
+  "56f2dbd498ad43c7": "Couldn't reach it to check for a sign-in.",
+  "6e26e63dc5feafca": "Uses headers",
+  "f32721eb9465ffc3": "Uses the headers set here. Every agent gets it.",
+  "599789f783e8fee1": "No sign-in",
+  "9eac33b5dfe37339": "Needs no sign-in. Every agent gets it.",
+  "df44fd2648fe2216": "Runs on this machine; agents start it themselves.",
+  "9707bea3eb79cb1a": "Plain HTTP to another machine; T3 Code won't send it a sign-in.",
+  "87f474254f5564fe": "Turned off in settings.",
+  "d7bf7c4fdd617190": "Checking your MCP servers…",
+  "0b5843cf39b250c2": "Couldn't check your MCP servers",
+  "91024f68f8908901": "No MCP servers",
+  "cdbde8a55afbeccc": "Add one here, or from the servers your agents use below.",
+  "dd2e77252c30ab9d": "No MCP servers configured on this environment.",
+  "d2186474e9a34805": "Server",
+  "e0f1789c4964d62c": "Address or command",
+  "27e7ad8e58037a82": "The MCP gateway is off, so you can't sign in here.",
+  "19eb5d33bba23381": "The MCP gateway is off, so agents don't use these sign-ins.",
+  "412211be51fc42c1": "The MCP gateway is off. Turn it on in Labs to use sign-ins here.",
+  "96a93da2b0cbb58c": "Open Labs",
+  "1513719fec2eab1c": "Signed in",
+  "09699211838572a5": "Needs sign-in",
+  "4cfc9c05b5b568d7": "Other servers",
+  "ce3e67b64d87bb9c": "Signing out…",
+  "b8754f7527d78d38": "Agents stop getting it from T3 Code, and T3 Code signs out of it.",
+  "e1c877654d08f0ac": "Agents stop getting it from T3 Code.",
+  "871c4d2ef9412bb1": "Servers from your agents' own configs. Adding one copies it to T3 Code without changing their files.",
+  "7d15dc75ec276b91": "Reading your agents' configs…",
+  "14f96c8b70800339": "Couldn't read your agents' configs",
+  "afa0931235ed3081": "No MCP servers found",
+  "4002187b09b9de57": "None of Claude, Codex, Grok Build, Kiro, Antigravity or fx names one in its config.",
+  "3a47c1420ef44a91": "All agents",
+  "e9f4c03a60bb16e0": "From",
+  "1c5d25b5c3efcf91": "SSE transport",
+  "21e94917129d1ec8": "Added",
+  "3b7f35692d960ae2": "Unsupported",
+  "954a6cf2ca4a8afd": "Add",
   "885c3f0f158e54e3": "系统等宽字体",
   "fcb3d30a4941a9ff": "重置界面字体为默认值",
   "cd06083d34011f56": "代码块和终端以外的界面。",
@@ -32468,7 +32210,6 @@
   "79bd76f73cb78738": [
     "向 ",
     [
-<<<<<<< HEAD
       "label"
     ],
     " 添加词语或短语"
@@ -32493,82 +32234,6 @@
       "term"
     ]
   ],
-=======
-      "count",
-      "plural",
-      {
-        "other": [
-          [
-            "count"
-          ],
-          " 种语言"
-        ]
-      }
-    ]
-  ],
-  "382b5d1725db7488": [
-    [
-      "name"
-    ],
-    " 下载进度"
-  ],
-  "43585b71a2f6edd2": "正在校验下载内容…",
-  "f3df412f1662e110": [
-    "已下载 ",
-    [
-      "percent"
-    ],
-    "%"
-  ],
-  "635dac88b4f0e978": [
-    "取消 ",
-    [
-      "name"
-    ],
-    " 下载"
-  ],
-  "0387aace40c65bee": [
-    "停止使用你的 ",
-    [
-      "name"
-    ],
-    " 文件；文件会保留在磁盘上"
-  ],
-  "d810ec7c6078968a": [
-    "删除 ",
-    [
-      "name"
-    ]
-  ],
-  "07eef13e9bd59a25": "添加词语，以逗号分隔",
-  "79bd76f73cb78738": [
-    "向 ",
-    [
-      "label"
-    ],
-    " 添加词语或短语"
-  ],
-  "77c7740b0f77268b": [
-    [
-      "term"
-    ],
-    " 的别名"
-  ],
-  "17cac761b50ad02a": "错误拼写",
-  "3ea184a9c11fcf12": [
-    "为 ",
-    [
-      "term"
-    ],
-    " 添加别名"
-  ],
-  "82c26c1590469b7f": [
-    "移除 ",
-    [
-      "term"
-    ]
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "49db3568f5951da3": "项目词典",
   "4cc78a4b83d91915": "共享词典",
   "52ef3fd63ce86c7e": [
@@ -32606,10 +32271,6 @@
   "8b1eae2b2d097c84": "无法更改模型从内存卸载的时机",
   "7093490e3e3d7f13": "最准确",
   "b0666712d61dddd1": "最快",
-<<<<<<< HEAD
-=======
-  "4d8e39af5dac3ee2": "所有语言",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "49948e775d2c43a0": [
     "此环境无法转写音频：",
     [
@@ -32624,30 +32285,6 @@
     ],
     "，而非你的硬件。选择语言以获取均衡的推荐。"
   ],
-<<<<<<< HEAD
-=======
-  "09239b357ef4f844": [
-    "按语言筛选：",
-    [
-      "languagesLabel"
-    ]
-  ],
-  "8718916fbebbc891": "搜索语言",
-  "77dce8bc4cb85009": "按语言浏览模型",
-  "ef01f3dbff322a51": [
-    "排序和筛选模型：",
-    [
-      "sort"
-    ],
-    "，仅已下载"
-  ],
-  "4b3d0128311d3d2f": [
-    "排序和筛选模型：",
-    [
-      "sort"
-    ]
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "23604cafef636979": [
     [
       "language"
@@ -32679,8 +32316,8 @@
     " 无法在本地转写音频。请选择其他位置。"
   ],
   "74f386d545336418": "将语音转为文本的位置。",
-  "466fedece1f482ae": "模型",
-  "b04d07a7e53f477b": "用于转写你的听写内容的 OpenRouter 模型。",
+  "466fedece1f482ae": "Model",
+  "b04d07a7e53f477b": "The OpenRouter model that transcribes your dictation.",
   "5e9c9a38a3605adb": "正在检查模型支持哪些语言…",
   "93fbea9e08d34925": "“自动”使用 Mac 的语言。首次使用某种语言时会下载该语言。",
   "366c2e196d62d437": "提供方会自动检测语言。",
@@ -33049,19 +32686,8 @@
   "a13bf104e9658b64": "请连接所选工作副本，或更新它们所在的环境，以重置此覆盖设置。",
   "ccbf9b85953438d9": "请连接这些环境以重置覆盖设置。",
   "bb07d11abf370eed": "后台策略详情",
-<<<<<<< HEAD
   "a52dd0c3a39be0ec": "Reset ${{ title }} to default",
-=======
-  "0a8e9faa011e7f80": [
-    "重置 ",
-    [
-      "title"
-    ],
-    " 为默认值"
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c0b6755ebd063022": "重置覆盖设置为默认值",
-  "e84e6c201ab89df1": "恢复为继承的值",
   "61cc04f9d44b2843": "Managed by ${{ organization: managedBy }}.",
   "68449937bfdab97c": "请重新连接所选环境以修改此设置。",
   "2e31de228d8d4aa6": "这是环境级设置，请先选择一个环境再修改。",
@@ -33070,19 +32696,11 @@
   "3e5dfaef8d5cc08a": "已为此项目覆盖",
   "d8e7674da43f3186": "继承自仓库的 t3.json",
   "c4477849dc0359c1": "继承自环境",
-<<<<<<< HEAD
   "b724c96df4454f08": "Inherited from ${{ environment: inheritedFrom }}",
-=======
-  "84fa83b8efce4497": [
-    "继承自 ",
-    [
-      "environment"
-    ]
-  ],
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "c57cf74f4032f4ac": "在环境上设置",
   "ddc3377ea8cd893d": "内置默认值",
   "1ae0f59f32d82ff4": "恢复默认值",
+  "e84e6c201ab89df1": "Reset to inherited value",
   "2275c11955885196": "请先选择项目，再选择它的工作副本。",
   "ccc2752d7196d198": "此环境已不可用。",
   "5145e5f0cbd6a98b": "此工作副本在所选项目和环境中已不可用。",
@@ -33098,7 +32716,7 @@
   "057b5e3a90013be0": "差异与 PR",
   "6cc80e231e32f6d3": "快捷键",
   "c1d65ff684515b18": "定时任务",
-  "6d094f19f872ffda": "工具",
+  "6d094f19f872ffda": "Tools",
   "d539069ef50b4453": "版本控制与 issue",
   "e3c934558953f8ae": "共享与访问",
   "cb42df13dee0dc91": "凭据",
@@ -33164,11 +32782,11 @@
   "f1057208d1899124": "稍后处理 预设 时间 稍后 今晚 明天 下周 提醒",
   "79cc709a153be9b7": "用量 配额 速率限制 重置 唤醒 恢复 继续",
   "97159b8f9c3349a4": "用量 配额 速率限制 重置 恢复 继续",
-  "cac7d70a0cd22347": "隐藏 折叠 收起 工作中 运行中 监控中 会话 收件箱 侧边栏 分组",
+  "cac7d70a0cd22347": "隐藏 收起 运行中 监控中 会话 收件箱 侧边栏 分组",
   "743dda5e37bdd614": "测试版 文件夹 项目 树 经典 侧边栏",
-  "cb6e8342b756a092": "测试版 分组 相关 会话 侧边栏 机器",
+  "cb6e8342b756a092": "beta group related threads sidebar machines",
   "43eeee8c6cc810b8": "测试版 简洁侧边栏 文件夹 行 多行 分支 PR 详情",
-  "0419a86dcbff1088": "beta 弹出 独立 浮动 窗口 会话",
+  "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
   "87826b0c9c56666e": "隐藏 工具调用 命令 编辑 搜索 工作日志 活动 安静 聊天 专注 仅最终回答",
   "c5fe746ec731243f": "无障碍 a11y 屏幕阅读器 nvda jaws voiceover orca 讲述人 语音 播报 朗读 消息 活动 步骤",
   "6a6e92b79568d715": "无障碍 a11y 屏幕阅读器 nvda jaws voiceover orca 讲述人 窗口标题 标签页标题 alt tab 任务栏 会话状态 顺序 运行中 批准",
@@ -33181,7 +32799,7 @@
   "f64cfb78d6194173": "测试版 alpha simlock callstack 模拟器 ios android 池 租用 网关",
   "53893f6abff70b43": "测试版 快速工作树检出 克隆 apfs 写时复制 缓存 macos 速度",
   "7980d0b2268783f3": "发送 麦克风 音频 听写 目标 语音 stt 转写 环境 机器 授权 隐私 云 OpenAI Grok OpenRouter",
-  "e7099a2abf7a2773": "tts 文字转语音 朗读 语音 播放 Grok OpenRouter ElevenLabs",
+  "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback",
   "3645943f4c91d7ff": "麦克风 输入 音频 设备 顺序 优先级 首选",
   "a2fbf8687257120c": "语音 键盘 热键 长按 切换 自动",
   "4313846f0ecda368": "语音 翻译 英语 自动检测",
@@ -33207,13 +32825,13 @@
   "06fc34ffaa476b64": "通知 声音 提醒 完成 输入 批准 桌面",
   "e53926e46882fb86": "通知 提示 弹窗 完成 输入 批准 失败",
   "5ac8ffe5a0115823": "语言 区域 翻译 english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 简体中文 japanese 日本語 korean 한국어 russian русский 瑞典语 swedish svenska sprache idioma langue 语言 言語 언어 язык",
-  "c63e9a5eafa16acb": "用量 限制 进度条 方向 已用 剩余 额度 百分比",
+  "c63e9a5eafa16acb": "usage limits bars direction used remaining quota percent",
   "c07429ef849c64c3": "时间格式 时钟 区域 系统 浏览器 操作系统 12 小时 24 小时",
   "91e5a5c66217e7d0": "输出 token 段落 缓冲 等待 轮次 旧版",
   "70b8c36ffa9244b8": "差异 忽略 空格 编辑 默认",
   "3d6868c98d7d9bc1": "折叠 展开 收起 文件 PR pr 代码 标签页",
   "569646fa8c570d95": "堆叠 拆分 并排 统一 内联 视图",
-  "03f05e395eb0ecad": "主动 自动打开 子智能体 智能体 差异 PR pr 右侧面板 完成",
+  "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion",
   "4a474a930795b92a": "命令 菜单 美元 $ 斜杠 /",
   "6f260bda07e34519": "输入框 富文本 tiptap 粗体 斜体 markdown 样式 所见即所得",
   "6aa85bf2d9d5f5e1": "enter 回车 command ctrl 多行 提示词 换行 输入框",
@@ -33265,8 +32883,8 @@
   "4789486105d5b4aa": "模型 api api 密钥 openai openrouter anthropic ollama lm studio 自定义 端点 base url 会话标题 提交信息",
   "ba742ef27be1950e": "健康检查间隔",
   "17705d2a5c2f4986": "刷新 可用性 版本 认证状态 模型 后台 探测 秒 关闭",
-  "d0a704131bf21945": "工具 tools mcp 服务器 添加 编辑 移除 登录 退出 oauth 网关 连接器 令牌 撤销",
-  "152ac21fae301582": "导入 mcp 服务器 claude codex grok cursor kiro antigravity 配置",
+  "d0a704131bf21945": "tools mcp server add edit remove sign in sign out oauth gateway connector token revoke",
+  "152ac21fae301582": "import mcp servers claude codex grok cursor kiro antigravity config",
   "9218dce2812c9f0d": "允许 禁用 启用 打开 操控 预览 工具 智能体会话 项目 覆盖",
   "81aca3de1b2118ca": "设备 主机 ssh 远程 mac mini 身份 密钥 连接 eas expo 云 simlock 池 网关 本地 模拟器",
   "13af20be1cca2a7e": "允许智能体使用设备",
@@ -33310,7 +32928,7 @@
   "da569a02e37e8e7a": "windows 子系统 linux 发行版 第二服务器 项目 停止 windows 后端 重启 wsl 仅",
   "8e35418e7d8df684": "托管隧道 云 其他设备 远程 隧道 限制 t3 chat",
   "cbd886a9eb4918dc": "MCP URL",
-  "7d0153532b939385": "外部 智能体 chatgpt claude codex 托管 机器人 oauth 服务器 地址 复制",
+  "7d0153532b939385": "外部 代理 chatgpt claude codex 托管 机器人 oauth 服务器 地址 复制",
   "837fdf5088c8882a": "t3 connect 设备 批准 拒绝 信任 撤销 配对码 安全 账户",
   "8ff171e5aaff7018": "离线时保留 webhook",
   "60669bf712200346": "webhook 自动化 离线 队列 邮箱 t3 connect",
@@ -33318,6 +32936,7 @@
   "918229b38ab2c831": "预览隧道",
   "f3ad6fb1c4a347e5": "localhost 回环 端口转发 在此设备上打开 浏览器 标签页 串流 安全 port forwarding",
   "c9830652a255727f": "连接 服务器 后端 本地 远程 访问 管理员 权限 范围 配对链接 二维码 已授权的客户端 客户端连接 撤销 端点",
+  "1c1929d5704758d3": "关联环境",
   "7a08bf5ecf7df3eb": "关联 对等 另一台机器 vps 智能体 在那里工作 移交 配对码",
   "e20f0878193be8ee": "添加 配对 后端 主机 代码 ssh 配置 认证代理 隧道 已保存 t3 connect",
   "4bfcc5874edbfbc4": "负载均衡",
@@ -33400,7 +33019,7 @@
   ],
   "1591611d81463719": "此连接无法测试设备主机。",
   "abf442f5d96ccc55": "项目操作保存失败",
-  "6e3ed65e6d847101": "没有可用的机器，或另一处操作更改正在保存。",
+  "6e3ed65e6d847101": "没有可用的机器，或另一处操作改动正在保存。",
   "6122526b8479a6bd": "操作未保存",
   "27eaed50af3b806b": "此连接无法修改环境设置。",
   "88e95224b094fc59": [
@@ -33502,7 +33121,7 @@
     [
       "count"
     ],
-    " 台机器内存不足"
+    " machines are low on memory"
   ],
   "a7bebb258ce00a08": [
     [
@@ -33516,17 +33135,13 @@
     ],
     " 台机器负载过高"
   ],
-  "a5f1381358ff85c4": "内存不足",
+  "a5f1381358ff85c4": "Low on memory",
   "17cd422cc04c96ad": [
     [
       "name"
     ],
-    " 内存不足"
+    " is low on memory"
   ],
-<<<<<<< HEAD
-=======
-  "73c1c19ec2b2398d": "磁盘空间即将用尽",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "ac73cf5a2fe2e009": [
     [
       "name"
@@ -33568,61 +33183,29 @@
   "e2d530b6975f1016": "忽略提供方更新提示",
   "3cef7762c22f5fb1": "忽略直到提供方状态变化",
   "0d3c18666db35887": [
-    "分组「",
-    [
-      "name"
-    ],
-    "」的操作"
-  ],
-<<<<<<< HEAD
-  "fff4e0dabbb7668d": "在分组中新建会话",
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
-  "e63f39d2dec63ede": "取消置顶分组",
-  "9f574222c0dc9b59": "置顶分组",
-  "d13b02f1d40e3334": "重新打开分组",
-  "dd34a9899eea60c4": "完成分组",
-  "1a6b9a352e22522d": "唤醒分组",
-  "4f6d4b853f5e7adc": "稍后提醒我处理此分组",
-  "9061c9db0c7c9863": "重命名分组",
-  "67f766e89d72d0c8": "取消分组",
-<<<<<<< HEAD
-  "fb3e47fd490abb12": "清除会话搜索",
-  "864ca44018ff0359": "清除搜索记录",
-  "49ce1e8cf3bcd7a3": "New thread in current project: Shift+click",
-=======
-  "fff4e0dabbb7668d": "在分组中新建会话",
-  "3054a3b9fe618eeb": [
-    "分组：",
+    "Group actions for ",
     [
       "name"
     ]
   ],
-  "689aaab6a2ebc383": [
-    "新建会话（",
-    [
-      "shortcut"
-    ],
-    "）"
-  ],
-  "ec7b0cdfbad3781b": "最近搜索",
-  "864ca44018ff0359": "清除搜索记录",
+  "fff4e0dabbb7668d": "New thread in group",
+  "e63f39d2dec63ede": "Unpin group",
+  "9f574222c0dc9b59": "Pin group",
+  "d13b02f1d40e3334": "Reopen group",
+  "dd34a9899eea60c4": "Settle group",
+  "1a6b9a352e22522d": "Wake group",
+  "4f6d4b853f5e7adc": "Snooze group",
+  "9061c9db0c7c9863": "Rename group",
+  "67f766e89d72d0c8": "Ungroup threads",
   "fb3e47fd490abb12": "清除会话搜索",
-  "dc86c8aff6df73a3": [
-    "在当前项目中新建会话：Shift+点击（",
-    [
-      "shortcut"
-    ],
-    "）"
-  ],
-  "632c589328065f7f": "在当前项目中新建会话：Shift+单击",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
+  "864ca44018ff0359": "清除搜索记录",
+  "49ce1e8cf3bcd7a3": "New thread in current project: Shift+click",
   "0470729a34dd357e": [
-    "这台机器内存不足，此智能体占用了 ",
+    "Using ",
     [
       "usage"
     ],
-    "。停止它可以帮助其余智能体。"
+    " while this machine is low on memory. Stopping it helps the rest."
   ],
   "1b5ae1eb8c0df5a5": [
     "这台机器负载过高，而它占用了 ",
@@ -33659,34 +33242,6 @@
   "615d2fdc0a93bb24": "已唤醒",
   "3289313a9cc92802": "完成",
   "915c92ecde05b381": "待同步",
-  "231c9f85d96ddef0": [
-    "议题 ",
-    [
-      "key"
-    ],
-    "：",
-    [
-      "title"
-    ],
-    "，",
-    [
-      "state"
-    ]
-  ],
-  "aa39617918698ec0": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [
-          [
-            "count"
-          ],
-          " 个关联议题"
-        ]
-      }
-    ]
-  ],
   "5d951bbad16901a1": "已置顶",
   "c44f94c59e5d5430": [
     [
@@ -33695,7 +33250,7 @@
       {
         "other": [
           0,
-          " 个子智能体正在运行"
+          " 个子代理正在运行"
         ]
       }
     ]
@@ -34485,7 +34040,7 @@
   "c23c1f8ee3808edb": "允许",
   "bdce0ad68690fdc1": "读取其会话历史，以及其登录信息，用于将限额关联到你的账户并向 Anthropic 查询你的重置额度。",
   "693a46777fff9c2c": "读取其用量数据库，以及其 Go 密钥，用于向 OpenCode 查询你的 Go 限额。",
-  "642b2fc0473884a4": "读取其对话历史，以及其登录信息，用于向 Google 查询你的限额。",
+  "642b2fc0473884a4": "Reads its conversation history, and its sign-in to ask Google for your limits.",
   "c28218a21b0c1bc4": "使用你提供给 T3 Code 的 API 密钥，向 Grok Build 查询你账户的用量。",
   "dd05e52097323d6a": "读取其会话历史。",
   "7c9ec5cf59c9dbda": "消耗偏快：用量消耗进度超过本周期的时间进度",
@@ -34495,43 +34050,32 @@
   "4a026afae5f2ff86": "当前没有可重置的内容。",
   "31f9b9adac633168": "没有可用的重置额度。",
   "24b652dda26e8062": "该重置额度已被使用。",
-<<<<<<< HEAD
   "e0baa87d79ec7ed5": [
     [
       "label"
     ],
-    "：已用 ",
+    ": ",
     [
       "used"
-=======
-  "db30cb90467b0d08": [
-    [
-      "label"
     ],
-    "：剩余 ",
-    [
-      "remaining"
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
-    ],
-    "%，",
+    "% used, ",
     [
       "resetsIn"
     ]
   ],
-<<<<<<< HEAD
   "cdf3d054142d3cdc": [
     [
       "label"
     ],
-    "：已用 ",
+    ": ",
     [
       "used"
     ],
-    "%，窗口剩余 ",
+    "% used, ",
     [
       "timeLeft"
     ],
-    "%，",
+    "% of the window left, ",
     [
       "resetsIn"
     ]
@@ -34540,15 +34084,15 @@
     [
       "label"
     ],
-    "：已用 ",
+    ": ",
     [
       "used"
     ],
-    "%，窗口剩余 ",
+    "% used, ",
     [
       "timeLeft"
     ],
-    "%"
+    "% of the window left"
   ],
   "db30cb90467b0d08": [
     [
@@ -34563,8 +34107,6 @@
       "resetsIn"
     ]
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "2e9a6585b67178ab": [
     [
       "label"
@@ -34606,20 +34148,16 @@
     ],
     "%"
   ],
-<<<<<<< HEAD
   "1ce8ed8a85af072d": [
-    "已用 ",
     [
       "used"
     ],
-    "% · 窗口剩余 ",
+    "% used · ",
     [
       "timeLeft"
     ],
-    "%"
+    "% of the window left"
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "6977df3fb154ad9c": [
     "剩余 ",
     [
@@ -34665,20 +34203,16 @@
   ],
   "21fbd82ecb2862c7": "套餐",
   "542b6cc324265cb6": "来源",
-  "1d28859f957f9a4b": "已用",
+  "1d28859f957f9a4b": "Used",
   "b542cf2e60ab1a0a": "剩余",
   "d842db45f35ec58e": "重置时间",
   "e686e0ac1986b577": "匀速进度",
-<<<<<<< HEAD
   "4817dcff4ca87b3a": [
-    "此时应已用 ",
     [
       "elapsed"
     ],
-    "%"
+    "% used by now"
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "9915572f1f5d2fac": [
     "此时应剩余 ",
     [
@@ -34695,19 +34229,16 @@
     "%（按共享池总额度计算）"
   ],
   "1d276746d73a51bd": "正在使用重置额度…",
-<<<<<<< HEAD
   "aaece382549a115a": [
     [
       "name"
     ],
-    "：已用 ",
+    ": ",
     [
       "used"
     ],
-    "%"
+    "% used"
   ],
-=======
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
   "06ec0d8964fa64d8": [
     [
       "name"
@@ -34721,7 +34252,7 @@
   "a8a79aa2f38c0d46": "分段",
   "6bbf019322d4310a": "上限 $0",
   "809a44f7d19a7a67": "管理用量",
-  "8df7cab528d61531": "已用",
+  "8df7cab528d61531": "used",
   "a00e74aaa421c524": "剩余",
   "79dc57b3b1a40f91": [
     {
@@ -34743,8 +34274,8 @@
       "v": "v"
     }
   ],
+  "2bebb2c9c65ced7b": "T3 Code cannot show limits for ChatGPT connections. View your usage in ChatGPT, or use a Codex CLI subscription login to see limits here.",
   "8bd6f07136317c8f": "选中的环境上没有提供方报告订阅限制。",
-  "2bebb2c9c65ced7b": "T3 Code 无法显示 ChatGPT 连接的限制。请在 ChatGPT 中查看用量，或改用 Codex CLI 订阅登录以在这里查看限制。",
   "d57eef71f53204b9": "费用",
   "794c799ae95f95cd": "未定价",
   "f22f04439026c7a9": "token",
@@ -35866,987 +35397,5 @@
   "8a7fde7c3ead39fc": "审查导览已就绪",
   "6d7f7e9d1c304fbf": "审查导览生成失败",
   "3c0251c48f1b09b1": "打开导览",
-  "f105ebba00bd4f07": "无法开始生成审查导览",
-<<<<<<< HEAD
-=======
-  "60b223a4ed49fb07": "此机器的密钥已更改。请刷新并重新核对代码。",
-  "93cd1976850fed52": [
-    "中继拒绝了机器请求（",
-    [
-      "reason"
-    ],
-    "）。"
-  ],
-  "2bd26446508bc312": "此机器请求已不存在。",
-  "c68e969fff89a16e": "此机器请求已被处理。",
-  "6fc38d4f0413a5d5": "等待此地址的机器过多。",
-  "ee5ae0984a30bebf": "加载机器请求超时。",
-  "d9496b9763a7f3b3": "添加机器超时。",
-  "54466884913fc9fd": "拒绝机器超时。",
-  "3fee85a44fb6e14e": "无法加载机器请求。",
-  "56aab9a5adf8bd92": "无法加载机器请求：",
-  "64d07c90396d11ae": "无法添加该机器。",
-  "d94081fe7365f85b": "无法添加该机器：",
-  "a91876ba6f77c9da": "无法拒绝该机器。",
-  "9d4f6d521e23b390": "无法拒绝该机器：",
-  "92ec6fee3f2afee1": "添加或拒绝机器前，请先登录 T3 Connect。",
-  "f86e7e678621647e": "无法添加机器",
-  "8b883c038d6b98a6": "无法拒绝机器",
-  "d87189f4efe88d9a": "请稍后重试。",
-  "cd54512f1e4f9f95": "等待加入的机器",
-  "d0f0ffdbc8828415": [
-    "自报：",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    "，T3 Code ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "e68641b96cc3941d": [
-    "来源：",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "b8993e80e33c44b6": [
-    "请求于 ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "b8cdfff5c128f754": "拒绝",
-  "826346d0d6895dd7": "添加机器",
-  "60886391b6fa0380": "此请求的密钥不匹配。请拒绝它。",
-  "53d86c6c1d6bd54c": "仅当机器显示此代码时才添加。",
-  "ed5a32eddd489a9d": "正在等待机器连接",
-  "90dc1a10c5f91071": [
-    "无法列出已置顶的目标：",
-    [
-      "cause"
-    ]
-  ],
-  "a76c815f75905b7c": [
-    "无法设置连接置顶状态：",
-    [
-      "cause"
-    ]
-  ],
-  "2738331b829934c0": "无法置顶环境",
-  "97f8c83ea826b655": "无法取消置顶环境",
-  "fd9d8d170c75cbb5": "置顶环境失败。",
-  "4836930a469c8a9c": "取消置顶环境失败。",
-  "70cf445fcddd0a13": "取消置顶",
-  "a0264063c718257f": "置顶",
-  "3f48a92617b7e6ce": "已置顶",
-  "f505b62311ba6476": "其他环境",
-  "36fe056f9e13d36f": ["取消置顶 ", ["label"]],
-  "b71568956ab7ff02": ["置顶 ", ["label"]],
-  "4b3c32488aeb6888": ["此设备在 ", ["host"], " 上的登录状态已过期"],
-  "4f999b756625e3c9": ["此设备对 ", ["host"], " 的访问权限已被撤销"],
-  "2c0262f6931c8c4d": [["host"], " 上的 T3 Code 未收到此设备的登录信息"],
-  "96b19540d3b0d48b": "T3 Connect 拒绝了此设备的登录证明",
-  "133b5b6c6db541b9": [
-    [
-      "host"
-    ],
-    " 上的 T3 Code 拒绝了此设备的登录证明"
-  ],
-  "99764ff16fb386f2": [
-    "此设备没有访问 ",
-    [
-      "host"
-    ],
-    " 的权限"
-  ],
-  "f121312ffb55e385": [
-    "此设备在 ",
-    ["host"],
-    " 上的登录状态已过期。请重试，或退出 T3 Connect 后重新登录。"
-  ],
-  "296de0abdaad2844": [
-    "此设备在 ",
-    ["host"],
-    " 上的登录状态已过期。请使用 ",
-    ["host"],
-    " 提供的新配对链接重新配对。"
-  ],
-  "055014fc8f5555d6": [
-    "此设备对 ",
-    [
-      "host"
-    ],
-    " 的访问权限已被撤销。请重试，或在 ",
-    [
-      "host"
-    ],
-    " 上重新批准此设备。"
-  ],
-  "f74bda2f439dc17e": [
-    "此设备对 ",
-    [
-      "host"
-    ],
-    " 的访问权限已被撤销。请使用 ",
-    [
-      "host"
-    ],
-    " 提供的新配对链接重新配对。"
-  ],
-  "16c7db717f07a9cc": [
-    "请检查 ",
-    [
-      "host"
-    ],
-    " 前面的反向代理是否移除了 Authorization 请求头，或使用 ",
-    [
-      "host"
-    ],
-    " 提供的新配对链接重新配对此设备。"
-  ],
-  "2e7dc4607c528a79": "请重试。如果仍然失败，请退出 T3 Connect 后重新登录。",
-  "f6b8265f592c9ff9": [
-    "请重试。如果仍然失败，请检查此设备与 ",
-    [
-      "host"
-    ],
-    " 之间的代理，或重新配对此设备。"
-  ],
-  "cfce15ec99663778": [
-    "此设备在 ",
-    [
-      "host"
-    ],
-    " 上的登录未授予所需的访问权限。请重试，或退出 T3 Connect 后重新登录。"
-  ],
-  "be9c037310085460": [
-    "此设备在 ",
-    [
-      "host"
-    ],
-    " 上的登录未授予所需的访问权限。请使用 ",
-    [
-      "host"
-    ],
-    " 提供且包含所需权限的配对链接重新配对。"
-  ],
-  "a424fe10a4cfed9d": [
-    [
-      "host"
-    ],
-    " 上的 T3 Code 未接受此设备的登录。请重试，或退出 T3 Connect 后重新登录。"
-  ],
-  "57b997ea239b01eb": "环境未收到此请求的凭据。",
-  "4e35f20768655e8d": "环境的登录状态已过期。",
-  "3db2fe8775c0c11c": "环境的登录状态已被撤销。",
-  "dfed99393c514126": "此环境的登录状态已过期。请刷新页面或重新配对此设备。",
-  "e86e515f1ecc08b7": "此环境的登录状态已被撤销。请重新配对此设备以恢复访问权限。",
-  "34bb5bc6948a02bf": [
-    "无法加载",
-    [
-      "term",
-      "select",
-      {
-        "cr": "变更请求",
-        "mr": " MR ",
-        "other": " PR "
-      }
-    ],
-    "活动"
-  ],
-  "6e3c8364346c2462": [
-    "磁盘空间即将用尽 · 剩余 ",
-    [
-      "free"
-    ]
-  ],
-  "dc7dde9e5aa8c55e": "磁盘满后智能体会失败。请清理空间或删除不再使用的工作树。",
-  "58a95270c996a4c9": [
-    "磁盘空间不足 · 剩余 ",
-    [
-      "free"
-    ]
-  ],
-  "db135655b9ec1f23": [
-    "已用 ",
-    [
-      "percent"
-    ],
-    "% · 1 个磁盘 · ",
-    [
-      "name"
-    ]
-  ],
-  "378baf0052fef265": [
-    [
-      "count"
-    ],
-    " 个磁盘共剩余 ",
-    [
-      "free"
-    ]
-  ],
-  "0ac46648469c172c": [
-    "已用 ",
-    [
-      "used"
-    ],
-    " / ",
-    [
-      "total"
-    ],
-    " (",
-    [
-      "percent"
-    ],
-    "%)"
-  ],
-  "dad537d19fd2b20d": [
-    "剩余 ",
-    [
-      "free"
-    ],
-    "（共 ",
-    [
-      "total"
-    ],
-    "）"
-  ],
-  "5e392fe6184a9cfd": [
-    "已用 ",
-    [
-      "percent"
-    ],
-    "%"
-  ],
-  "41301931ddd142c7": [
-    "已用 ",
-    [
-      "used"
-    ],
-    " / ",
-    [
-      "total"
-    ],
-    "，剩余 ",
-    [
-      "free"
-    ]
-  ],
-  "8c4d63afc3ec27fc": "磁盘空间不足",
-  "efe351f7ec99eea8": "无法朗读此回复。",
-  "15dd6ee655517763": "无法继续朗读。",
-  "f6b33f6c6ccc404d": "选区操作",
-  "a64fc1719e73c34e": "从这里朗读",
-  "96596a9c1cf43dcc": "无法朗读",
-  "a5f0bcfda41e0b8c": "继续朗读",
-  "945aec5c9eb93728": "暂停朗读",
-  "da71f3e542e592d1": "正在准备朗读",
-  "1651b2b4470b3502": "正在朗读",
-  "ee5965c6551e270b": "跳到当前位置",
-  "3156457de567e2e3": "朗读语速",
-  "88e63f144acff25e": "停止朗读",
-  "912fdb97fe4427d7": "取消语音生成",
-  "09b131a81b2a523b": "无法开始使用 OpenRouter 登录。请重试。",
-  "02157f2744ed96c4": "OpenRouter 未接受此次登录。请重新登录。",
-  "293d38ac52586556": "无法连接到 OpenRouter。请重试。",
-  "e395a22746810e5d": "此次 OpenRouter 登录已过期。请重新登录。",
-  "f4abbd30baa9742f": "OpenRouter 不接受此代码。请重新登录。",
-  "3b93e2367d454a12": "来自 OpenRouter 的代码",
-  "efe494823426a7f9": "重新登录",
-  "fa06965dfd9ea0d0": "使用 OpenRouter 登录",
-  "afbadb4e8f9cf280": "在 OpenRouter 上完成登录，然后回到这里。",
-  "394673f8222519ae": "或粘贴 API 密钥",
-  "06b1ecea7b15828d": [
-    "使用 ",
-    [
-      "name"
-    ],
-    " 朗读回复？"
-  ],
-  "bee4ec4cd3cfddf7": "更新密钥后朗读仍保持开启。",
-  "d714166664a03cf0": [
-    "在 ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    " 上使用 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 进行听写或朗读的所有人都将失去访问权限。"
-  ],
-  "6a2aa7285096e11d": [
-    "你播放的回复会通过 ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    " 发送到 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "，费用计入其 API 密钥。该密钥与听写共用。"
-  ],
-  "82c3fa468dc6423c": [
-    "连接到 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 以继续。"
-  ],
-  "b0900f4938210634": "API 密钥",
-  "d36051f565e7adbe": "无法下载模型。请检查环境的连接和磁盘空间。",
-  "0a75e07822f0a9dc": "无法更改模型。请重试。",
-  "71c234bec79ffadf": "逐词同步",
-  "3c7e71927fd34fac": "精确跟随朗读的每个词，并从你选择的词直接开始朗读。没有它时，高亮位置为估算。该模型仅限非商业用途。",
-  "6824eba4ad58e35a": "取消下载逐词同步模型",
-  "6914a3bab90407f8": "删除逐词同步模型",
-  "28b12cbfd2d8ff59": [
-    "下载（",
-    [
-      "size"
-    ],
-    "）"
-  ],
-  "5980af7915ca477f": "在该路径下未找到语音模型文件。",
-  "7cf85962765685ae": "只需下载一次到所选环境，朗读回复时文本不会离开该环境。",
-  "5022f68899d7f68b": "搜索语音模型",
-  "a895ce2cca36dcc5": "朗读模型",
-  "885e0aee8c35a656": "无法加载语音模型。请检查所选环境和提供方配置。",
-  "261386581f512a13": "语音提供方",
-  "9ed2e7d282523c0e": [["environment"], " 没有 ", ["company"], " API 密钥。请使用密钥按钮添加。"],
-  "effc8d20d853fff8": ["此环境没有 ", ["company"], " API 密钥。请使用密钥按钮添加。"],
-  "281d3070965b1ad3": "使用“复制”旁边的播放按钮朗读已完成的回复。托管提供方会通过所选环境接收回复文本；本地模型在该环境上运行。",
-  "6245b7bc0bbe2c25": "朗读提供方",
-  "16686b85fec51704": "系统语音",
-  "dae732e30148d98c": "关闭",
-  "d5d3f2346f187a20": "管理朗读密钥",
-  "b4ce3aedbbaf7da7": "模型",
-  "22ad648f364e866c": [
-    "朗读回复所用的 ",
-    [
-      "company"
-    ],
-    " 模型。"
-  ],
-  "46358e5ef2c56554": "朗读模型",
-  "19e2a9ff13a49122": "语音",
-  "eebf4c72cea52c81": "留空则使用提供方的默认声音。",
-  "3a00471c7a24c9ca": "默认",
-  "191adbb054026bc0": "朗读声音",
-  "97f5396b2104de65": "搜索声音",
-  "95392c8b9041ca83": "默认声音",
-  "b971c34c2a6001c1": "语速",
-  "b406fdff78ca6204": "播放速度。",
-  "06159fe223ae0433": "跳过代码块",
-  "8e581086faee8a75": "朗读正文和行内标识符，不朗读代码块。",
-  "a7ed9f047a895afc": "朗读时跳过代码块",
-  "c4bc14284dfb850e": "试听",
-  "327315889483ee44": "使用所选语音提供方播放一段简短示例。",
-  "184c28e16922152d": "这里是 T3 Code。你的智能体回复已可以朗读。",
-  "95be9183d2878d55": "停止试听",
-  "92d17671e6a4dff8": "播放试听",
-  "3b7e02db063aee0c": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    {
-      "c": [
-        "（经由 ",
-        {
-          "i": 3,
-          "v": "v"
-        },
-        "）"
-      ],
-      "i": 2,
-      "t": "span"
-    }
-  ],
-  "26aafec418058787": "在此设备上",
-  "6793112a0a873441": "管理密钥",
-  "172bd168010e1783": "没有匹配的语音模型。",
-  "15cf1e5f6faf65ee": "没有匹配的声音。",
-  "466fedece1f482ae": "模型",
-  "b04d07a7e53f477b": "用于转写你的听写内容的 OpenRouter 模型。",
-  "e7099a2abf7a2773": "tts 文字转语音 朗读 语音 播放 Grok OpenRouter ElevenLabs",
-  "9cbfb8fc9be6b579": [
-    "正在监视拉取请求 ",
-    [
-      "references"
-    ]
-  ],
-  "8aa9ad39cfb09049": "中继正在限制来自此环境的智能体活动更新。",
-  "a00650204a67f954": "只有 T3 Connect 找到的地址才能直接配对。",
-  "3706b4712aa54731": "请先连接到此环境，再进行直接配对。",
-  "19ec7f443ee94399": "请在此环境中更新 T3 Code 以直接配对。",
-  "2f27f3ecb9bf8c15": [
-    "环境无法签发配对码：",
-    [
-      "cause"
-    ]
-  ],
-  "fdf05ae83a79abfe": "此环境已不再保存。",
-  "515cd49a93147b17": "此设备无法签署配对请求。",
-  "1ed563e1ec14a8ef": "配对此地址后，即使没有 T3 Connect 也能继续使用。主机会在“共享与访问”中列出此设备。",
-  "621b9cb6cfa5b290": "直接配对",
-  "4d46008614db6682": "请先通过 T3 Connect 连接到此环境，再进行直接配对。",
-  "392aee0f679754d8": "你在配对过程中退出了 T3 Connect。",
-  "7277ba8fdbec9bf4": "已直接配对",
-  "cae9a2562d292fb2": "退出 T3 Connect 或切换账号时会被移除。",
-  "d26940b4c84bc412": "无法直接配对",
-  "cf60d69dc03bf548": "配对期间，此线路已更改或移除。",
-  "7fb949a3145125c8": "正在配对…",
-  "d1f5354a78226035": "此会话已在独立窗口中打开",
-  "8f854df0cff4fba4": "移回此处",
-  "42b160509203f90d": "显示窗口",
-  "4e4aef4304d3d46b": "返回主窗口",
-  "fdce7a834dd0dc4e": "弹出到独立窗口",
-  "3c308ae0ad70a2b1": "右键点击会话即可在独立窗口中打开。",
-  "d5955ff43dc976f4": "独立会话窗口",
-  "0419a86dcbff1088": "beta 弹出 独立 浮动 窗口 会话",
-  "1157f537c401b4c1": "显示子智能体",
-  "812a2837be6f89a7": "此会话还没有子智能体。",
-  "af78759c2937cec5": "此会话中还没有子智能体。",
-  "9a471246c0b75e69": "子智能体",
-  "87c43dba480dd8e0": "查看并打开此会话正在运行的子智能体。",
-  "37369a29116b293b": "返回子智能体列表",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
-  "8d085c9ed0273724": "停止整个工作流",
-  "e7f34f4a3a1ad8ad": "停止子智能体",
-  "1108860eb12b1a2c": "自动打开子智能体、PR 与更改面板",
-<<<<<<< HEAD
-  "462923364881e9ec": "自动打开 PR 与改动面板",
-  "ac6e0ccffc526b89": "优先打开关联的 pull request；否则在改动至少 3 个文件或 50 行时打开“改动”面板。",
-  "3e887183b5762f70": "主动 自动打开 差异 PR pr 右侧面板 智能体 完成",
-  "c9e02348e7473be7": "L{startLine} to L{endLine}",
-  "1c76a42eece0e4f4": "Context window {usedPercentage} used",
-  "884fe1fab2bc9a15": "Pipeline automation: {automation}",
-  "7cd852f77311cd18": "This thread's pipeline now runs {automation}.",
-  "88a95ee271f75f57": "Waiting: {detail}",
-  "ad19821596bd251c": "Stage {position} of {total}",
-  "53b151b2af7b7dd6": "Change comparison target. Currently {displayRef}",
-  "8dcb038bf3f51a04": "Comment on {rangeLabel} and send it to the chat…",
-  "a0fd727a1479181d": "Reconnect {machine} to edit its pipelines.",
-  "afc994c167aa70de": "{label} subagent model not saved",
-  "3cc60c6fdfbb4030": "{label} subagent model",
-  "1d2607bae3ac3cf7": [
-    "{landedLine}. Not saved: ",
-    [
-      "arg1"
-    ],
-    "."
-  ],
-=======
-  "5343a6d5a58c9fee": "优先打开运行中的子智能体和关联的 pull request；否则在更改至少 3 个文件或 50 行时打开“更改”面板。",
-  "03f05e395eb0ecad": "主动 自动打开 子智能体 智能体 差异 PR pr 右侧面板 完成",
-  "c3a48b9bbe9004ae": "显示已用比例",
-  "3c6389b97a0c96f7": "让用量限制条从已用 0% 增长到 100%，而不是随剩余额度减少。",
-  "c63e9a5eafa16acb": "用量 限制 进度条 方向 已用 剩余 额度 百分比",
-  "8df7cab528d61531": "已用",
-  "e0baa87d79ec7ed5": [
-    [
-      "label"
-    ],
-    "：已用 ",
-    [
-      "used"
-    ],
-    "%，",
-    [
-      "resetsIn"
-    ]
-  ],
-  "ce5c14971ba74aae": [
-    [
-      "label"
-    ],
-    "：已用 ",
-    [
-      "used"
-    ],
-    "%"
-  ],
-  "cdf3d054142d3cdc": [
-    [
-      "label"
-    ],
-    "：已用 ",
-    [
-      "used"
-    ],
-    "%，窗口剩余 ",
-    [
-      "timeLeft"
-    ],
-    "%，",
-    [
-      "resetsIn"
-    ]
-  ],
-  "10751469b037b920": [
-    [
-      "label"
-    ],
-    "：已用 ",
-    [
-      "used"
-    ],
-    "%，窗口剩余 ",
-    [
-      "timeLeft"
-    ],
-    "%"
-  ],
-  "1ce8ed8a85af072d": [
-    "已用 ",
-    [
-      "used"
-    ],
-    "% · 窗口剩余 ",
-    [
-      "timeLeft"
-    ],
-    "%"
-  ],
-  "aaece382549a115a": [
-    [
-      "name"
-    ],
-    "：已用 ",
-    [
-      "used"
-    ],
-    "%"
-  ],
-  "ca834f7ebabb9f37": [
-    [
-      "label"
-    ],
-    "：",
-    [
-      "accounts"
-    ],
-    " 个账号共已用 ",
-    [
-      "used"
-    ],
-    "%"
-  ],
-  "39b83a62239554fc": "将用量限制进度条方向重置为默认值",
-  "1d28859f957f9a4b": "已用",
-  "4817dcff4ca87b3a": [
-    "此时应已用 ",
-    [
-      "elapsed"
-    ],
-    "%"
-  ],
-  "462923364881e9ec": "自动打开 PR 与改动面板",
-  "ac6e0ccffc526b89": "优先打开关联的 pull request；否则在改动至少 3 个文件或 50 行时打开“改动”面板。",
-  "3e887183b5762f70": "主动 自动打开 差异 PR pr 右侧面板 智能体 完成",
-  "4069c89c8ac5070d": "Show how full this thread's context window is",
-  "19b58960375d4ed7": "Last request",
-  "d909e6fa48a76946": "Last turn",
-  "7f2b13fc89bb3425": [
-    "Last turn (#",
-    [
-      "turn"
-    ],
-    ")"
-  ],
-  "c2254d7eddf469ff": "Name a pipeline: /pipeline <id> <task>",
-  "dd5df3cf7c6c2c81": [
-    "There is no pipeline \"",
-    [
-      "id"
-    ],
-    "\" in pipelines.json."
-  ],
-  "97cca0fe76bf0213": [
-    "Add the task after the pipeline: /pipeline ",
-    [
-      "id"
-    ],
-    " '<task>'"
-  ],
-  "f6ec13f29bd77ac6": [
-    "Diagram ",
-    [
-      "arg0"
-    ]
-  ],
-  "c9e02348e7473be7": "L{startLine} to L{endLine}",
-  "c89cc05530635d58": "Turn in progress",
-  "76651e978b5627b7": "Stop the turn or wait for it to finish before switching the worktree.",
-  "31dd9b8bd4791f58": "Create new ref \"",
-  "c05939f02fcb26ca": "\"",
-  "d504523f065b1ae2": "Failed to recreate worktree",
-  "d79be5fc1fd1bc24": "Failed to move thread to the project folder",
-  "70ce6d15f2c29c19": [
-    "Recreate worktree on ",
-    [
-      "branch"
-    ]
-  ],
-  "2f958f3ce819c29f": "Recreate worktree",
-  "2f11a5b3b85ccd02": "Worktree missing",
-  "8e527006eaa88e0c": "no longer exists.",
-  "62da8660256dd015": "Continue in project folder",
-  "410578c70e2eb3c2": "No context usage reported for this thread yet",
-  "4c44b3387b645081": "Compact",
-  "63750f36c55c749a": "This thread's workspace folder is missing",
-  "2b0c600a89b5727a": "Choose a project before compacting",
-  "238d3300cf35c7ab": "Compaction is unavailable for this provider",
-  "d8af9ef5b1e4d98d": "Compacting is unavailable right now",
-  "6a7213fd8f86df6a": "Dock panel in main window",
-  "c4d19ddf015658b6": "Open panel in separate window",
-  "67e3c201ffcdf3e5": [
-    "Start ",
-    [
-      "arg0"
-    ]
-  ],
-  "fde9025c0906e37b": "Run pipeline stage…",
-  "a5bc3f357dacfc3c": "Start pipeline…",
-  "30cfb4875e1e5b7a": "Pipelines",
-  "09f3cf1b00280ef4": "Leave pipeline",
-  "fee3a6f9562ecf82": "Open pipelines.json",
-  "ed5bb4702bbc3196": "Created pipelines.json",
-  "e8284e068ed95100": "It starts with an example pipeline. Saving the file reloads it.",
-  "8e35e48079c12eea": "Close find in diff",
-  "d4085228c8d14956": "Find in diff",
-  "51472885fabbd766": "Couldn't expand unchanged lines",
-  "4987766702f7db6b": "Branched from",
-  "c45f3575b96824b0": "Up to date with",
-  "971de8a08e4ca4c2": "Show removed lines",
-  "840b226610af7835": "Collapse removed lines",
-  "cf34912e93365fbc": "Hide changes and files",
-  "f48e8c19582157e8": "Show changes and files",
-  "647d0f1fcd176e83": "Loading files…",
-  "ae999fdedb5860cb": "No changed files.",
-  "519ec66932ac6e85": "Commit",
-  "30b492844f20651f": "This preview exceeds the size limit. Changes shown are incomplete.",
-  "b7cc70bc28486096": "Unable to open pipelines.json",
-  "8a3b6e7725defade": "Invalid pipelines configuration",
-  "fc753fbb2df724f1": "Open pipelines.json",
-  "3e50ce606364c935": "The browser blocked the panel window",
-  "83eba9559e7c53b4": "Allow pop-ups for this site to move the panel into its own window.",
-  "9a71510fecec2f75": "works in the main window",
-  "2335d6f52bdeccfa": "Dock the panel to use this tab.",
-  "34b8bdbfac01d0fa": "Dock in main window",
-  "5b79eaa7f68c554c": "Open ",
-  "1037cbcd52b11afa": "Run stage",
-  "392af72a04702461": "Start pipeline",
-  "9070399dc04d7799": [
-    "Could not save the thread's ",
-    [
-      "arg0"
-    ],
-    " stage"
-  ],
-  "98fd4513fcd31476": "Could not leave the pipeline",
-  "486ed94d848b8fe3": "Could not switch the pipeline's automation mode",
-  "4e26cc57e42e878e": "Wait for the current turn to end",
-  "637aa9e876eb420d": "The server refuses a stage while a turn runs.",
-  "3bc1d1c7deb5125b": "Context usage",
-  "ebf956b15ffeb4be": "Dismiss context usage",
-  "dc603f5047028d44": "Context window usage",
-  "2f05db04cf099059": "Used",
-  "1c76a42eece0e4f4": "Context window {usedPercentage} used",
-  "167029ca31ac4c41": [
-    "Context window ",
-    [
-      "arg0"
-    ],
-    " tokens used"
-  ],
-  "b732cd7f92f30f56": "Context Window",
-  "20ead14b9cbf54ea": "Total processed",
-  "bb131215712faa48": "Compact context",
-  "68ffe81d2bdf7ef5": [
-    "Compacts automatically at about ",
-    [
-      "arg0"
-    ],
-    " tokens."
-  ],
-  "b10f4c366abbaa70": [
-    "Context for ",
-    [
-      "arg0"
-    ],
-    " compacts automatically when needed."
-  ],
-  "6a0ee18b62283437": [
-    "Comment on ",
-    [
-      "selectedLabel"
-    ],
-    " and send it to the chat…"
-  ],
-  "1551d30392707c7d": "Send to chat",
-  "0ade1fc0a12edf17": "Diagram; click a node, edge or subgraph to comment on it",
-  "0fcc05398ff702ba": "Unable to render diagram: ",
-  "4689c87f037ade38": [
-    "Show panel window (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "3ef81a01a6d3fc7e": "Show panel window",
-  "10a45d54cc33133e": "Questions cannot be jumped to yet",
-  "bf3caac043a810a5": "Pipeline not started",
-  "88a0bf697ec1e72e": "Automation is per thread",
-  "0b135e213a215137": "Run /pipeline-automation in a thread that is in a pipeline.",
-  "c0777795601a806d": "Not in a pipeline",
-  "4b52061613d4a3c1": "Start one first: /pipeline <id> <task>",
-  "884fe1fab2bc9a15": "Pipeline automation: {automation}",
-  "7cd852f77311cd18": "This thread's pipeline now runs {automation}.",
-  "2a4ff19624f9b87b": "Set this thread's pipeline mode: /pipeline-automation auto|manual (or true|false)",
-  "0e45d0d385371395": "pipelines.json no longer has this pipeline.",
-  "b19b03f10b202f72": "pipelines.json no longer has this stage.",
-  "88a95ee271f75f57": "Waiting: {detail}",
-  "ad19821596bd251c": "Stage {position} of {total}",
-  "baf0b3f6acd39f9e": "Pipeline actions",
-  "f6108edf33ab9122": "Finish",
-  "fe3042be8d2317e7": "Next: ",
-  "e36c845edb5e6279": "Run another stage",
-  "2917024e65c131d0": "Automation: ",
-  "700e4355d3adf5f2": "(switch to ",
-  "4a80c0f5deed2eea": ")",
-  "7fa845deb803a91c": "Leave pipeline",
-  "6032701fad6e42eb": "Dropped an invalid review comment",
-  "8a6c632694847433": [
-    [
-      "arg0"
-    ],
-    " failed validation and was removed from this message."
-  ],
-  "3221101c38c16210": "Path copied",
-  "53b151b2af7b7dd6": "Change comparison target. Currently {displayRef}",
-  "5d83142182cb4ab6": [
-    "Use remote version of ",
-    [
-      "arg0"
-    ]
-  ],
-  "8483a29f54430a23": "Remote",
-  "a2dea02fddef1750": "Merge of",
-  "7974314a8f53c841": "Parent",
-  "cc5ef87e5e153630": "Date",
-  "a92cfa7758ed9b38": "Committer",
-  "c430588457d23ecd": "Not pushed",
-  "d700efc19ca0efbd": [
-    " · ",
-    [
-      "arg0"
-    ],
-    " not pushed"
-  ],
-  "9b8416cab497912d": "Hide files",
-  "bc5e609e39863e3a": "Show files",
-  "58a56cb3f0905132": "Show more",
-  "2c3d7d9314fb4cd4": "This branch",
-  "2a9a7df0a7f88190": "Show all changes on this branch",
-  "d81d3c7bb06941ba": "Working tree",
-  "10f761b6bf75c2c5": "Clean",
-  "5b7a10450b9b39b8": "No results",
-  "204fc75d31832b8b": "Clear recent searches",
-  "187dbbb3e844e30e": [
-    "Show diagrams (",
-    [
-      "diagramCount"
-    ],
-    ")"
-  ],
-  "8dcb038bf3f51a04": "Comment on {rangeLabel} and send it to the chat…",
-  "32ad6b9868508897": "Comment",
-  "98615eef0825f394": "Diagram ",
-  "c1774ce47872ea94": "of ",
-  "c56c6fc0d8a94ed5": "in",
-  "ddcca390c89fa9d6": [
-    "PR #",
-    [
-      "arg0"
-    ],
-    " review"
-  ],
-  "a4b97ba967cad278": "Animate the titles of sidebar threads waiting on you: finished and unseen, needing input, or failed.",
-  "ab7bb50fbbafe453": "attention highlight",
-  "659310ffb60e7bf6": "Attention highlight",
-  "f18fde431c3ec93c": "Right Panel: Next Tab",
-  "8c117b4e86e97e74": "Right Panel: Previous Tab",
-  "fb3fb5a9925e5d75": "Could not save pipelines.json",
-  "4ede561fdac6da18": "pipelines.json saved",
-  "fb71430ed7bc01e6": [
-    "Replace your unsaved changes with the pipelines.json from ",
-    [
-      "arg0"
-    ],
-    "?"
-  ],
-  "53de745543d45ab7": [
-    "Could not read pipelines.json from ",
-    [
-      "arg0"
-    ]
-  ],
-  "3a6ab273a3d2edf7": [
-    [
-      "arg0"
-    ],
-    " has no pipelines.json yet"
-  ],
-  "8d7be1718e183c59": [
-    "Copied from ",
-    [
-      "arg0"
-    ]
-  ],
-  "ba120f06a420a527": "Read it over, then Save.",
-  "eef4d6aa43d35a63": "Could not create pipelines.json",
-  "d5571b8895b2b149": "{ \"pipelines\": [ … ] }",
-  "9cd37b95819666fd": [
-    "Stages sent one after another into a single thread. This is pipelines.json on ",
-    [
-      "machine"
-    ],
-    "; saved changes apply right away."
-  ],
-  "a0fd727a1479181d": "Reconnect {machine} to edit its pipelines.",
-  "2879075945e9ebcc": "Loading pipelines.json…",
-  "c00931ad13d2cda3": "pipelines.json changed on the server since you opened it.",
-  "41eee8cd97ff7948": "Load server version",
-  "c3efcb7958d35246": "Save anyway",
-  "6db9d84e612c31c1": "Revert",
-  "a36c546f930bd744": "Start from an example",
-  "e1bd3c6ca2792c6d": "Save to all connected machines",
-  "d05bb27c9e7c1c80": "Thread's model",
-  "4a301a092765d4ae": "Top left",
-  "20b1b94f4783fb26": "Top right",
-  "cd56eb61a13ec7e4": "Bottom left",
-  "15bfee822270ac80": "Bottom right",
-  "42b8c5170cf04ca8": "Fold finished turns",
-  "aa80c8dc867a6598": "Choose the corner of the window where notifications and other toasts appear.",
-  "bdf5c82298e5356e": "Reset notification position to default",
-  "c06848b47484179f": "Notification position",
-  "9a8b1864c0fb9745": [
-    [
-      "label"
-    ],
-    " (default)"
-  ],
-  "b9adb96258749100": "In the stacked layout, fold each run of removed lines into a bar and show more surrounding code.",
-  "19ef153db2a2da69": "Reset collapse removed lines to default",
-  "113252c8a6940a60": "Hide the tool calls and commands of a finished turn behind a \"Worked for\" row above its reply.",
-  "a50b7c09d8ff3f61": "Reset fold finished turns to default",
-  "f297fd71c2225a7b": "parent branch guessing",
-  "84edf27ba20224c9": "Guess the parent branch",
-  "6d725e1b1bf5eb83": "When a branch has no recorded parent, compare it to the closest other branch instead of the default branch. Applies to the Diff panel's branch changes and commit list.",
-  "76479074d8049575": "Folder where new worktrees are created: an absolute path on any drive, such as D:\\worktrees or ~/worktrees, or a relative subfolder of each project's root, such as .claude/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.",
-  "4b155ec368397cd9": "Implementation",
-  "a14a82ae09c77c1f": "Delegated tasks that write or change code.",
-  "c88e416e195a76ea": "Research",
-  "6635cb9de99c119d": "Delegated tasks that investigate code or docs to answer a question.",
-  "80eea8bf570080ab": "Review",
-  "edc3e478ea4b1b3c": "Delegated tasks that review a change.",
-  "32f47ed89434ad8f": "Design",
-  "b70d2f471f4bd503": "Delegated tasks that plan an approach or an interface.",
-  "7c699d5107a979b1": "Delegated tasks that write or run tests.",
-  "50f1f5d800359c38": "Delegated tasks the agent gives no role.",
-  "827caf5846bbaf5e": "Subagent models",
-  "e7875cee95c467e6": "While any role has a model, agents' built-in subagent tools are turned off on Claude, Cursor, OpenCode, Codex and Pi, so delegation goes through T3 Code.",
-  "afc994c167aa70de": "{label} subagent model not saved",
-  "eb99bb6157c106fe": [
-    [
-      "arg0"
-    ],
-    " subagent model"
-  ],
-  "3cc60c6fdfbb4030": "{label} subagent model",
-  "1466b705473eb7c5": [
-    "Use a separate ",
-    [
-      "arg0"
-    ],
-    " subagent model"
-  ],
-  "c7bcadc1276d8a4f": "Saved to all connected machines",
-  "93ea5157cb3ecda1": "Not saved everywhere",
-  "1d2607bae3ac3cf7": [
-    "{landedLine}. Not saved: ",
-    [
-      "arg1"
-    ],
-    "."
-  ],
-  "80cdfc690708d0a2": "No pipelines defined.",
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
-  "242913e5d3b45175": [
-    "{ready}, ",
-    [
-      "arg1"
-    ],
-    " (a pipeline with a problem is skipped)"
-  ],
-<<<<<<< HEAD
-  "283495eb5bc78bc2": " · show all with {allShortcutLabel}",
-  "3eacf88075e91c09": " · show only this with {shortcutLabel}",
-  "70821a606b7a7b4f": "Stop entire workflow",
-  "3237699bd13dd4bb": "Stop subagent",
-  "636bd8a40cf879c5": "Inherits"
-=======
-  "a52dd0c3a39be0ec": "Reset ${{ title }} to default",
-  "61cc04f9d44b2843": "Managed by ${{ organization: managedBy }}.",
-  "b724c96df4454f08": "Inherited from ${{ environment: inheritedFrom }}",
-  "e74f8a3039e0d8e2": "Keep until dismissed",
-  "3598897b069f7cf3": "Show while in background",
-  "f73e7548bc0804dc": "Include the open thread",
-  "014b3a59f2a11659": "Implementation subagent model",
-  "c344d84d234be6c4": "Research subagent model",
-  "bad9fdac027572b0": "Review subagent model",
-  "e5db054a26a05160": "Design subagent model",
-  "4d8e3cf9591ae245": "Test subagent model",
-  "94258c7082d0cdef": "General subagent model",
-  "c4664e872a13bbbb": "Filter threads by environment",
-  "2c837ecb16fa7f23": "Shown",
-  "7929f030d5ef0bef": "Hidden",
-  "283495eb5bc78bc2": " · show all with {allShortcutLabel}",
-  "3eacf88075e91c09": " · show only this with {shortcutLabel}",
-  "13a33477114c2b7e": " · Shift+click to add or remove",
-<<<<<<< HEAD
-  "49ce1e8cf3bcd7a3": "New thread in current project: Shift+click"
->>>>>>> 04d61e0d37 (feat(web,mobile): pipeline stage becomes a sidebar row item)
-=======
-  "49ce1e8cf3bcd7a3": "New thread in current project: Shift+click",
-  "13ad3a7e72d0e655": "Pipeline stage",
-  "2ad094dd477a0f2e": "Scroll to your last prompt",
-  "4aaf2b256ed1171e": "Last prompt"
->>>>>>> dc9834b0cc (feat(web): show your last prompt, not the thread's opening one)
+  "f105ebba00bd4f07": "无法开始生成审查导览"
 }

@@ -286,7 +286,6 @@ export function showContextMenuFallback<T extends string>(
   return new Promise<T | null>((resolve) => {
     // Right-clicks in the popout come with its coordinates, so the menu has to open in its document.
     const popout = getFocusedRightPanelPopout()?.window;
-    const view = popout ?? window;
     const document = popout?.document ?? globalThis.document;
     let focusedElement = document.activeElement;
     while (focusedElement?.shadowRoot?.activeElement) {

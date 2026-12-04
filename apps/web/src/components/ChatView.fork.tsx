@@ -1,6 +1,6 @@
 import type { ProviderDriverKind } from "@t3tools/contracts";
-import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
-import { deriveLastTurnUsage } from "@t3tools/client-runtime/state/context-window";
+import type { ContextWindowSnapshot } from "@t3tools/client-runtime/context-window";
+import { deriveLastTurnUsage } from "@t3tools/client-runtime/context-window";
 import { msg, T } from "gt-react";
 import { useState } from "react";
 
@@ -100,7 +100,7 @@ export function useChatViewFork({
  * Fork-owned part of ChatView: a server thread whose worktree folder is gone
  * reads as non-Git; that missing folder is what the recovery control replaces.
  */
-export function useWorktreeMissingFork({
+export function getWorktreeMissingFork({
   routeKind,
   activeThreadWorktreePath,
   isGitRepo,

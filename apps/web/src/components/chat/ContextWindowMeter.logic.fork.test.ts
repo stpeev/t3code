@@ -6,7 +6,7 @@ import {
   hasAvailableCompactionProvider,
   resolveContextWindowModelDisplayName,
   shouldReserveContextWindowMeter,
-} from "./ContextWindowMeter.logic";
+} from "./ContextWindowMeter.logic.fork";
 
 function claudeProvider(input: {
   instanceId: string;

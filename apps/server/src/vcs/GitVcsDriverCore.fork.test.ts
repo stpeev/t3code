@@ -1,14 +1,20 @@
+// @effect-diagnostics nodeBuiltinImport:off
+
 import * as NodeFS from "node:fs";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { afterAll } from "vite-plus/test";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Scope from "effect/Scope";
+import { ReviewDiffPreviewInput } from "@t3tools/contracts";
 import type { GitCommandError, ReviewDiffFileContentsInput } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -44,7 +50,6 @@ const writeTextFile = (
     yield* fileSystem.writeFileString(filePath, contents);
   });
 
-
 const git = (
   cwd: string,
   args: ReadonlyArray<string>,
@@ -61,10 +66,6 @@ const git = (
     });
     return result.stdout.trim();
   });
-
-const [, gitMajor, gitMinor] =
-  /(\d+)\.(\d+)/u.exec(NodeChildProcess.execFileSync("git", ["--version"], { encoding: "utf8" })) ??
-  [];
 
 const initRepoWithCommit = (
   cwd: string,
@@ -131,35 +132,35 @@ const makeReviewDiffFileContentsInput = (
 });
 
 it.layer(layerTest)("GitVcsDriver fork integration", (it) => {
-    it.effect("recreates a worktree whose folder was deleted outside Git", () =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        const { initialBranch } = yield* initRepoWithCommit(cwd);
-        const pathService = yield* Path.Path;
-        const fileSystem = yield* FileSystem.FileSystem;
-        const worktreePath = pathService.join(
-          yield* makeTmpDir("git-worktrees-"),
-          "deleted-worktree",
-        );
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        yield* driver.createWorktree({
-          cwd,
-          path: worktreePath,
-          refName: initialBranch,
-          newRefName: "feature/deleted",
-        });
-        yield* fileSystem.remove(worktreePath, { recursive: true });
+  it.effect("recreates a worktree whose folder was deleted outside Git", () =>
+    Effect.gen(function* () {
+      const cwd = yield* makeTmpDir();
+      const { initialBranch } = yield* initRepoWithCommit(cwd);
+      const pathService = yield* Path.Path;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const worktreePath = pathService.join(
+        yield* makeTmpDir("git-worktrees-"),
+        "deleted-worktree",
+      );
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      yield* driver.createWorktree({
+        cwd,
+        path: worktreePath,
+        refName: initialBranch,
+        newRefName: "feature/deleted",
+      });
+      yield* fileSystem.remove(worktreePath, { recursive: true });
 
-        const recreated = yield* driver.createWorktree({
-          cwd,
-          path: worktreePath,
-          refName: "feature/deleted",
-        });
+      const recreated = yield* driver.createWorktree({
+        cwd,
+        path: worktreePath,
+        refName: "feature/deleted",
+      });
 
-        assert.equal(recreated.worktree.path, worktreePath);
-        assert.equal(yield* git(worktreePath, ["branch", "--show-current"]), "feature/deleted");
-      }),
-    );
+      assert.equal(recreated.worktree.path, worktreePath);
+      assert.equal(yield* git(worktreePath, ["branch", "--show-current"]), "feature/deleted");
+    }),
+  );
   describe("commit list", () => {
     const commitFile = (cwd: string, relativePath: string, contents: string, message: string) =>
       Effect.gen(function* () {
@@ -392,7 +393,7 @@ it.layer(layerTest)("GitVcsDriver fork integration", (it) => {
         yield* commitFile(cwd, "later.txt", "later\n", "later commit");
         yield* writeTextFile(cwd, "dirty.txt", "dirty\n");
 
-        const preview = yield* driver.getReviewDiffPreview({ cwd, commit: sha.slice(0, 12) });
+        const preview = yield* driver.getReviewDiffPreview({ cwd, commitSha: sha.slice(0, 12) });
 
         assert.strictEqual(preview.sources.length, 1);
         const source = preview.sources[0]!;
@@ -432,7 +433,8 @@ it.layer(layerTest)("GitVcsDriver fork integration", (it) => {
         const driver = yield* GitVcsDriver.GitVcsDriver;
         const rootSha = yield* git(cwd, ["rev-parse", "HEAD"]);
 
-        const source = (yield* driver.getReviewDiffPreview({ cwd, commit: rootSha })).sources[0]!;
+        const source = (yield* driver.getReviewDiffPreview({ cwd, commitSha: rootSha }))
+          .sources[0]!;
 
         assert.notStrictEqual(source.baseRef, rootSha);
         assert.deepStrictEqual(
@@ -465,7 +467,8 @@ it.layer(layerTest)("GitVcsDriver fork integration", (it) => {
         yield* git(cwd, ["merge", "--no-ff", "--no-edit", "-m", "merge feature", "feature/merged"]);
         const mergeSha = yield* git(cwd, ["rev-parse", "HEAD"]);
 
-        const source = (yield* driver.getReviewDiffPreview({ cwd, commit: mergeSha })).sources[0]!;
+        const source = (yield* driver.getReviewDiffPreview({ cwd, commitSha: mergeSha }))
+          .sources[0]!;
 
         assert.strictEqual(source.baseRef, firstParent);
         assert.deepStrictEqual(
@@ -484,212 +487,201 @@ it.layer(layerTest)("GitVcsDriver fork integration", (it) => {
       }),
     );
   });
-    it.effect("returns the full message and author details of each commit", () =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        yield* initRepoWithCommit(cwd);
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        yield* writeTextFile(cwd, "a.txt", "a\n");
-        yield* git(cwd, ["add", "a.txt"]);
-        yield* git(cwd, [
-          "-c",
-          "user.name=Commit Author",
-          "-c",
-          "user.email=author@example.com",
-          "commit",
-          "-m",
-          "add a",
-          "-m",
-          "First paragraph.\n\nSecond paragraph.",
-        ]);
+  it.effect("returns the full message and author details of each commit", () =>
+    Effect.gen(function* () {
+      const cwd = yield* makeTmpDir();
+      yield* initRepoWithCommit(cwd);
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      yield* writeTextFile(cwd, "a.txt", "a\n");
+      yield* git(cwd, ["add", "a.txt"]);
+      yield* git(cwd, [
+        "-c",
+        "user.name=Commit Author",
+        "-c",
+        "user.email=author@example.com",
+        "commit",
+        "-m",
+        "add a",
+        "-m",
+        "First paragraph.\n\nSecond paragraph.",
+      ]);
 
-        const [commit] = (yield* driver.listCommits({ cwd })).contextCommits;
+      const [commit] = (yield* driver.listCommits({ cwd })).contextCommits;
 
-        assert.strictEqual(commit!.subject, "add a");
-        assert.strictEqual(commit!.body, "First paragraph.\n\nSecond paragraph.");
-        assert.strictEqual(commit!.authorName, "Commit Author");
-        assert.strictEqual(commit!.authorEmail, "author@example.com");
-        assert.strictEqual(commit!.committerName, "Commit Author");
-        assert.isTrue(Number.isFinite(Date.parse(commit!.committedAt!)));
-      }),
-    );
-    it.effect("reviews only the untracked file inside a sparse-index cone", () =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        yield* initRepoWithCommit(cwd);
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        yield* writeTextFile(cwd, "included/tracked.ts", "inside\n");
-        yield* writeTextFile(cwd, "excluded/tracked.ts", "outside\n");
-        yield* git(cwd, ["add", "."]);
-        yield* git(cwd, ["commit", "-m", "add sparse directories"]);
-        yield* git(cwd, ["sparse-checkout", "set", "--cone", "--sparse-index", "included"]);
-        yield* writeTextFile(cwd, "included/new.ts", "inside the cone\n");
+      assert.strictEqual(commit!.subject, "add a");
+      assert.strictEqual(commit!.body, "First paragraph.\n\nSecond paragraph.");
+      assert.strictEqual(commit!.authorName, "Commit Author");
+      assert.strictEqual(commit!.authorEmail, "author@example.com");
+      assert.strictEqual(commit!.committerName, "Commit Author");
+      assert.isTrue(Number.isFinite(Date.parse(commit!.committedAt!)));
+    }),
+  );
+  it.effect("reviews only the untracked file inside a sparse-index cone", () =>
+    Effect.gen(function* () {
+      const cwd = yield* makeTmpDir();
+      yield* initRepoWithCommit(cwd);
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      yield* writeTextFile(cwd, "included/tracked.ts", "inside\n");
+      yield* writeTextFile(cwd, "excluded/tracked.ts", "outside\n");
+      yield* git(cwd, ["add", "."]);
+      yield* git(cwd, ["commit", "-m", "add sparse directories"]);
+      yield* git(cwd, ["sparse-checkout", "set", "--cone", "--sparse-index", "included"]);
+      yield* writeTextFile(cwd, "included/new.ts", "inside the cone\n");
 
-        const preview = yield* driver.getReviewDiffPreview({ cwd, ignoreWhitespace: false });
+      const preview = yield* driver.getReviewDiffPreview({ cwd, ignoreWhitespace: false });
 
-        const source = preview.sources.find((candidate) => candidate.kind === "working-tree")!;
-        assert.deepStrictEqual(source.files, [
-          {
-            path: "included/new.ts",
-            previousPath: null,
-            changeType: "new",
-            additions: 1,
-            deletions: 0,
-          },
-        ]);
-      }),
-    );
+      const source = preview.sources.find((candidate) => candidate.kind === "working-tree")!;
+      assert.deepStrictEqual(source.files, [
+        {
+          path: "included/new.ts",
+          previousPath: null,
+          changeType: "new",
+          additions: 1,
+          deletions: 0,
+        },
+      ]);
+    }),
+  );
 
-    it.effect("widens review patch context when asked", () =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        yield* initRepoWithCommit(cwd);
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        const lines = Array.from({ length: 30 }, (_, index) => `line ${index + 1}`);
-        yield* writeTextFile(cwd, "notes.txt", `${lines.join("\n")}\n`);
-        yield* git(cwd, ["add", "notes.txt"]);
-        yield* git(cwd, ["commit", "-m", "add notes"]);
-        yield* writeTextFile(cwd, "notes.txt", `${lines.with(14, "line 15 changed").join("\n")}\n`);
+  it.effect("widens review patch context when asked", () =>
+    Effect.gen(function* () {
+      const cwd = yield* makeTmpDir();
+      yield* initRepoWithCommit(cwd);
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      const lines = Array.from({ length: 30 }, (_, index) => `line ${index + 1}`);
+      yield* writeTextFile(cwd, "notes.txt", `${lines.join("\n")}\n`);
+      yield* git(cwd, ["add", "notes.txt"]);
+      yield* git(cwd, ["commit", "-m", "add notes"]);
+      yield* writeTextFile(cwd, "notes.txt", `${lines.with(14, "line 15 changed").join("\n")}\n`);
 
-        const workingTreeDiff = (contextLines?: number) =>
-          driver
-            .getReviewDiffPreview({
-              cwd,
-              ...(contextLines === undefined ? {} : { contextLines }),
-              file: { path: "notes.txt", previousPath: null, sourceKind: "working-tree" },
-            })
-            .pipe(
-              Effect.map(
-                (preview) =>
-                  preview.sources.find((source) => source.kind === "working-tree")?.diff ?? "",
-              ),
-            );
-
-        assert.include(yield* workingTreeDiff(), "@@ -12,7 +12,7 @@");
-        assert.include(yield* workingTreeDiff(10), "@@ -5,21 +5,21 @@");
-      }),
-    );
-    it.effect(
-      "switches a remote ref to its tracking branch when a tag shares the branch name",
-      () =>
-        Effect.gen(function* () {
-          const cwd = yield* makeTmpDir();
-          const { initialBranch } = yield* initRepoWithCommit(cwd);
-          const remote = yield* makeTmpDir("git-remote-");
-          yield* git(remote, ["init", "--bare"]);
-          yield* git(cwd, ["remote", "add", "origin", remote]);
-          yield* git(cwd, ["push", "origin", "HEAD:refs/heads/v1.2"]);
-          yield* git(cwd, ["fetch", "origin"]);
-          yield* git(cwd, ["branch", "--track", "v1.2", "origin/v1.2"]);
-          yield* git(cwd, ["tag", "v1.2"]);
-          assert.equal(yield* git(cwd, ["branch", "--show-current"]), initialBranch);
-
-          const result = yield* (yield* GitVcsDriver.GitVcsDriver).switchRef({
+      const workingTreeDiff = (contextLines?: number) =>
+        driver
+          .getReviewDiffPreview({
             cwd,
-            refName: "origin/v1.2",
-          });
-
-          assert.equal(result.refName, "v1.2");
-          assert.equal(yield* git(cwd, ["symbolic-ref", "HEAD"]), "refs/heads/v1.2");
-        }),
-    );
-
-    it.effect.each([
-      { label: "an uncommitted change", path: "README.md" },
-      { label: "an untracked file", path: "notes.md" },
-    ])("tells the user to commit or stash $label that blocks a switch", ({ path }) =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        const { initialBranch } = yield* initRepoWithCommit(cwd);
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        yield* git(cwd, ["checkout", "-q", "-b", "other"]);
-        yield* writeTextFile(cwd, path, "other\n");
-        yield* git(cwd, ["add", path]);
-        yield* git(cwd, ["commit", "-q", "-m", "other"]);
-        yield* git(cwd, ["checkout", "-q", initialBranch]);
-        yield* writeTextFile(cwd, path, "local work\n");
-
-        const error = yield* driver.switchRef({ cwd, refName: "other" }).pipe(Effect.flip);
-
-        assert.deepInclude(error, { reason: "checkout_blocked_by_local_changes" });
-        assert.include(error.message, "Commit or stash them");
-        assert.notInclude(error.message, path);
-      }),
-    );
-
-    it.effect.each([
-      // Git cannot tell a missing revision from a missing file in these.
-      { label: "an argument that may be a path", args: ["log", "-1", "missing"] },
-      {
-        label: "a pathspec worded like a diagnostic",
-        args: ["checkout", "HEAD", "--", "fatal: invalid reference: missing"],
-      },
-      // The tag exists; it names a tree, which git reports in the same words.
-      {
-        label: "a worktree from a non-commit",
-        args: ["worktree", "add", "tree-worktree", "tree-tag"],
-      },
-    ])("leaves $label unclassified rather than calling it a missing ref", ({ args }) =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        yield* initRepoWithCommit(cwd);
-        if (args.includes("tree-tag")) {
-          yield* git(cwd, ["tag", "tree-tag", "HEAD^{tree}"]);
-        }
-
-        const error = yield* driver
-          .execute({
-            operation: "GitVcsDriver.test.ambiguousMissingName",
-            cwd,
-            args,
-            env: { LC_ALL: "C" },
+            ...(contextLines === undefined ? {} : { contextLines }),
+            file: { path: "notes.txt", previousPath: null, sourceKind: "working-tree" },
           })
-          .pipe(Effect.flip);
+          .pipe(
+            Effect.map(
+              (preview) =>
+                preview.sources.find((source) => source.kind === "working-tree")?.diff ?? "",
+            ),
+          );
 
-        assert.notProperty(error, "reason");
-      }),
-    );
-        const relative = yield* driver.createWorktree(
-          { cwd, path: null, refName: initialBranch, newRefName: "feature/relative-dir" },
-          { worktreesDirectory: "relative/worktrees" },
-        );
-        assert.equal(
-          relative.worktree.path,
-          pathService.join(cwd, "relative", "worktrees", "feature+relative-dir"),
-        );
-        assert.equal(yield* fileSystem.exists(relative.worktree.path), true);
-    it.effect("names repo-local worktree folders after the branch, like /create-branch", () =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const pathService = yield* Path.Path;
-        const cwd = yield* makeTmpDir();
-        const { initialBranch } = yield* initRepoWithCommit(cwd);
-        const driver = yield* GitVcsDriver.GitVcsDriver;
+      assert.include(yield* workingTreeDiff(), "@@ -12,7 +12,7 @@");
+      assert.include(yield* workingTreeDiff(10), "@@ -5,21 +5,21 @@");
+    }),
+  );
+  it.effect("switches a remote ref to its tracking branch when a tag shares the branch name", () =>
+    Effect.gen(function* () {
+      const cwd = yield* makeTmpDir();
+      const { initialBranch } = yield* initRepoWithCommit(cwd);
+      const remote = yield* makeTmpDir("git-remote-");
+      yield* git(remote, ["init", "--bare"]);
+      yield* git(cwd, ["remote", "add", "origin", remote]);
+      yield* git(cwd, ["push", "origin", "HEAD:refs/heads/v1.2"]);
+      yield* git(cwd, ["fetch", "origin"]);
+      yield* git(cwd, ["branch", "--track", "v1.2", "origin/v1.2"]);
+      yield* git(cwd, ["tag", "v1.2"]);
+      assert.equal(yield* git(cwd, ["branch", "--show-current"]), initialBranch);
 
-        const created = yield* driver.createWorktree(
-          { cwd, path: null, refName: initialBranch, newRefName: "feat/speev/260929-ABC-1-thing" },
-          { worktreesDirectory: ".claude/worktrees" },
-        );
-        assert.equal(
-          created.worktree.path,
-          pathService.join(cwd, ".claude", "worktrees", "feat+speev+260929-ABC-1-thing"),
-        );
-        assert.equal(yield* fileSystem.exists(created.worktree.path), true);
-        assert.equal(
-          yield* git(created.worktree.path, ["branch", "--show-current"]),
-          "feat/speev/260929-ABC-1-thing",
-        );
+      const result = yield* (yield* GitVcsDriver.GitVcsDriver).switchRef({
+        cwd,
+        refName: "origin/v1.2",
+      });
 
-        // A leftover folder on the same branch gets a suffix instead of blocking creation.
-        yield* git(cwd, ["worktree", "remove", "--force", created.worktree.path]);
-        yield* git(cwd, ["branch", "-D", "feat/speev/260929-ABC-1-thing"]);
-        yield* fileSystem.makeDirectory(created.worktree.path, { recursive: true });
-        const recreated = yield* driver.createWorktree(
-          { cwd, path: null, refName: initialBranch, newRefName: "feat/speev/260929-ABC-1-thing" },
-          { worktreesDirectory: ".claude/worktrees" },
-        );
-        assert.equal(recreated.worktree.path, `${created.worktree.path}-2`);
-      }),
-    );
+      assert.equal(result.refName, "v1.2");
+      assert.equal(yield* git(cwd, ["symbolic-ref", "HEAD"]), "refs/heads/v1.2");
+    }),
+  );
+
+  it.effect.each([
+    { label: "an uncommitted change", path: "README.md" },
+    { label: "an untracked file", path: "notes.md" },
+  ])("tells the user to commit or stash $label that blocks a switch", ({ path }) =>
+    Effect.gen(function* () {
+      const cwd = yield* makeTmpDir();
+      const { initialBranch } = yield* initRepoWithCommit(cwd);
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      yield* git(cwd, ["checkout", "-q", "-b", "other"]);
+      yield* writeTextFile(cwd, path, "other\n");
+      yield* git(cwd, ["add", path]);
+      yield* git(cwd, ["commit", "-q", "-m", "other"]);
+      yield* git(cwd, ["checkout", "-q", initialBranch]);
+      yield* writeTextFile(cwd, path, "local work\n");
+
+      const error = yield* driver.switchRef({ cwd, refName: "other" }).pipe(Effect.flip);
+
+      assert.deepInclude(error, { reason: "checkout_blocked_by_local_changes" });
+      assert.include(error.message, "Commit or stash them");
+      assert.notInclude(error.message, path);
+    }),
+  );
+
+  it.effect.each([
+    // Git cannot tell a missing revision from a missing file in these.
+    { label: "an argument that may be a path", args: ["log", "-1", "missing"] },
+    {
+      label: "a pathspec worded like a diagnostic",
+      args: ["checkout", "HEAD", "--", "fatal: invalid reference: missing"],
+    },
+    // The tag exists; it names a tree, which git reports in the same words.
+    {
+      label: "a worktree from a non-commit",
+      args: ["worktree", "add", "tree-worktree", "tree-tag"],
+    },
+  ])("leaves $label unclassified rather than calling it a missing ref", ({ args }) =>
+    Effect.gen(function* () {
+      const cwd = yield* makeTmpDir();
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      yield* initRepoWithCommit(cwd);
+      if (args.includes("tree-tag")) {
+        yield* git(cwd, ["tag", "tree-tag", "HEAD^{tree}"]);
+      }
+
+      const error = yield* driver
+        .execute({
+          operation: "GitVcsDriver.test.ambiguousMissingName",
+          cwd,
+          args,
+          env: { LC_ALL: "C" },
+        })
+        .pipe(Effect.flip);
+
+      assert.notProperty(error, "reason");
+    }),
+  );
+  it.effect("names repo-local worktree folders after the branch, like /create-branch", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const pathService = yield* Path.Path;
+      const cwd = yield* makeTmpDir();
+      const { initialBranch } = yield* initRepoWithCommit(cwd);
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+
+      const created = yield* driver.createWorktree(
+        { cwd, path: null, refName: initialBranch, newRefName: "feat/speev/260929-ABC-1-thing" },
+        { worktreesDirectory: ".claude/worktrees" },
+      );
+      assert.equal(
+        created.worktree.path,
+        pathService.join(cwd, ".claude", "worktrees", "feat+speev+260929-ABC-1-thing"),
+      );
+      assert.equal(yield* fileSystem.exists(created.worktree.path), true);
+      assert.equal(
+        yield* git(created.worktree.path, ["branch", "--show-current"]),
+        "feat/speev/260929-ABC-1-thing",
+      );
+
+      // A leftover folder on the same branch gets a suffix instead of blocking creation.
+      yield* git(cwd, ["worktree", "remove", "--force", created.worktree.path]);
+      yield* git(cwd, ["branch", "-D", "feat/speev/260929-ABC-1-thing"]);
+      yield* fileSystem.makeDirectory(created.worktree.path, { recursive: true });
+      const recreated = yield* driver.createWorktree(
+        { cwd, path: null, refName: initialBranch, newRefName: "feat/speev/260929-ABC-1-thing" },
+        { worktreesDirectory: ".claude/worktrees" },
+      );
+      assert.equal(recreated.worktree.path, `${created.worktree.path}-2`);
+    }),
+  );
 });
