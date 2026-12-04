@@ -109,6 +109,10 @@ import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGeneration from "../src/textGeneration/TextGeneration.ts";
 import * as UsageLimitSources from "../src/usage/UsageLimitSources.ts";
 import * as GitVcsDriver from "../src/vcs/GitVcsDriver.ts";
+import * as Orchestrator from "../src/orchestration-v2/Orchestrator.ts";
+import * as PipelineDefinitions from "../src/pipelines/PipelineDefinitions.fork.ts";
+import * as PipelineService from "../src/pipelines/PipelineService.fork.ts";
+import * as PipelineReportsExclude from "../src/pipelines/pipelineReportsExclude.fork.ts";
 import * as VcsAutomaticFetchInterval from "../src/vcs/VcsAutomaticFetchInterval.ts";
 import * as VcsDriverRegistry from "../src/vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../src/vcs/VcsProcess.ts";
@@ -770,6 +774,17 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
   return Layer.mergeAll(
     ThreadLaunchService.layer,
     layerThreadWorktreeRestore,
+    PipelineDefinitions.layer,
+    PipelineService.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+          Layer.mock(Orchestrator.OrchestratorV2)({}),
+          PipelineDefinitions.layer,
+          PipelineReportsExclude.layer.pipe(Layer.provide(GitVcsDriver.layer)),
+        ),
+      ),
+    ),
     VcsStatusBroadcaster.layer.pipe(
       Layer.provide(
         Layer.succeed(

@@ -13,6 +13,7 @@ import {
   type PipelineStage,
   type PipelineStageId,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2ThreadShell,
   type ProjectId,
   type ThreadId,
   ThreadPipelineState,
@@ -63,7 +64,40 @@ export class PipelineService extends Context.Service<
       input: PipelinesSetAutomationInput,
     ) => Effect.Effect<ThreadPipelineState, PipelineError>;
   }
->()("t3/pipelines/PipelineService") {}
+>()("t3/pipelines/PipelineService.fork/PipelineService") {}
+
+/** The thread fields a pipeline decision reads, picked from the full shell the orchestrator owns. */
+export type PipelineThreadShell = Pick<
+  OrchestrationV2ThreadShell,
+  "title" | "projectId" | "activeRunId" | "pendingRuntimeRequest" | "deletedAt"
+>;
+
+export class PipelineThreadAccess extends Context.Service<
+  PipelineThreadAccess,
+  {
+    readonly getThreadShell: (
+      threadId: ThreadId,
+    ) => Effect.Effect<PipelineThreadShell | null, Orchestrator.OrchestratorV2Error>;
+    readonly hasQueuedHumanTurn: (
+      threadId: ThreadId,
+    ) => Effect.Effect<boolean, Orchestrator.OrchestratorV2Error>;
+    /** The pipeline discards the dispatch result; only the send's failure matters here. */
+    readonly sendToThread: (
+      input: ThreadManagementService.ThreadManagementSendInput,
+    ) => Effect.Effect<
+      void,
+      ThreadManagementService.ThreadManagementError | Orchestrator.OrchestratorV2Error
+    >;
+  }
+>()("t3/pipelines/PipelineService.fork/PipelineThreadAccess") {}
+
+export class PipelineEventSource extends Context.Service<
+  PipelineEventSource,
+  {
+    readonly streamDomainEvents: Orchestrator.OrchestratorV2["Service"]["streamDomainEvents"];
+    readonly streamStoredEventsFrom: Orchestrator.OrchestratorV2["Service"]["streamStoredEventsFrom"];
+  }
+>()("t3/pipelines/PipelineService.fork/PipelineEventSource") {}
 
 const ThreadsFileJson = fromJsonStringPretty(
   Schema.Struct({ threads: Schema.Array(ThreadPipelineState) }),
@@ -96,7 +130,7 @@ const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const definitions = yield* PipelineDefinitions.PipelineDefinitions;
-  const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+  const threadManagement = yield* PipelineThreadAccess;
   const statePath = path.join(stateDir, PIPELINE_THREADS_FILE_NAME);
 
   // A file this build can't decode is set aside rather than overwritten, so nothing is lost.
@@ -293,7 +327,7 @@ const make = Effect.gen(function* () {
   // verifier) ends, the server reads the PIPELINE: verdict from the last
   // assistant reply and sends the next stage itself — no human in the loop.
 
-  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const orchestrator = yield* PipelineEventSource;
 
   /** Last finished assistant reply per pipeline thread, tracked from events. */
   const lastAssistantText = yield* Ref.make(new Map<ThreadId, string>());
@@ -736,4 +770,34 @@ const make = Effect.gen(function* () {
   return PipelineService.of({ subscribe, current, startStage, recordStage, leave, setAutomation });
 });
 
-export const layer = Layer.effect(PipelineService, make);
+/** Production seams: the wide orchestrator and thread services, narrowed to what pipelines read. */
+const liveSeams = Layer.mergeAll(
+  Layer.effect(
+    PipelineThreadAccess,
+    Effect.gen(function* () {
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      return PipelineThreadAccess.of({
+        getThreadShell: threads.getThreadShell,
+        hasQueuedHumanTurn: threads.hasQueuedHumanTurn,
+        sendToThread: Effect.fn("PipelineThreadAccess.sendToThread")(function (input) {
+          return Effect.asVoid(threads.sendToThread(input));
+        }),
+      });
+    }),
+  ),
+  Layer.effect(
+    PipelineEventSource,
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      return PipelineEventSource.of({
+        streamDomainEvents: orchestrator.streamDomainEvents,
+        streamStoredEventsFrom: orchestrator.streamStoredEventsFrom,
+      });
+    }),
+  ),
+);
+
+/** Builds on the narrow seams directly, so tests can provide in-memory ones. */
+export const layerWithSeams = Layer.effect(PipelineService, make);
+
+export const layer = layerWithSeams.pipe(Layer.provide(liveSeams));

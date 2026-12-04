@@ -1,5 +1,23 @@
 import { extendReplacementRangeForTrailingSpace } from "../../composer-logic";
 
+declare module "./ChatComposer" {
+  interface ChatComposerProps {
+    /** Offers /context-usage; picking it opens the summary and leaves the draft empty. */
+    onContextUsageCommand?: (() => void) | undefined;
+  }
+}
+
+/**
+ * Fork-owned parts of ChatComposer: the /context-usage command wiring. ChatComposer
+ * calls this hook and reads the returned object where the fork adds the command
+ * availability flag and the opener.
+ */
+export function getChatComposerFork(props: { onContextUsageCommand?: (() => void) | undefined }) {
+  const { onContextUsageCommand } = props;
+  const contextUsageCommandAvailable = onContextUsageCommand !== undefined;
+  return { onContextUsageCommand, contextUsageCommandAvailable };
+}
+
 /** The fork's extra slash-command handling, run after the upstream commands. */
 export function handleSlashCommandFork({
   item,
@@ -7,8 +25,7 @@ export function handleSlashCommandFork({
   snapshot,
   applyPromptReplacement,
   setComposerHighlightedItemId,
-  planModeUiEnabled,
-  handleInteractionModeChange,
+  onContextUsageCommand,
 }: {
   item: { readonly command: string };
   trigger: { readonly rangeStart: number; readonly rangeEnd: number };
@@ -20,16 +37,16 @@ export function handleSlashCommandFork({
     options: { expectedText: string; focusEditorAfterReplace?: boolean },
   ) => boolean;
   setComposerHighlightedItemId: (id: string | null) => void;
-  planModeUiEnabled: boolean;
-  handleInteractionModeChange: (mode: "plan" | "default") => void;
+  onContextUsageCommand?: (() => void) | undefined;
 }) {
-  if (planModeUiEnabled) {
-    void handleInteractionModeChange(item.command === "plan" ? "plan" : "default");
+  if (item.command === "context-usage") {
     const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
       expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+      focusEditorAfterReplace: false,
     });
     if (applied) {
       setComposerHighlightedItemId(null);
+      onContextUsageCommand?.();
     }
     return;
   }

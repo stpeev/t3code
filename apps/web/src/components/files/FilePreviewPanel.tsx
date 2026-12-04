@@ -1,14 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
-import {
-  DownloadIcon,
-  CopyIcon,
-  CheckIcon,
-  Code2Icon,
-  EyeIcon,
-  QuoteIcon,
-  Table2Icon,
-} from "lucide-react";
+import { DownloadIcon, CopyIcon, CheckIcon, Code2Icon, EyeIcon, Table2Icon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { shortcutLabelForCommand } from "~/keybindings";
 import { type MessageResolver } from "~/i18n/messages";
@@ -39,6 +31,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { VirtualizedFile, type File as FileInstance, type PostRenderPhase } from "@pierre/diffs";
 import { Editor } from "@pierre/diffs/edit";
+import { projectFileCacheKey } from "./fileContentRevision";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import {
@@ -82,11 +75,7 @@ import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import {
-  buildDiagramReviewComment,
-  buildFileReviewComment,
-  type ReviewCommentContext,
-} from "~/reviewCommentContext";
+import { buildDiagramReviewComment, buildFileReviewComment } from "~/reviewCommentContext";
 import { assetEnvironment } from "~/state/assets";
 import { useFileDownload } from "./useFileDownload";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
@@ -104,7 +93,8 @@ import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame, isPdfPreviewFile } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
-import FileBrowserPanel from "./FileBrowserPanel";
+import FileBrowserPanel, { type FileBrowserPanelProps } from "./FileBrowserPanel";
+import { FileBrowserPanelOverrideContext } from "./fileBrowserPanelContext";
 import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
@@ -131,19 +121,9 @@ import {
   FileSurfaceLoading,
 } from "./fileSurfaceChrome";
 import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
-import {
-  type FileLineSelectionRange,
-  FileSelectionToolbar,
-  hasNonCollapsedEditorSelection,
-  type ResolvedFileSelection,
-  resolveEditorSelectedLineRange,
-  resolveMountedLineSelectionPlacement,
-  resolveVisibleSelectionPlacement,
-} from "./FileSelectionToolbar";
 import LargeFilePreview from "./LargeFilePreview";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
-import { projectFileCacheKey } from "./fileContentRevision";
 import {
   filePreviewReadErrorMessage,
   isMarkdownPreviewFile,
@@ -579,6 +559,16 @@ function WorkspaceAudioPreview(props: {
   );
 }
 
+function WorkspaceSourcePreview({
+  cwd,
+  name,
+  text,
+  ...props
+}: Omit<ComponentProps<typeof SourceFilePreview>, "cacheKey"> & { cwd: string }) {
+  const cacheKey = projectFileCacheKey(cwd, name, text);
+  return <SourceFilePreview {...props} name={name} text={text} cacheKey={cacheKey} />;
+}
+
 function WorkspaceDocumentPreview(props: {
   readonly environmentId: EnvironmentId;
   readonly threadRef: ScopedThreadRef;
@@ -966,18 +956,6 @@ function useFileLineReveal(
   };
 }
 
-const EMPTY_REVIEW_COMMENTS: ReadonlyArray<ReviewCommentContext> = [];
-
-function WorkspaceSourcePreview({
-  cwd,
-  name,
-  text,
-  ...props
-}: Omit<ComponentProps<typeof SourceFilePreview>, "cacheKey"> & { cwd: string }) {
-  const cacheKey = projectFileCacheKey(cwd, name, text);
-  return <SourceFilePreview {...props} name={name} text={text} cacheKey={cacheKey} />;
-}
-
 type FileEditor = Editor<"file", FileCommentAnnotationGroup, undefined>;
 
 function RenderedMarkdownSurface({
@@ -1169,7 +1147,6 @@ function FilePreviewPanelContent({
     );
   };
   const gt = useGT();
-  const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   // Sends a comment on a marked diagram section to the chat composer as a review
   // comment anchored to the section's line in the source file.
   const handleDiagramComment = (
@@ -1496,6 +1473,7 @@ function FilePreviewPanelContent({
       ? () => downloadFile(cwd, absolutePath)
       : null;
   const positionKey = useContext(PreviewPositionKey);
+  const renderFileBrowserPanel = useContext(FileBrowserPanelOverrideContext);
   const fileLineReveal = useFileLineReveal(relativePath, positionKey, revealLine, revealRequestId);
   // Mounting the file read under the workspace mutation id refetches it after each mutation.
   useAtomMount(
@@ -1596,6 +1574,45 @@ function FilePreviewPanelContent({
     );
   }
 
+  const fileBrowserPanelProps: FileBrowserPanelProps = {
+    environmentId,
+    cwd: hostFolderPath ?? cwd,
+    projectName: hostFolderPath ?? projectName,
+    hostFolder: hostFolderPath !== null,
+    selectedPath:
+      hostFolderPath === null
+        ? relativePath
+        : trailChildOf(hostFolderPath, breadcrumbTrail ?? hostFolderPath),
+    selectedPathRevealId: revealRequestId,
+    onOpenFile,
+    onOpenFilePreview: (path) => {
+      setRenderMarkdownPreferred(true);
+      onOpenFile(path);
+    },
+    answersPanelFind: !previewPath,
+    workspaceMutationId,
+    ...(previewPath
+      ? {
+          onRefreshSelectedFile: () => {
+            if (!isDocument && !isPdf && !isMedia) file.refresh();
+            setFileRefreshRevision((value) => value + 1);
+          },
+        }
+      : {}),
+  };
+  if (relativePath === "large.md") {
+    console.log("DEBUG panel branch", {
+      absolutePath,
+      showsLargeText,
+      renderBrowserFile,
+      isDocument,
+      isMedia,
+      isFolder,
+      data: file.data,
+      fileRefreshRevision,
+      revealRequestId,
+    });
+  }
   const showsHeader = breadcrumbPath !== null && breadcrumbTrail !== null;
   const keptDocuments = attachment === undefined ? (keptDocumentPaths ?? []) : [];
   const showsKeptDocument = previewPath !== null && keptDocuments.includes(previewPath);
@@ -2077,40 +2094,18 @@ function FilePreviewPanelContent({
         {showExplorer ? (
           <FileExplorerPane resizable={Boolean(previewPath)}>
             <div
+              key={`${environmentId}:${hostFolderPath ?? cwd}`}
               className="contents"
               onClick={focusEditorOnTreeRowClickOrEnter}
               onKeyDown={(event) => {
                 if (event.key === "Enter") focusEditorOnTreeRowClickOrEnter(event);
               }}
             >
-              <FileBrowserPanel
-                key={`${environmentId}:${hostFolderPath ?? cwd}`}
-                environmentId={environmentId}
-                cwd={hostFolderPath ?? cwd}
-                projectName={hostFolderPath ?? projectName}
-                hostFolder={hostFolderPath !== null}
-                selectedPath={
-                  hostFolderPath === null
-                    ? relativePath
-                    : trailChildOf(hostFolderPath, breadcrumbTrail ?? hostFolderPath)
-                }
-                selectedPathRevealId={revealRequestId}
-                onOpenFile={onOpenFile}
-                onOpenFilePreview={(path) => {
-                  setRenderMarkdownPreferred(true);
-                  onOpenFile(path);
-                }}
-                answersPanelFind={!previewPath}
-                workspaceMutationId={workspaceMutationId}
-                {...(previewPath
-                  ? {
-                      onRefreshSelectedFile: () => {
-                        if (!isDocument && !isPdf && !isMedia) file.refresh();
-                        setFileRefreshRevision((value) => value + 1);
-                      },
-                    }
-                  : {})}
-              />
+              {renderFileBrowserPanel === null ? (
+                <FileBrowserPanel {...fileBrowserPanelProps} />
+              ) : (
+                renderFileBrowserPanel(fileBrowserPanelProps)
+              )}
             </div>
           </FileExplorerPane>
         ) : null}
@@ -2239,6 +2234,13 @@ export function WorkspaceLargeTextPreview(props: {
   wordWrap: boolean;
   onQuoteSelection?: (selection: ReadOnlySourceQuoteSelection) => void;
 }) {
+  if (props.name === "large.md") {
+    console.log("DEBUG large component", {
+      workspaceMutationId: props.workspaceMutationId,
+      refreshRevision: props.refreshRevision,
+      revealRequestId: props.revealRequestId,
+    });
+  }
   const m = useMessages();
   const isLocalFile = useAtomValue(clientHostEnvironmentAtom(props.environmentId));
   const resource = largeFileResource(props.threadRef, props.absolutePath, props.draftCwd);
@@ -2263,6 +2265,9 @@ export function WorkspaceLargeTextPreview(props: {
     props.refreshRevision ?? 0,
   ]);
   const [loaded, setLoaded] = useState<{ revision: string; url: string } | null>(null);
+  if (props.name === "large.md") {
+    console.log("DEBUG large asset", { assetRevision, assetUrl, loaded, contentRevision });
+  }
   if (assetUrl._tag === "Success" && !assetUrl.waiting && loaded?.revision !== contentRevision) {
     setLoaded({ revision: contentRevision, url: assetUrl.url });
   }
