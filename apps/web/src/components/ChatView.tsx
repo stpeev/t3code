@@ -93,7 +93,7 @@ import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Option from "effect/Option";
-import { useWorktreeMissingFork } from "./ChatView.fork";
+import { useChatViewFork, getWorktreeMissingFork } from "./ChatView.fork";
 import * as Schema from "effect/Schema";
 import {
   AuthOrchestrationOperateScope,
@@ -143,6 +143,7 @@ import {
   threadCanSteer,
   threadSupportsProviderHandoff,
 } from "@t3tools/client-runtime/state/thread-workflows";
+import { threadHandoffSendBlockReason } from "./chat/ThreadHandoffBanner";
 import { resolvePendingHandoff } from "@t3tools/client-runtime/handoff";
 import { HandoffRow } from "./chat/V2LifecycleRow";
 import {
@@ -512,7 +513,6 @@ const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
 const EMPTY_PROVIDER_MODELS: ServerProvider["models"] = [];
 const EMPTY_USAGE_LIMIT_SOURCES: UsageLimitSourceSnapshots = [];
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
-import { msg } from "gt-react";
 
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
@@ -873,10 +873,8 @@ export default function ChatView(props: ChatViewProps) {
     if (!inserted) {
       toastManager.add({
         type: "warning",
-        title: m(msg("The composer is not ready")),
-        description: m(
-          msg("Try citing the selection after the connection or pending input is resolved."),
-        ),
+        title: gt`The composer is not ready`,
+        description: gt`Try citing the selection after the connection or pending input is resolved.`,
       });
     }
     return inserted;
@@ -889,8 +887,6 @@ export default function ChatView(props: ChatViewProps) {
         type: "warning",
         title: gt`The composer is not ready`,
         description: gt`Try replying after the connection or pending input is resolved.`,
-        title: m(msg("The composer is not ready")),
-        description: m(msg("Try replying after the connection or pending input is resolved.")),
       });
     }
     return accepted;
@@ -1472,8 +1468,7 @@ export default function ChatView(props: ChatViewProps) {
     panelAnimationDurationMs,
   );
   const rightPanelPresent = rightPanelPresence.present;
-  const rightPanelControlsInPanel =
-    rightPanelInSheet && rightPanelPresent && rightPanelOpen;
+  const rightPanelControlsInPanel = rightPanelInSheet && rightPanelPresent && rightPanelOpen;
   const rightPanelControlsAtRoot = rightPanelPresent && rightPanelInline;
   // What the panel draws, which outlives `rightPanelState` while the panel animates closed.
   const renderedRightPanelState =
@@ -2000,7 +1995,6 @@ export default function ChatView(props: ChatViewProps) {
     const connection = readPreparedConnection(environmentId);
     if (!connection) {
       toastManager.add({ type: "error", title: gt`The environment is not connected.` });
-      toastManager.add({ type: "error", title: m(msg("The environment is not connected.")) });
       return;
     }
 
@@ -2286,7 +2280,7 @@ export default function ChatView(props: ChatViewProps) {
     isGitRepo ||
     (activeProject?.trackedFolders?.length ?? 0) > 0 ||
     turnDiffSummaries.some((summary) => summary.repositories !== undefined);
-  const worktreeMissing = useWorktreeMissingFork({
+  const worktreeMissing = getWorktreeMissingFork({
     routeKind,
     activeThreadWorktreePath,
     isGitRepo,
@@ -2425,8 +2419,6 @@ export default function ChatView(props: ChatViewProps) {
         type: "error",
         title: gt`Unable to add to chat`,
         description: gt`The composer is busy; try again once it is ready.`,
-        title: m(msg("Unable to add to chat")),
-        description: m(msg("The composer is busy; try again once it is ready.")),
       });
       return;
     }
@@ -3180,10 +3172,6 @@ export default function ChatView(props: ChatViewProps) {
             ? gt`Compaction is unavailable for this provider`
             : gt`Compacting is unavailable right now`
     : null;
-  const freshSessionAvailable =
-    activeMessageCount > 0 && serverConfig?.environment.capabilities.freshContext === true;
-  const freshSessionArmed = useFreshSessionArmed(routeThreadKey);
-  const freshSessionPending = freshSessionAvailable && freshSessionArmed;
   // The context window is the current conversation's, so neither a handoff destination nor
   // the fresh session armed by /clear inherits it.
   const resumeCompactionDeadlineMs =
@@ -3240,6 +3228,16 @@ export default function ChatView(props: ChatViewProps) {
   };
   const toggleKeepFullHistoryStable = useStableCallback(toggleKeepFullHistory);
   const armFreshSessionStable = useStableCallback(() => armFreshSession(routeThreadKey));
+  const chatViewFork = useChatViewFork({
+    routeThreadKey,
+    activeContextWindow,
+    serverProjection,
+    selectedProvider,
+    manualCompactionProviderAvailable,
+    compactDisabled,
+    compactDisabledReason,
+    composerRef,
+  });
   const handleRestoreThreadBranch = () => {
     if (!canWriteSourceControl) return;
     if (gitStatusQuery.data?.hasWorkingTreeChanges) {
@@ -3336,7 +3334,7 @@ export default function ChatView(props: ChatViewProps) {
       deriveProviderExtensionStatuses(serverProjection),
     );
     const extensionStatusItems = extensionStatusBanner === null ? [] : [extensionStatusBanner];
-    const requestedItems = [usageLimitsBanner].filter(
+    const requestedItems = [usageLimitsBanner, chatViewFork.contextUsageBanner].filter(
       (item) => item !== null,
     );
     const projectCloneItems = projectCloneBannerItem === null ? [] : [projectCloneBannerItem];
@@ -3770,6 +3768,7 @@ export default function ChatView(props: ChatViewProps) {
     usageLimitsKey,
     usageLimitsOffered,
     openUsageLimits,
+    openContextUsage: chatViewFork.openContextUsage,
     clearUsageLimitsFor,
     needsLoadBalancing,
     loadBalancing,
@@ -4616,7 +4615,7 @@ export default function ChatView(props: ChatViewProps) {
                               activeThread={activeThread}
                               activeThreadShell={activeThreadShell}
                               activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
-                              promptHistoryEntries={timelineEntries}
+                              readPromptHistory={readPromptHistoryStable}
                               forceExpandedOnMobile={
                                 forceExpandedMobileComposer && isDraftHeroState
                               }
@@ -4637,18 +4636,22 @@ export default function ChatView(props: ChatViewProps) {
                               isRevertingCheckpoint={isRevertingCheckpoint}
                               sendDisabledReason={
                                 !canOperateThread
-                                  ? gt("This connection cannot change threads.")
-                                  : isEnvironmentChanging
-                                    ? gt("Preparing machine")
-                                    : isRevertingCheckpoint
-                                      ? gt("Rewinding conversation")
-                                      : feedbackUploading
-                                        ? gt("Sending feedback")
-                                        : threadDetailLoading
-                                          ? gt("Messages loading")
-                                          : worktreeSetupBlocksSend
-                                            ? gt("Preparing worktree")
-                                            : projectCloneSendBlockReason
+                                  ? gt`This connection cannot change threads.`
+                                  : ((missingWorkspace && !queuedRunEdit.isEditing
+                                      ? gt`Workspace folder missing`
+                                      : null) ??
+                                    threadHandoffSendBlockReason(activeThreadShell, messages) ??
+                                    (isEnvironmentChanging
+                                      ? gt`Preparing machine`
+                                      : isRevertingCheckpoint
+                                        ? gt`Rewinding conversation`
+                                        : feedbackUploading
+                                          ? gt`Sending feedback`
+                                          : threadDetailLoading
+                                            ? gt`Messages loading`
+                                            : worktreeSetupBlocksSend
+                                              ? gt`Preparing worktree`
+                                              : projectCloneSendBlockReason))
                               }
                               isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                               bannerItems={
@@ -4670,6 +4673,11 @@ export default function ChatView(props: ChatViewProps) {
                                 !composerHasNonPromptContent
                                   ? openUsageLimits
                                   : undefined
+                              }
+                              onContextUsageCommand={
+                                composerHasNonPromptContent
+                                  ? undefined
+                                  : chatViewFork.openContextUsageStable
                               }
                               environmentUnavailable={activeEnvironmentUnavailableState}
                               activePendingApproval={activePendingApproval}

@@ -39,7 +39,7 @@ import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { useFileContextMenuHandler } from "../fileContextMenu";
-import { type DraftId } from "../composerDraftStore";
+import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import {
   joinDiffFilePath,
   openDiffFilePrimaryAction,
@@ -160,7 +160,6 @@ import {
   type TurnDiffSection,
 } from "@t3tools/client-runtime/state/thread-repositories";
 import { useOpenLink } from "../browser/useOpenLink";
-import { m } from "~/i18n/messages";
 
 type DiffThemeType = "light" | "dark";
 const ALL_REPOSITORIES = "__all_repositories__";
@@ -366,8 +365,6 @@ export default function DiffPanel({
     Schema.Boolean,
   );
   const [hideTestFiles, setHideTestFiles] = useHideTestFiles();
-  const [baseRefQuery, setBaseRefQuery] = useState("");
-  const [baseRefPickerOpen, setBaseRefPickerOpen] = useState(false);
   const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
   // The open commit menu keeps the list it opened with, so rows do not move under the pointer.
   const [openCommitMenu, setOpenCommitMenu] = useState<ReviewBranchCommitsResult | null>(null);
@@ -406,7 +403,6 @@ export default function DiffPanel({
     (draftThread ? scopeThreadRef(draftThread.environmentId, draftThread.threadId) : null);
   // The fork passes the chat's thread (possibly a local draft) as a prop; alias it for call
   // sites that still expect the route's ref name.
-  const routeThreadRef = threadRef;
   const environmentId = activeThread?.environmentId ?? null;
   const fileAccess = useFilesystemReadAccess(environmentId, messages);
   const { canReadFiles } = fileAccess;
@@ -580,7 +576,7 @@ export default function DiffPanel({
       threadRef,
       orderedTurnDiffSummaries.map((summary) => summary.runId),
     );
-  }, [storedDiffSelection, orderedTurnDiffSummaries, routeThreadRef, threadRef]);
+  }, [storedDiffSelection, orderedTurnDiffSummaries, threadRef]);
 
   // A side chat's or subagent's tool call lives on its own thread, whose runs the parent lacks.
   const toolCallThread = useQuietThreadProjection(
@@ -780,7 +776,13 @@ export default function DiffPanel({
   const workerPoolReady = useDiffWorkerPoolReady(useDiffWorkerPool());
   const branchDiffPreviewIsPending = useEnvironmentQueryRefresh(branchDiffPreviewAtom).isPending;
   const branchCommitsQuery = useEnvironmentQuery(
-    visible && (scopeMenuOpen || openCommitMenu !== null) && isGitRepo && canReadFiles && activeThread && threadRef && gitCwd
+    visible &&
+      (scopeMenuOpen || openCommitMenu !== null) &&
+      isGitRepo &&
+      canReadFiles &&
+      activeThread &&
+      threadRef &&
+      gitCwd
       ? reviewEnvironment.branchCommits({
           environmentId: threadRef.environmentId,
           input: {
@@ -1323,8 +1325,8 @@ export default function DiffPanel({
     if (!threadRef || !activeCwd || absolutePath === null) return null;
     const resource = workspaceAssetResource({
       kind: "workspace-file",
-      threadRef: panelThreadRef,
-      draft: threadRef === null,
+      threadRef,
+      draft: false,
       workspaceRoot: activeCwd,
       absolutePath,
     });
@@ -1478,7 +1480,6 @@ export default function DiffPanel({
       useDiffPanelStore.getState().setDefaultScope(value);
     } else if (value === selectedCommitValue) {
       selectGitScope("branch");
-    }
     } else if (value.startsWith("commit:")) {
       if (panelThreadRef) {
         useDiffPanelStore
@@ -2145,7 +2146,6 @@ export default function DiffPanel({
             ) : lazySource || renderablePatch?.kind === "files" ? (
               <div className="flex min-h-0 flex-1 overflow-hidden">
                 <div
-                  className="min-h-0 min-w-0 flex-1"
                   aria-keyshortcuts="Space Shift+Space"
                   onWheelCapture={codeViewReveal.cancel}
                   onTouchStartCapture={codeViewReveal.cancel}

@@ -38,7 +38,7 @@ export interface ResolvedFileSelection {
 }
 
 /** Whether any Pierre editor selection covers a non-empty character span. */
-export function hasNonCollapsedEditorSelection(
+function hasNonCollapsedEditorSelection(
   selections: ReadonlyArray<Pick<EditorSelection, "start" | "end">> | undefined,
 ): boolean {
   return (

@@ -1,7 +1,7 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
-import * as PipelineService from "../../../pipelines/PipelineService.ts";
+import * as PipelineService from "../../../pipelines/PipelineService.fork.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { newCommandId, readCaller } from "../../threadAccess.ts";
 import { PipelinesToolkit } from "./tools.fork.ts";

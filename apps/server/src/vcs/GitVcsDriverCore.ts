@@ -60,7 +60,7 @@ import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observabil
 import { collapseBinaryFormatPatches, isBinaryFormat } from "./binaryFormatDiff.ts";
 import { branchNameFromHeadRef } from "./gitRefs.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
-import { addWorktreeWithPruneFork } from "./GitVcsDriverCore.fork";
+import { addWorktreeWithPruneFork } from "./GitVcsDriverCore.fork.ts";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 import { CHECKPOINT_REFS_PREFIX } from "./VcsDriver.ts";
@@ -838,11 +838,6 @@ function watchPrePushHook(progress: GitVcsDriver.ExecuteGitProgress | undefined)
   };
 }
 
-function gitFailureDetail(reason: GitCommandFailureReason | null): string {
-  return (
-    (reason === null ? undefined : GIT_FAILURE_REASON_DETAILS[reason]) ??
-    "Git command exited with a non-zero status."
-  );
 function gitFailureDetail(
   reason: GitCommandFailureReason | null,
   fallback = "Git command exited with a non-zero status.",
@@ -8699,11 +8694,15 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           file.changeType !== undefined &&
           file.changeType !== "deleted",
       ) === true;
-    const readPatch = (ref: string, env: NodeJS.ProcessEnv | undefined, allowNonZeroExit = false) =>
+    const readPatch = (
+      ref: string | readonly [string, string],
+      env: NodeJS.ProcessEnv | undefined,
+      allowNonZeroExit = false,
+    ) =>
       executeGit(
         "GitVcsDriver.getReviewDiffPreview.patch",
         cwd,
-        [...diffArgs, ...patchArgs, ref, "--", ...pathArgs],
+        [...diffArgs, ...patchArgs, ...refArgs(ref), "--", ...pathArgs],
         {
           allowNonZeroExit,
           maxOutputBytes: patchLimit,
@@ -10271,6 +10270,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         }
       : {};
 
+    const worktreePath = path.resolve(input.cwd, rawWorktreePath);
+
     const worktreeFolderExists = yield* fileSystem
       .exists(worktreePath)
       .pipe(Effect.orElseSucceed(() => true));
@@ -10290,7 +10291,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     const fastCheckout =
       checkoutCache !== undefined && options?.fastCheckout === true && sparsePatterns === null;
     const cacheGeneration = fastCheckout ? yield* checkoutCache.currentGeneration : 0;
-    const worktreePath = path.resolve(input.cwd, rawWorktreePath);
 
     const addWorktree = executeGitWithStableDiagnostics(
       "GitVcsDriver.createWorktree",
@@ -10381,25 +10381,40 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           ? Effect.uninterruptible(
               onWorktreeClaimed(worktreePath).pipe(
                 Effect.andThen(
-                  deleteLocalBranch({ cwd: input.cwd, refName: newRefName, force: true }),
-                ),
-                Effect.catch((cause) =>
-                  Effect.logWarning("could not clean up a failed worktree or its branch", {
-                    cause,
+                  Effect.sync(() => {
+                    claimed = true;
                   }),
                 ),
-              )
-            : Effect.void,
-        ),
-        Effect.onExit(() =>
-          lockReason
-            ? releaseWorktreeRegistration(input.cwd, resolveCommonDir, lockReason, false).pipe(
-                Effect.catch((cause) =>
-                  Effect.logWarning("could not unlock a created worktree", { cause }),
-                ),
-              )
-            : Effect.void,
-        ),
+              ),
+            )
+          : Effect.void,
+      ),
+      Effect.onError((cause) =>
+        newRefName && !claimed
+          ? // A failed hook keeps its worktree, as Git does; only a cancel abandons it.
+            (Cause.hasInterrupts(cause)
+              ? lockReason
+                ? releaseWorktreeRegistration(input.cwd, resolveCommonDir, lockReason, true)
+                : Effect.void
+              : Effect.void
+            ).pipe(
+              Effect.andThen(
+                deleteLocalBranch({ cwd: input.cwd, refName: newRefName, force: true }),
+              ),
+              Effect.catch((cause) =>
+                Effect.logWarning("could not clean up a failed worktree or its branch", { cause }),
+              ),
+            )
+          : Effect.void,
+      ),
+      Effect.onExit(() =>
+        lockReason
+          ? releaseWorktreeRegistration(input.cwd, resolveCommonDir, lockReason, false).pipe(
+              Effect.catch((cause) =>
+                Effect.logWarning("could not unlock a created worktree", { cause }),
+              ),
+            )
+          : Effect.void,
       ),
     );
 

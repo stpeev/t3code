@@ -8,11 +8,10 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
   formatContextWindowCompactionMessage,
   formatContextWindowCost,
-} from "./ContextWindowMeter.logic";
+} from "./ContextWindowMeter.logic.fork";
 import { Minimize2Icon } from "lucide-react";
 import { composerFloatingLayerProps } from "./composerEventScope";
-import { msg, T } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, T, useMessages } from "gt-react";
 
 export function ContextWindowMeter(props: {
   usage: ContextWindowSnapshot;

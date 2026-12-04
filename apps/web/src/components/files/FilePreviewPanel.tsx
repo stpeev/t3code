@@ -37,6 +37,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { VirtualizedFile, type File as FileInstance, type PostRenderPhase } from "@pierre/diffs";
 import { Editor } from "@pierre/diffs/edit";
+import { projectFileCacheKey } from "./fileContentRevision";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import {
@@ -128,19 +129,9 @@ import {
   FileSurfaceLoading,
 } from "./fileSurfaceChrome";
 import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
-import {
-  type FileLineSelectionRange,
-  FileSelectionToolbar,
-  hasNonCollapsedEditorSelection,
-  type ResolvedFileSelection,
-  resolveEditorSelectedLineRange,
-  resolveMountedLineSelectionPlacement,
-  resolveVisibleSelectionPlacement,
-} from "./FileSelectionToolbar";
 import LargeFilePreview from "./LargeFilePreview";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
-import { projectFileCacheKey } from "./fileContentRevision";
 import {
   filePreviewReadErrorMessage,
   isMarkdownPreviewFile,
@@ -566,6 +557,16 @@ function WorkspaceAudioPreview(props: {
   );
 }
 
+function WorkspaceSourcePreview({
+  cwd,
+  name,
+  text,
+  ...props
+}: Omit<ComponentProps<typeof SourceFilePreview>, "cacheKey"> & { cwd: string }) {
+  const cacheKey = projectFileCacheKey(cwd, name, text);
+  return <SourceFilePreview {...props} name={name} text={text} cacheKey={cacheKey} />;
+}
+
 function WorkspaceDocumentPreview(props: {
   readonly environmentId: EnvironmentId;
   readonly threadRef: ScopedThreadRef;
@@ -916,16 +917,6 @@ function useFileLineReveal(
 
 const EMPTY_REVIEW_COMMENTS: ReadonlyArray<ReviewCommentContext> = [];
 
-function WorkspaceSourcePreview({
-  cwd,
-  name,
-  text,
-  ...props
-}: Omit<ComponentProps<typeof SourceFilePreview>, "cacheKey"> & { cwd: string }) {
-  const cacheKey = projectFileCacheKey(cwd, name, text);
-  return <SourceFilePreview {...props} name={name} text={text} cacheKey={cacheKey} />;
-}
-
 type FileEditor = Editor<"file", FileCommentAnnotationGroup, undefined>;
 
 function RenderedMarkdownSurface({
@@ -1116,7 +1107,6 @@ function FilePreviewPanelContent({
     );
   };
   const gt = useGT();
-  const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   // Sends a comment on a marked diagram section to the chat composer as a review
   // comment anchored to the section's line in the source file.
   const handleDiagramComment = (

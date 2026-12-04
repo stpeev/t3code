@@ -16,7 +16,7 @@ export function addWorktreeWithPruneFork({
 }: {
   addWorktree: Effect.Effect<GitVcsDriver.ExecuteGitResult, GitCommandError>;
   worktreeFolderExists: boolean;
-  pruneWorktrees: (args: { cwd: string }) => Effect.Effect<unknown>;
+  pruneWorktrees: (args: { cwd: string }) => Effect.Effect<unknown, GitCommandError>;
   input: { cwd: string };
 }) {
   // A folder deleted outside Git stays registered, and `worktree add` refuses its

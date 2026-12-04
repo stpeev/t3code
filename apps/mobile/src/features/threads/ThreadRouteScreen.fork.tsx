@@ -1,3 +1,4 @@
+import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import {
   deriveLastTurnUsage,
   deriveLatestContextWindowSnapshot,
@@ -9,13 +10,12 @@ import { useSelectedThreadVisibleTurnItems } from "../../state/use-thread-detail
  * Fork-owned parts of ThreadRouteScreen: the live /context-usage snapshot for
  * the selected thread.
  */
-export function useThreadRouteScreenFork(
-  selectedThreadDetail: {
-    readonly providerTurns?: ReadonlyArray<{ readonly tokenUsage?: unknown }>;
-    readonly providerThreads: ReadonlyArray<{ readonly id: string }>;
-    readonly thread: { readonly activeProviderThreadId: string };
-  } | null,
-) {
+type ContextWindowThread = Pick<
+  ThreadStructure,
+  "thread" | "providerTurns" | "providerThreads" | "nodes" | "runs"
+>;
+
+export function useThreadRouteScreenFork(selectedThreadDetail: ContextWindowThread | null) {
   const selectedVisibleTurnItems = useSelectedThreadVisibleTurnItems();
   // Same inputs as the web composer meter: live provider usage, then the provider thread, then compactions.
   const contextWindow = deriveLatestContextWindowSnapshot(

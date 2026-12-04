@@ -19,17 +19,38 @@ export const DIFF_SEARCH_UNSAFE_CSS = `
 }
 `;
 
-export function supportsDiffSearchHighlights(): boolean {
-  return typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
+interface DiffSearchHighlights {
+  readonly match: Highlight;
+  readonly active: Highlight;
+  /** A range can only paint in the document that owns its nodes, so it comes from that document. */
+  readonly createRange: () => Range;
 }
 
-function sharedHighlight(name: string, priority: number): Highlight {
-  const existing = CSS.highlights.get(name);
-  if (existing) return existing;
-  const highlight = new Highlight();
-  highlight.priority = priority;
-  CSS.highlights.set(name, highlight);
-  return highlight;
+const highlightsByDocument = new WeakMap<Document, DiffSearchHighlights | null>();
+
+/** The right panel can be portaled into a popout window, so the registry follows the viewer's document. */
+function highlightsFor(node: Node): DiffSearchHighlights | null {
+  const ownerDocument = node.ownerDocument;
+  if (ownerDocument === null) return null;
+  const view = ownerDocument.defaultView;
+  if (view === null) return null;
+  const cached = highlightsByDocument.get(ownerDocument);
+  if (cached !== undefined) return cached;
+  const supported =
+    view.CSS !== undefined && "highlights" in view.CSS && typeof view.Highlight === "function";
+  const highlights = supported
+    ? (() => {
+        const match = new view.Highlight();
+        match.priority = 0;
+        const active = new view.Highlight();
+        active.priority = 1;
+        view.CSS.highlights.set(MATCH_HIGHLIGHT, match);
+        view.CSS.highlights.set(ACTIVE_HIGHLIGHT, active);
+        return { match, active, createRange: () => ownerDocument.createRange() };
+      })()
+    : null;
+  highlightsByDocument.set(ownerDocument, highlights);
+  return highlights;
 }
 
 function rowSide(row: HTMLElement): DiffSearchSide {
@@ -41,24 +62,22 @@ function rowSide(row: HTMLElement): DiffSearchSide {
 
 function textNodesOf(row: HTMLElement): Text[] {
   const nodes: Text[] = [];
-  const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+  const walker = row.ownerDocument.createTreeWalker(row, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
   return nodes;
 }
 
-/** Owns one viewer's ranges inside the page-wide highlight registry. */
+/** Owns one viewer's ranges inside each document's page-wide highlight registry. */
 export function createDiffSearchHighlighter() {
-  const rangesByFile = new Map<string, Range[]>();
+  const paintedByFile = new Map<string, { highlights: DiffSearchHighlights; ranges: Range[] }>();
 
   const clearFile = (fileId: string) => {
-    const ranges = rangesByFile.get(fileId);
-    if (!ranges) return;
-    rangesByFile.delete(fileId);
-    const matchHighlight = CSS.highlights.get(MATCH_HIGHLIGHT);
-    const activeHighlight = CSS.highlights.get(ACTIVE_HIGHLIGHT);
-    for (const range of ranges) {
-      matchHighlight?.delete(range);
-      activeHighlight?.delete(range);
+    const painted = paintedByFile.get(fileId);
+    if (!painted) return;
+    paintedByFile.delete(fileId);
+    for (const range of painted.ranges) {
+      painted.highlights.match.delete(range);
+      painted.highlights.active.delete(range);
     }
   };
 
@@ -71,9 +90,9 @@ export function createDiffSearchHighlighter() {
   ) => {
     clearFile(fileId);
     const root = container.shadowRoot;
-    if (!lines || !root || !supportsDiffSearchHighlights()) return;
-    const matchHighlight = sharedHighlight(MATCH_HIGHLIGHT, 0);
-    const activeHighlight = sharedHighlight(ACTIVE_HIGHLIGHT, 1);
+    if (!lines || !root) return;
+    const highlights = highlightsFor(container);
+    if (!highlights) return;
     const ranges: Range[] = [];
     for (const row of root.querySelectorAll<HTMLElement>("[data-content] [data-line]")) {
       const indices = lines.get(diffSearchLineKey(rowSide(row), Number(row.dataset.line)));
@@ -84,18 +103,18 @@ export function createDiffSearchHighlighter() {
         const match = matches[index];
         const located = match && locateTextColumns(lengths, match.start, match.end);
         if (!located) continue;
-        const range = new Range();
+        const range = highlights.createRange();
         range.setStart(nodes[located.start.node]!, located.start.offset);
         range.setEnd(nodes[located.end.node]!, located.end.offset);
-        (index === activeIndex ? activeHighlight : matchHighlight).add(range);
+        (index === activeIndex ? highlights.active : highlights.match).add(range);
         ranges.push(range);
       }
     }
-    if (ranges.length > 0) rangesByFile.set(fileId, ranges);
+    if (ranges.length > 0) paintedByFile.set(fileId, { highlights, ranges });
   };
 
   const clear = () => {
-    for (const fileId of rangesByFile.keys()) clearFile(fileId);
+    for (const fileId of paintedByFile.keys()) clearFile(fileId);
   };
 
   return { paintFile, clearFile, clear };

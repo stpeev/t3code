@@ -220,7 +220,7 @@ import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
 import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
-import { ComposerContextUsage } from "./ComposerContextUsage";
+import { ComposerContextUsage } from "./ComposerContextUsage.fork";
 import { PendingUserInputCard } from "./PendingUserInputCard";
 import { ProviderSubagentBar } from "./ProviderSubagentBar";
 import { ThreadCreationFailedCard } from "./ThreadCreationFailedCard";
@@ -263,6 +263,7 @@ import type { OrchestrationV2ProviderSession } from "@t3tools/contracts";
 import { threadOpens } from "../../state/threadOpens";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
 import { msg } from "gt-react-native";
+import { m } from "../../i18n/messages.fork";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {

@@ -8,7 +8,7 @@ interface FileEditorDismissalOptions {
   onDismiss: () => void;
 }
 
-export function clearFileEditorNativeSelection(root: HTMLElement | null): void {
+function clearFileEditorNativeSelection(root: HTMLElement | null): void {
   const selection = root?.ownerDocument.getSelection();
   if (!root || !selection || selection.rangeCount === 0) return;
   const shadowRoot = root.querySelector("diffs-container")?.shadowRoot;

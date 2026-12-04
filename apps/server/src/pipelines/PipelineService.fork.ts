@@ -63,7 +63,7 @@ export class PipelineService extends Context.Service<
       input: PipelinesSetAutomationInput,
     ) => Effect.Effect<ThreadPipelineState, PipelineError>;
   }
->()("t3/pipelines/PipelineService") {}
+>()("t3/pipelines/PipelineService.fork/PipelineService") {}
 
 const ThreadsFileJson = fromJsonStringPretty(
   Schema.Struct({ threads: Schema.Array(ThreadPipelineState) }),
