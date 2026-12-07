@@ -2,6 +2,7 @@
 
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { DesktopBridge } from "@t3tools/contracts/ipc";
+import type { DesktopBridgeFork } from "@t3tools/contracts/ipc.fork";
 
 interface ImportMetaEnv {
   readonly VITE_HTTP_URL: string;
@@ -26,7 +27,7 @@ interface ImportMeta {
 
 declare global {
   interface Window {
-    desktopBridge?: DesktopBridge;
+    desktopBridge?: DesktopBridge & DesktopBridgeFork;
     /** Dev builds only, from DevReplayHost. Agents call these from the browser console. */
     t3dev?: {
       readonly replayScenarios: () => ReadonlyArray<string>;

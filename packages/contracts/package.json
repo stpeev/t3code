@@ -40,6 +40,7 @@
     "./guestStream": "./src/guestStream.ts",
     "./homeWidget": "./src/homeWidget.ts",
     "./ipc": "./src/ipc.ts",
+    "./ipc.fork": "./src/ipc.fork.ts",
     "./issue": "./src/issue.ts",
     "./keybindings": "./src/keybindings.ts",
     "./managedPolicy": "./src/managedPolicy.ts",
