@@ -39,6 +39,14 @@ describe("renderPipelineStagePrompt", () => {
     expect(auto).toContain("autonomously");
   });
 
+  it("tells auto-mode stages that the pipeline's own pushes and PRs are already authorized", () => {
+    const manual = renderPipelineStagePrompt("/pr-push", "X", PipelineStageId.make("pr"));
+    expect(manual).not.toContain("already authorized");
+    const auto = renderPipelineStagePrompt("/pr-push", "X", PipelineStageId.make("pr"), true);
+    expect(auto).toContain("already authorized the pushes and PRs this stage's prompt calls for");
+    expect(auto).toContain("anything past that still needs their go-ahead");
+  });
+
   it("tells auto-mode stages to skip inapplicable steps instead of failing, never in manual mode", () => {
     const manual = renderPipelineStagePrompt("Plan {input}.", "X", PipelineStageId.make("plan"));
     expect(manual).not.toContain("fair judgement");
