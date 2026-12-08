@@ -36,6 +36,36 @@ Runbook for syncing the fork branch with `upstream` (`pingdotgg/t3code`; `origin
    `git push --force-with-lease=main-fork:<old-origin-sha> origin main-fork`
    where `<old-origin-sha>` = `git rev-parse origin/main-fork` captured before the rebase.
 
+## Structuring fork changes to survive syncs
+
+Measured on the first big sync (632 upstream commits, 132 fork commits): 55 files
+needed conflict resolution, and churn volume was a poor predictor of conflicts — of 33
+files with high churn on both sides, only 12 conflicted. What actually conflicted was
+same-region semantic overlap. Structure fork changes to avoid it:
+
+- **Fork behavior lives in fork-owned modules** (colocated `*.fork.ts(x)` or
+  `features/<area>/`); an upstream-touched file keeps only an import plus a minimal
+  hook call. Verified: high-churn files with a `.fork` sibling on disk (e.g.
+  `ChatComposer.tsx` → `ChatComposer.fork.tsx`) did not conflict.
+- **Fork-added tests go in fork-owned test files** (`<name>.fork.test.ts`), never
+  appended to an upstream-owned `*.test.ts`. Test files are ~1/3 of all conflict
+  files in a big sync precisely because both sides append to the same describe
+  blocks; separate test files auto-merge.
+- **Fork-only fields stay out of upstream schemas.** Do not add fork fields to
+  upstream structs in `packages/contracts` — the `satisfies Record<...>` patch
+  records and wire policies are exhaustiveness-checked, so every new field forces
+  edits to 2–3 upstream-owned files. Mirror the field in a fork-owned schema
+  (e.g. `contextWindow.fork.ts`) instead.
+- **Additive changes go through a fork-owned append point.** When both sides append
+  to the same upstream literal (command unions, settings path maps, keybinding
+  lists, RPC scope maps, CSS highlight blocks), the fork appends via a fork-owned
+  const that the upstream site spreads (`| ...FORK_COMMANDS`, `[...PATHS,
+  ...FORK_PATHS]`) so both sides' additions auto-merge instead of conflicting.
+
+Deeply diverged components (upstream reworks the same component the fork feature
+lives in — right panel, sidebar, selection toolbar, diff panel, VCS driver) cannot
+be saved by extraction; only smaller sync batches shrink that overlap window.
+
 ## Cross-porting onto main-fork after a sync
 
 A rebase changes the APIs the tree is written against, so never cherry-pick or
