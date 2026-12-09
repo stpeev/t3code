@@ -348,7 +348,7 @@ import {
   resolveContextWindowModelDisplayName,
   shouldReserveContextWindowMeter,
 } from "./ContextWindowMeter.logic.fork";
-import { handleSlashCommandFork, getChatComposerFork } from "./ChatComposer.fork";
+import { handleSlashCommandFork } from "./ChatComposer.fork";
 import {
   providerSkillHasFile,
   providerSkillInstructions,
@@ -861,7 +861,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canMoveEditingQueuedMessageToStash,
     onMoveEditingQueuedMessageToStash,
   } = props;
-  const chatComposerFork = getChatComposerFork(props);
   const activeContextWindow = deriveLatestContextWindowSnapshot(
     contextWindowEntries,
     contextWindowLiveUsage,
@@ -1630,9 +1629,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     secretAvailable: canStorePastedSecrets && !requiresSelections,
     freshSessionAvailable: props.onFreshSession !== undefined,
     compactSlashCommandAvailable,
-    slashCommandAtPromptStart,
-    contextUsageCommandAvailable: chatComposerFork.contextUsageCommandAvailable,
-    selectedProvider,
+    slashCommandAtPromptStart,    selectedProvider,
     selectedProviderSkills:
       composerTrigger &&
       (activePendingProgress?.customAnswer ?? prompt)[composerTrigger.rangeStart] === ":"
@@ -2791,9 +2788,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         trigger,
         snapshot,
         applyPromptReplacement,
-        setComposerHighlightedItemId,
-        onContextUsageCommand: chatComposerFork.onContextUsageCommand,
-      });
+        setComposerHighlightedItemId,      });
       return;
     }
     if (item.type === "pipeline") {

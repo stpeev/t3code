@@ -76,7 +76,6 @@ import {
 import {
   AuthOrchestrationOperateScope,
   type ContextMenuSource,
-  SIDEBAR_ENVIRONMENT_ALL_KEYBINDING_COMMAND,
   type ScopedThreadRef,
   type ThreadGroup,
   type ThreadId,
@@ -110,7 +109,6 @@ import { groupIconColor } from "../projectIconColors";
 import {
   resolveShortcutCommand,
   shortcutLabelForCommand,
-  sidebarEnvironmentIndexFromCommand,
   threadJumpCommandForIndex,
   threadJumpIndexFromCommand,
   threadTraversalDirectionFromCommand,
@@ -244,9 +242,10 @@ import {
   type SidebarSection,
 } from "./Sidebar.logic";
 import {
+  isSidebarEnvironmentShortcutCommand,
   resolveSidebarEnvironmentExcludedIds,
   resolveSidebarEnvironmentScope,
-  resolveSidebarEnvironmentScopeToggle,
+  resolveSidebarEnvironmentShortcut,
   resolveSidebarExcludedEnvironmentIds,
   resolveSidebarRowThreadId,
 } from "./Sidebar.logic.fork";
@@ -3811,7 +3810,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         matchCommand: (candidate) =>
           capture
             ? threadTraversalDirectionFromCommand(candidate) !== null
-            : threadJumpIndexFromCommand(candidate) !== null,
+            : threadJumpIndexFromCommand(candidate) !== null ||
+              isSidebarEnvironmentShortcutCommand(candidate),
         readContext: () => threadShortcutContext(routeThreadRef),
       });
       const navigateToRowKey = (targetRowKey: string | null) => {
@@ -3830,7 +3830,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       // bubble phase, because focused widgets (the SSH host suggestions) claim them.
       const traversalDirection = capture ? threadTraversalDirectionFromCommand(command) : null;
       const jumpIndex = capture ? null : threadJumpIndexFromCommand(command ?? "");
-      if (traversalDirection === null && jumpIndex === null) return;
+      // Environment shortcuts wait for the bubble phase, as jumps do.
+      const shortcutEnvironmentScope =
+        capture || command === null || !isSidebarEnvironmentShortcutCommand(command)
+          ? undefined
+          : resolveSidebarEnvironmentShortcut({
+              command,
+              environmentIds: environments.map((environment) => environment.environmentId),
+              scopedIds: environmentScope,
+            });
+      if (
+        traversalDirection === null &&
+        jumpIndex === null &&
+        shortcutEnvironmentScope === undefined
+      )
+        return;
       if (blockConfirmationShortcut(event)) return;
       if (traversalDirection !== null) {
         navigateToRowKey(
@@ -3842,26 +3856,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         return;
       }
-      if (command === SIDEBAR_ENVIRONMENT_ALL_KEYBINDING_COMMAND) {
+      if (shortcutEnvironmentScope !== undefined) {
         event.preventDefault();
         event.stopPropagation();
-        setEnvironmentScopeIds([]);
-        return;
-      }
-      const environmentIndex = sidebarEnvironmentIndexFromCommand(command ?? "");
-      if (environmentIndex !== null) {
-        const environment = environments[environmentIndex];
-        if (environment === undefined) return;
-        event.preventDefault();
-        event.stopPropagation();
-        setEnvironmentScopeIds(
-          resolveSidebarEnvironmentScopeToggle({
-            scopedIds: environmentScopeKeys,
-            allIds: environments.map((candidate) => candidate.environmentId),
-            target: environment.environmentId,
-            additive: false,
-          }),
-        );
+        setEnvironmentScopeIds(shortcutEnvironmentScope);
         return;
       }
       if (jumpIndex === null) return;
@@ -3885,7 +3883,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeThreadRef,
     threadByKey,
     environments,
-    environmentScopeKeys,
+    environmentScope,
     setEnvironmentScopeIds,
   ]);
 

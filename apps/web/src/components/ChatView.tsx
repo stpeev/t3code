@@ -98,7 +98,7 @@ import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Option from "effect/Option";
-import { useChatViewFork, getWorktreeMissingFork } from "./ChatView.fork";
+import { getWorktreeMissingFork } from "./ChatView.fork";
 import * as Schema from "effect/Schema";
 import {
   AuthOrchestrationOperateScope,
@@ -3218,16 +3218,6 @@ export default function ChatView(props: ChatViewProps) {
   };
   const toggleKeepFullHistoryStable = useStableCallback(toggleKeepFullHistory);
   const armFreshSessionStable = useStableCallback(() => armFreshSession(routeThreadKey));
-  const chatViewFork = useChatViewFork({
-    routeThreadKey,
-    activeContextWindow,
-    serverProjection,
-    selectedProvider,
-    manualCompactionProviderAvailable,
-    compactDisabled,
-    compactDisabledReason,
-    composerRef,
-  });
   const handleRestoreThreadBranch = () => {
     if (!canWriteSourceControl) return;
     if (gitStatusQuery.data?.hasWorkingTreeChanges) {
@@ -3328,7 +3318,7 @@ export default function ChatView(props: ChatViewProps) {
       deriveProviderExtensionStatuses(serverProjection),
     );
     const extensionStatusItems = extensionStatusBanner === null ? [] : [extensionStatusBanner];
-    const requestedItems = [usageLimitsBanner, chatViewFork.contextUsageBanner].filter(
+    const requestedItems = [usageLimitsBanner].filter(
       (item) => item !== null,
     );
     const projectCloneItems = projectCloneBannerItem === null ? [] : [projectCloneBannerItem];
@@ -3789,9 +3779,7 @@ export default function ChatView(props: ChatViewProps) {
     resumeCompactionTokens,
     usageLimitsKey,
     usageLimitsOffered,
-    openUsageLimits,
-    openContextUsage: chatViewFork.openContextUsage,
-    clearUsageLimitsFor,
+    openUsageLimits,    clearUsageLimitsFor,
     needsLoadBalancing,
     loadBalancing,
     refreshBeforeSend,
@@ -4774,11 +4762,6 @@ export default function ChatView(props: ChatViewProps) {
                                   usageLimitsOffered && usageLimitsKey !== null
                                     ? openUsageLimits
                                     : undefined
-                                }
-                                onContextUsageCommand={
-                                  composerHasNonPromptContent
-                                    ? undefined
-                                    : chatViewFork.openContextUsageStable
                                 }
                                 availableEnvironments={logicalProjectEnvironments}
                                 {...(isServerThread
