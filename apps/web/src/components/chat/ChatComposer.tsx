@@ -369,7 +369,7 @@ import {
   resolveContextWindowModelDisplayName,
   shouldReserveContextWindowMeter,
 } from "./ContextWindowMeter.logic.fork";
-import { handleSlashCommandFork, getChatComposerFork } from "./ChatComposer.fork";
+import { handleSlashCommandFork } from "./ChatComposer.fork";
 import {
   providerSkillHasFile,
   providerSkillInstructions,
@@ -922,7 +922,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canMoveEditingQueuedMessageToStash,
     onMoveEditingQueuedMessageToStash,
   } = props;
-  const chatComposerFork = getChatComposerFork(props);
   const activeContextWindow = deriveLatestContextWindowSnapshot(
     contextWindowEntries,
     contextWindowLiveUsage,
@@ -1692,7 +1691,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     freshSessionAvailable: props.onFreshSession !== undefined,
     compactSlashCommandAvailable,
     slashCommandAtPromptStart,
-    contextUsageCommandAvailable: chatComposerFork.contextUsageCommandAvailable,
     selectedProvider,
     selectedProviderSkills:
       composerTrigger &&
@@ -2893,7 +2891,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         snapshot,
         applyPromptReplacement,
         setComposerHighlightedItemId: clearComposerHighlight,
-        onContextUsageCommand: chatComposerFork.onContextUsageCommand,
       });
       return;
     }

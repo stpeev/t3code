@@ -140,7 +140,7 @@ import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Option from "effect/Option";
-import { useChatViewFork, getWorktreeMissingFork } from "./ChatView.fork";
+import { getWorktreeMissingFork } from "./ChatView.fork";
 import * as Schema from "effect/Schema";
 import {
   canResumeThread,
@@ -3287,16 +3287,6 @@ export default function ChatView(props: ChatViewProps) {
   };
   const toggleKeepFullHistoryStable = useStableCallback(toggleKeepFullHistory);
   const armFreshSessionStable = useStableCallback(() => armFreshSession(routeThreadKey));
-  const chatViewFork = useChatViewFork({
-    routeThreadKey,
-    activeContextWindow,
-    serverProjection,
-    selectedProvider,
-    manualCompactionProviderAvailable,
-    compactDisabled,
-    compactDisabledReason,
-    composerRef,
-  });
   const handleRestoreThreadBranch = () => {
     if (!canWriteSourceControl) return;
     if (gitStatusQuery.data?.hasWorkingTreeChanges) {
@@ -3408,9 +3398,7 @@ export default function ChatView(props: ChatViewProps) {
       deriveProviderExtensionStatuses(serverProjection),
     );
     const extensionStatusItems = extensionStatusBanner === null ? [] : [extensionStatusBanner];
-    const requestedItems = [usageLimitsBanner, chatViewFork.contextUsageBanner].filter(
-      (item) => item !== null,
-    );
+    const requestedItems = [usageLimitsBanner].filter((item) => item !== null);
     const projectCloneItems = projectCloneBannerItem === null ? [] : [projectCloneBannerItem];
     // An approval's feedback goes to that approval; the armed session waits for the next message.
     const freshSessionItems =
@@ -3867,7 +3855,6 @@ export default function ChatView(props: ChatViewProps) {
     usageLimitsKey,
     usageLimitsOffered,
     openUsageLimits,
-    openContextUsage: chatViewFork.openContextUsage,
     clearUsageLimitsFor,
     needsLoadBalancing,
     loadBalancing,
@@ -4804,11 +4791,6 @@ export default function ChatView(props: ChatViewProps) {
                                     ? openUsageLimits
                                     : undefined
                                 }
-                                onContextUsageCommand={
-                                  composerHasNonPromptContent
-                                    ? undefined
-                                    : chatViewFork.openContextUsageStable
-                                }
                                 environmentUnavailable={activeEnvironmentUnavailableState}
                                 activePendingApproval={activePendingApproval}
                                 pendingApprovals={pendingApprovals}
@@ -4899,6 +4881,28 @@ export default function ChatView(props: ChatViewProps) {
                                   queuedRunEdit.canMoveEditToStash
                                 }
                                 onMoveEditingQueuedMessageToStash={queuedRunEdit.removeEditedRun}
+                                availableEnvironments={logicalProjectEnvironments}
+                                {...(isServerThread
+                                  ? {}
+                                  : {
+                                      trailing: (
+                                        <ComposerContextPermissions
+                                          environmentId={environmentId}
+                                          runtimeMode={runtimeMode}
+                                          supportedRuntimeModes={draftSupportedRuntimeModes(
+                                            activeProviderStatus?.supportedRuntimeModes,
+                                            multipleModelSelections,
+                                            providerStatuses,
+                                          )}
+                                          instanceId={draftRuntimeModeLimitsInstance(
+                                            activeProviderStatus?.instanceId,
+                                            multipleModelSelections,
+                                          )}
+                                          cwd={gitCwd}
+                                          onRuntimeModeChange={handleRuntimeModeChangeStable}
+                                        />
+                                      ),
+                                    })}
                               />
                             )}
                           </div>
