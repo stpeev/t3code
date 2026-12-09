@@ -1,7 +1,13 @@
-import { isListedThreadLineage, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import {
+  isListedThreadLineage,
+  SIDEBAR_ENVIRONMENT_ALL_KEYBINDING_COMMAND,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import type { AttentionHighlight } from "@t3tools/contracts/settings";
 import { threadKey as threadEntityKey } from "@t3tools/client-runtime/state/entities";
 import { isShownUnderParent, movedThreadCopyKeys } from "@t3tools/client-runtime/state/threads";
+import { sidebarEnvironmentIndexFromCommand } from "../keybindings";
 import type { SidebarThreadSummary } from "../types";
 
 /** A sweep cannot read on a 9px dot, so "slide" falls back to the soft pulse there. */
@@ -107,4 +113,36 @@ export function resolveSidebarEnvironmentScopeToggle(input: {
     ? effective.filter((id) => id !== input.target)
     : [...effective, input.target];
   return next.length === input.allIds.length ? [] : next;
+}
+
+/**
+ * The environment commands the sidebar claims. A keydown listener that filters by the commands
+ * it handles must list these, or the chords resolve to nothing.
+ */
+export function isSidebarEnvironmentShortcutCommand(command: string | null): boolean {
+  return (
+    command === SIDEBAR_ENVIRONMENT_ALL_KEYBINDING_COMMAND ||
+    (command !== null && sidebarEnvironmentIndexFromCommand(command) !== null)
+  );
+}
+
+/**
+ * The scope an environment shortcut asks for: All shows everything, an index solos that
+ * environment. Null when the command is not an environment shortcut, or names no environment.
+ */
+export function resolveSidebarEnvironmentShortcut(input: {
+  readonly command: string | null;
+  readonly environmentIds: ReadonlyArray<EnvironmentId>;
+  readonly scopedIds: ReadonlyArray<EnvironmentId>;
+}): EnvironmentId[] | null {
+  if (input.command === SIDEBAR_ENVIRONMENT_ALL_KEYBINDING_COMMAND) return [];
+  const index = input.command === null ? null : sidebarEnvironmentIndexFromCommand(input.command);
+  const target = index === null ? undefined : input.environmentIds[index];
+  if (target === undefined) return null;
+  return resolveSidebarEnvironmentScopeToggle({
+    scopedIds: input.scopedIds,
+    allIds: input.environmentIds,
+    target,
+    additive: false,
+  });
 }
