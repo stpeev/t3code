@@ -74,7 +74,6 @@ import {
 import {
   AuthOrchestrationOperateScope,
   type ContextMenuSource,
-  SIDEBAR_ENVIRONMENT_ALL_KEYBINDING_COMMAND,
   type ScopedThreadRef,
   type ThreadGroup,
   type ThreadId,
@@ -85,6 +84,7 @@ import {
   memo,
   useEffect,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
@@ -104,7 +104,6 @@ import { isElectron } from "../env";
 import {
   resolveShortcutCommand,
   shortcutLabelForCommand,
-  sidebarEnvironmentIndexFromCommand,
   threadJumpCommandForIndex,
   threadJumpIndexFromCommand,
   threadTraversalDirectionFromCommand,
@@ -117,6 +116,7 @@ import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
 import {
   buildProjectGroups,
+  groupIconFallbacks,
   memberIconFallbacks,
   pickableProjectGroups,
   selectProjectGroupingSettings,
@@ -141,7 +141,13 @@ import {
 } from "../hooks/useThreadActions";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
+import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
+import { ProjectFavicon } from "./ProjectFavicon";
+import { ProjectEnvironmentBadge } from "./ProjectEnvironmentBadge";
+import { ProjectRowActions } from "./ProjectComboboxRow";
+import { isProjectPinShortcut, ProjectPinButton } from "./ProjectPinButton";
+import { Button } from "./ui/button";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance, registerSnoozeAndAdvance } from "../settleAndAdvance";
@@ -237,11 +243,14 @@ import {
   useThreadJumpHintsVisible,
   type SidebarListItem,
   type SidebarSection,
+  ADD_PROJECT_SCOPE_ITEM_VALUE,
+  filterSidebarProjectScopeItems,
   reduceSidebarProjectScopeMenuState,
 } from "./Sidebar.logic";
 import {
+  isSidebarEnvironmentShortcutCommand,
   resolveSidebarEnvironmentScopeIds,
-  resolveSidebarEnvironmentScopeToggle,
+  resolveSidebarEnvironmentShortcut,
   resolveSidebarRowThreadId,
 } from "./Sidebar.logic.fork";
 import { SidebarEnvironmentToggleGroup } from "./sidebar/SidebarEnvironmentToggleGroup.fork";
@@ -921,6 +930,7 @@ function isOptimisticDropReleased(input: {
 
 // Build maps in a hook so the compiler can prove they are frozen and cache them.
 function useSidebarLookups() {
+  const gt = useGT();
   const projects = useProjects();
   const environments = useEnvironmentIdentities();
   const serverConfigs = useServerConfigs();
@@ -959,6 +969,17 @@ function useSidebarLookups() {
       });
     }),
   );
+  const projectGroupByScopeKey = new Map(
+    projectGroups.map((project) => [project.projectKey, project] as const),
+  );
+  const projectScopeItems = [
+    { value: ADD_PROJECT_SCOPE_ITEM_VALUE, label: gt`Add project` },
+    { value: "all", label: gt`All projects` },
+    ...pickableProjectGroups(projectGroups).map((project) => ({
+      value: project.projectKey,
+      label: project.displayName,
+    })),
+  ];
   return {
     projects,
     serverConfigs,
@@ -968,7 +989,9 @@ function useSidebarLookups() {
     providerEntriesByEnvironment,
     projectByKey,
     projectDisplayNameByKey,
+    projectGroupByScopeKey,
     projectIconFallbacksByKey,
+    projectScopeItems,
   };
 }
 
@@ -1028,7 +1051,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     providerEntriesByEnvironment,
     projectByKey,
     projectDisplayNameByKey,
+    projectGroupByScopeKey,
     projectIconFallbacksByKey,
+    projectScopeItems: lookupProjectScopeItems,
   } = useSidebarLookups();
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
@@ -1140,6 +1165,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     { open: false, query: "" },
   );
   const projectScopeFilter = useComboboxFilter();
+  // Safari may click after Ctrl+click opens settings; suppress that selection until the picker reopens.
+  const suppressNextScopeChangeRef = useRef(false);
+  const highlightedProjectScopeKeyRef = useRef<string | null>(null);
   const allProjectSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
   const allProjectConfigsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);
   // Hold dropped rows until server placement is confirmed; block another pickup from replacing the hold.
@@ -1298,6 +1326,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
   const projectScopeKey = projectScopeKeys.length === 0 ? null : projectScopeKeys.join("\n");
+  // Pinning from a row keeps rows in place while the menu is open.
+  const projectScopeItems = useOrderWhileOpen(
+    lookupProjectScopeItems,
+    (item) => item.value,
+    projectScopeMenuState.open,
+  );
+  const selectedProjectScopeItem =
+    projectScopeKeys.length > 1
+      ? null
+      : (projectScopeItems.find((item) => item.value === (projectScopeKeys[0] ?? "all")) ??
+        projectScopeItems.find((item) => item.value === "all")!);
+  const filteredProjectScopeItems = filterSidebarProjectScopeItems({
+    items: projectScopeItems,
+    query: projectScopeMenuState.query,
+    matches: (item, query) =>
+      projectScopeFilter.contains(item, query, (candidate) => candidate.label),
+  });
   // A reveal of a thread the environment filter hides switches the filter to that
   // environment; otherwise the chosen environment scope stands.
   const environmentScopeKeys =
@@ -1411,7 +1456,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       });
     },
   );
-  const { canPinProjectGroup: canPinProject, setProjectGroupPinned } = useProjectPin();
+  const {
+    canPinProjectGroup: canPinProject,
+    setProjectGroupPinned,
+    toggleProjectGroupPin,
+  } = useProjectPin();
+  const handleProjectSettings = useStableCallback(
+    (
+      event: ReactMouseEvent<HTMLElement> | ReactKeyboardEvent<HTMLInputElement>,
+      projectGroup: SidebarProjectSnapshot,
+    ) => {
+      event.preventDefault();
+      event.stopPropagation();
+      suppressNextScopeChangeRef.current = true;
+      dispatchProjectScopeMenu({ type: "project-settings-opened" });
+      openProjectSettings(projectGroup);
+    },
+  );
   const startThreadInProjectFolder = useStableCallback((group: SidebarProjectSnapshot) => {
     if (isMobile) setOpenMobile(false);
     const [entry] = buildSidebarProjectPickerEntries({
@@ -3533,7 +3594,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         matchCommand: (candidate) =>
           capture
             ? threadTraversalDirectionFromCommand(candidate) !== null
-            : threadJumpIndexFromCommand(candidate) !== null,
+            : threadJumpIndexFromCommand(candidate) !== null ||
+              isSidebarEnvironmentShortcutCommand(candidate),
         readContext: () => threadShortcutContext(routeThreadRef),
       });
       const navigateToRowKey = (targetRowKey: string | null) => {
@@ -3552,7 +3614,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       // bubble phase, because focused widgets (the SSH host suggestions) claim them.
       const traversalDirection = capture ? threadTraversalDirectionFromCommand(command) : null;
       const jumpIndex = capture ? null : threadJumpIndexFromCommand(command ?? "");
-      if (traversalDirection === null && jumpIndex === null) return;
+      // Environment shortcuts wait for the bubble phase, as jumps do.
+      const environmentScope =
+        capture || command === null || !isSidebarEnvironmentShortcutCommand(command)
+          ? null
+          : resolveSidebarEnvironmentShortcut({
+              command,
+              environmentIds: environments.map((environment) => environment.environmentId),
+              scopedIds: environmentScopeKeys,
+            });
+      if (traversalDirection === null && jumpIndex === null && environmentScope === null) return;
       if (blockConfirmationShortcut(event)) return;
       if (traversalDirection !== null) {
         navigateToRowKey(
@@ -3564,26 +3635,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         return;
       }
-      if (command === SIDEBAR_ENVIRONMENT_ALL_KEYBINDING_COMMAND) {
+      if (environmentScope !== null) {
         event.preventDefault();
         event.stopPropagation();
-        setEnvironmentScopeIds([]);
-        return;
-      }
-      const environmentIndex = sidebarEnvironmentIndexFromCommand(command ?? "");
-      if (environmentIndex !== null) {
-        const environment = environments[environmentIndex];
-        if (environment === undefined) return;
-        event.preventDefault();
-        event.stopPropagation();
-        setEnvironmentScopeIds(
-          resolveSidebarEnvironmentScopeToggle({
-            scopedIds: environmentScopeKeys,
-            allIds: environments.map((candidate) => candidate.environmentId),
-            target: environment.environmentId,
-            additive: false,
-          }),
-        );
+        setEnvironmentScopeIds(environmentScope);
         return;
       }
       if (jumpIndex === null) return;

@@ -3,11 +3,21 @@ import { describe, expect, it } from "vite-plus/test";
 import { sidebarFolderExpansionKeys } from "./Sidebar.logic";
 import {
   filterSidebarV2VisibleThreads,
+  isSidebarEnvironmentShortcutCommand,
   resolveSidebarEnvironmentScopeIds,
   resolveSidebarEnvironmentScopeToggle,
+  resolveSidebarEnvironmentShortcut,
 } from "./Sidebar.logic.fork";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  SIDEBAR_ENVIRONMENT_ALL_KEYBINDING_COMMAND,
+  SIDEBAR_ENVIRONMENT_KEYBINDING_COMMANDS,
+  ThreadId,
+} from "@t3tools/contracts";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import { resolveShortcutCommand } from "../keybindings";
 import { makeThreadFixture } from "../test-fixtures";
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
 
@@ -276,6 +286,83 @@ describe("resolveSidebarEnvironmentScopeToggle", () => {
         additive: true,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("sidebar environment shortcuts", () => {
+  const local = EnvironmentId.make("environment-local");
+  const vps = EnvironmentId.make("environment-vps");
+  const cloud = EnvironmentId.make("environment-cloud");
+  const all = [local, vps, cloud];
+  const commandForIndex = (index: number) => ({
+    key: String(index),
+    metaKey: true,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: true,
+  });
+
+  it("claims every environment command and no other", () => {
+    expect(
+      SIDEBAR_ENVIRONMENT_KEYBINDING_COMMANDS.filter(isSidebarEnvironmentShortcutCommand),
+    ).toEqual([...SIDEBAR_ENVIRONMENT_KEYBINDING_COMMANDS]);
+    expect(isSidebarEnvironmentShortcutCommand(SIDEBAR_ENVIRONMENT_ALL_KEYBINDING_COMMAND)).toBe(
+      true,
+    );
+    for (const other of ["thread.jump.1", "thread.next", "sidebar.environment.10", ""]) {
+      expect(isSidebarEnvironmentShortcutCommand(other)).toBe(false);
+    }
+    expect(isSidebarEnvironmentShortcutCommand(null)).toBe(false);
+  });
+
+  // A listener that filters keydowns by the commands it handles must resolve these, or the
+  // tooltip's chords reach a handler that never sees them.
+  it("resolves the default chords through such a filter", () => {
+    const resolve = (index: number) =>
+      resolveShortcutCommand(commandForIndex(index), DEFAULT_RESOLVED_KEYBINDINGS, {
+        platform: "MacIntel",
+        matchCommand: isSidebarEnvironmentShortcutCommand,
+        context: { terminalFocus: false },
+      });
+    expect(resolve(3)).toBe("sidebar.environment.3");
+    expect(resolve(0)).toBe("sidebar.environment.all");
+  });
+
+  it("solo-scopes the indexed environment and shows all for All", () => {
+    expect(
+      resolveSidebarEnvironmentShortcut({
+        command: "sidebar.environment.2",
+        environmentIds: all,
+        scopedIds: [],
+      }),
+    ).toEqual([vps]);
+    expect(
+      resolveSidebarEnvironmentShortcut({
+        command: "sidebar.environment.all",
+        environmentIds: all,
+        scopedIds: [vps],
+      }),
+    ).toEqual([]);
+  });
+
+  it("ignores other commands and an index past the catalog", () => {
+    expect(
+      resolveSidebarEnvironmentShortcut({
+        command: "thread.jump.1",
+        environmentIds: all,
+        scopedIds: [],
+      }),
+    ).toBeNull();
+    expect(
+      resolveSidebarEnvironmentShortcut({
+        command: "sidebar.environment.9",
+        environmentIds: all,
+        scopedIds: [],
+      }),
+    ).toBeNull();
+    expect(
+      resolveSidebarEnvironmentShortcut({ command: null, environmentIds: all, scopedIds: [] }),
+    ).toBeNull();
   });
 });
 
