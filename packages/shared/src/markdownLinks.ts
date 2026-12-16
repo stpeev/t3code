@@ -551,7 +551,10 @@ export function literalFileLinkLabel(
       label += child.value;
       continue;
     }
-    if (child.type !== "inlineMath" && !(child.type === "element" && child.tagName === "svg")) {
+    // `inlineMath` is added by mdast-util-math's augmentation, which only programs that enable
+    // math load. Compare as a string so every consumer of this package type-checks.
+    const isInlineMath = (child as { readonly type: string }).type === "inlineMath";
+    if (!isInlineMath && !(child.type === "element" && child.tagName === "svg")) {
       return null;
     }
     const start = child.position?.start.offset;

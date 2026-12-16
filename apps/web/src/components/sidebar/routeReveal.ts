@@ -143,7 +143,7 @@ export function resolveSidebarRouteReveal<T extends RevealableThread>(input: {
     delegatedUnderParent,
     findThread,
   } = input;
-  const pendingKey = pendingSidebarRouteReveal(reveal, routeKey);
+  const pendingKey = pendingSidebarRouteReveal(reveal, routeKey, input.routeKeyInPlace);
   // Search results replace the thread list; the reveal waits for it to return.
   const thread = pendingKey === null || isSearching ? undefined : findThread(pendingKey);
   const widensScope =
