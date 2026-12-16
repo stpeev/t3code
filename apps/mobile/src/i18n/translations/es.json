@@ -4516,6 +4516,10 @@
   "ee478f4526b4ca8f": "Hilo",
   "e059497cb4d3306a": ["Hilo en ", ["machine"]],
   "921d084f1108785b": "Máquina",
+  "4069c89c8ac5070d": "Show how full this thread's context window is",
+  "19b58960375d4ed7": "Last request",
+  "d909e6fa48a76946": "Last turn",
+  "7f2b13fc89bb3425": ["Last turn (#", ["turn"], ")"],
   "c3190af064a382a4": "Detenido por el usuario",
   "0d152217ba893473": "Detenido por el proveedor",
   "85d9772349b69d25": "Conectando",
@@ -4821,6 +4825,9 @@
   "c3ebf54d06929c29": [["label"], " desactivado"],
   "b1b6544a2908aef6": "Incidencias",
   "883cb1fd1467ce6f": "Uso",
+  "c2254d7eddf469ff": "Name a pipeline: /pipeline <id> <task>",
+  "dd5df3cf7c6c2c81": ["There is no pipeline \"", ["id"], "\" in pipelines.json."],
+  "97cca0fe76bf0213": ["Add the task after the pipeline: /pipeline ", ["id"], " '<task>'"],
   "a4656c0da1840e7b": [
     "Usar ",
     ["names"],
@@ -7151,6 +7158,7 @@
   "f6ee86dff72ea9ff": "Proveedor",
   "bbb06b41a032f146": "Subagentes en ejecución",
   "62d0b7045746d0a3": "Hora y estado",
+  "13ad3a7e72d0e655": "Pipeline stage",
   "064952735a6b1186": "Espaciador",
   "671bbeb40c37e051": "Añadir flujos de trabajo dinámicos a la app móvil",
   "2e109cbe2e177777": "Pregunta rápida sobre la barra lateral",
@@ -8086,7 +8094,13 @@
   "82aeb2358dc16045": ["Esperando a ", ["groups"]],
   "1bd9dfcadea4c554": ["Ejecutando ", ["groups"]],
   "5caab9cd43475707": ["Esperándote · ", ["kind"]],
-  "ece450a743ee54dc": ["Esperándote · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Esperándote · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Te necesita",
   "94d9357656f20c22": ["Esperándote · ", ["tasks"]],
   "d0a56145cb89b208": "Esperando a un subagente",
@@ -12422,6 +12436,9 @@
   "9202658afc17a39b": "No se encontraron skills.",
   "4381c94345c4140e": "No hay comandos coincidentes.",
   "3a850760ba5ca0fb": "Sin resultados.",
+  "ebf956b15ffeb4be": "Dismiss context usage",
+  "eac9f8af319d1628": "Context usage",
+  "2f05db04cf099059": "Used",
   "eb14f029220a1981": "Descartar error",
   "faa445c38ffaeb3f": "Descartar aviso de comentarios",
   "916d94493a523a44": "Cancelar la edición del mensaje en cola",
@@ -12779,6 +12796,8 @@
   "3dc87739c7bec663": "No se pudo editar el mensaje",
   "2d70e3b344c65591": "No se pudo mostrar la conversación",
   "3931dd33281646aa": "Iniciando la tarea…",
+  "bfccdcdf27902e5c": "No context usage yet",
+  "de4e130a22f45259": "This thread hasn't reported context usage yet.",
   "1e4799a24780496c": "Copiar enlace del prompt",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
   "a2195e7a986c1341": "Pendiente",
@@ -13116,6 +13135,7 @@
   "c28d4acb59f3bc45": "mensajes en cola para enviar",
   "c222cb94d9e147e5": "regenerando título",
   "2dc9aa6d357cd5bd": "Quitar mensaje en cola",
+  "b3b7e97416cacf3f": "Show context usage",
   "8354df41546ca2a0": [
     [
       "term",
@@ -13651,7 +13671,14 @@
   "9f93cd2411723c4a": "Mantén pulsado un hilo. Elige «Más» → «Añadir al grupo» o, si ya está agrupado, «Más» → «Grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "3842b7c563d94e76": "Mantén pulsado un hilo. En «Más» y luego «Organizar» si aparece, elige «Añadir al grupo» o «Mover al grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " hilo"], "other": [["shown"], " hilos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo"],
+        "other": [["shown"], " hilos"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Muestra los hilos del grupo.",

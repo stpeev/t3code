@@ -4510,6 +4510,10 @@
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread em ", ["machine"]],
   "921d084f1108785b": "Máquina",
+  "4069c89c8ac5070d": "Show how full this thread's context window is",
+  "19b58960375d4ed7": "Last request",
+  "d909e6fa48a76946": "Last turn",
+  "7f2b13fc89bb3425": ["Last turn (#", ["turn"], ")"],
   "c3190af064a382a4": "Parado pelo usuário",
   "0d152217ba893473": "Parado pelo provedor",
   "85d9772349b69d25": "Conectando",
@@ -4815,6 +4819,9 @@
   "c3ebf54d06929c29": [["label"], " desativado"],
   "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Uso",
+  "c2254d7eddf469ff": "Name a pipeline: /pipeline <id> <task>",
+  "dd5df3cf7c6c2c81": ["There is no pipeline \"", ["id"], "\" in pipelines.json."],
+  "97cca0fe76bf0213": ["Add the task after the pipeline: /pipeline ", ["id"], " '<task>'"],
   "a4656c0da1840e7b": [
     "Usar ",
     ["names"],
@@ -7139,6 +7146,7 @@
   "f6ee86dff72ea9ff": "Provedor",
   "bbb06b41a032f146": "Subagentes em execução",
   "62d0b7045746d0a3": "Tempo e status",
+  "13ad3a7e72d0e655": "Pipeline stage",
   "064952735a6b1186": "Espaçador",
   "671bbeb40c37e051": "Adicionar fluxos de trabalho dinâmicos ao app móvel",
   "2e109cbe2e177777": "Pergunta rápida sobre a barra lateral",
@@ -8086,7 +8094,13 @@
   "82aeb2358dc16045": ["Aguardando ", ["groups"]],
   "1bd9dfcadea4c554": ["Executando ", ["groups"]],
   "5caab9cd43475707": ["Aguardando você · ", ["kind"]],
-  "ece450a743ee54dc": ["Aguardando você · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Aguardando você · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Precisa de você",
   "94d9357656f20c22": ["Aguardando você · ", ["tasks"]],
   "d0a56145cb89b208": "Aguardando um subagente",
@@ -12405,6 +12419,9 @@
   "9202658afc17a39b": "Nenhuma skill encontrada.",
   "4381c94345c4140e": "Nenhum comando correspondente.",
   "3a850760ba5ca0fb": "Nenhum resultado.",
+  "ebf956b15ffeb4be": "Dismiss context usage",
+  "eac9f8af319d1628": "Context usage",
+  "2f05db04cf099059": "Used",
   "eb14f029220a1981": "Dispensar erro",
   "faa445c38ffaeb3f": "Dispensar aviso de feedback",
   "916d94493a523a44": "Cancelar a edição da mensagem na fila",
@@ -12774,6 +12791,8 @@
   "3dc87739c7bec663": "Não foi possível editar a mensagem",
   "2d70e3b344c65591": "Não foi possível exibir a conversa",
   "3931dd33281646aa": "Iniciando a tarefa…",
+  "bfccdcdf27902e5c": "No context usage yet",
+  "de4e130a22f45259": "This thread hasn't reported context usage yet.",
   "1e4799a24780496c": "Copiar link do prompt",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
   "a2195e7a986c1341": "Pendente",
@@ -13109,6 +13128,7 @@
   "c28d4acb59f3bc45": "mensagens na fila para envio",
   "c222cb94d9e147e5": "regenerando título",
   "2dc9aa6d357cd5bd": "Remover mensagem da fila",
+  "b3b7e97416cacf3f": "Show context usage",
   "8354df41546ca2a0": [
     [
       "term",
@@ -13643,7 +13663,14 @@
   "9f93cd2411723c4a": "Toque e segure uma thread. Escolha “Mais” → “Adicionar ao grupo” ou, se já estiver em um grupo, “Mais” → “Grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "3842b7c563d94e76": "Toque e segure uma thread. Em “Mais” e depois “Organizar”, se aparecer, escolha “Adicionar ao grupo” ou “Mover para o grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " thread"], "other": [["shown"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Mostra as threads do grupo.",

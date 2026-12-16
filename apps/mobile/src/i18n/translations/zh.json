@@ -4254,6 +4254,10 @@
   "ee478f4526b4ca8f": "会话",
   "e059497cb4d3306a": [["machine"], " 上的会话"],
   "921d084f1108785b": "机器",
+  "4069c89c8ac5070d": "Show how full this thread's context window is",
+  "19b58960375d4ed7": "Last request",
+  "d909e6fa48a76946": "Last turn",
+  "7f2b13fc89bb3425": ["Last turn (#", ["turn"], ")"],
   "c3190af064a382a4": "已被用户停止",
   "0d152217ba893473": "已被提供方停止",
   "85d9772349b69d25": "正在连接",
@@ -4500,6 +4504,9 @@
   "c3ebf54d06929c29": [["label"], " 关闭"],
   "b1b6544a2908aef6": "问题",
   "883cb1fd1467ce6f": "用量",
+  "c2254d7eddf469ff": "Name a pipeline: /pipeline <id> <task>",
+  "dd5df3cf7c6c2c81": ["There is no pipeline \"", ["id"], "\" in pipelines.json."],
+  "97cca0fe76bf0213": ["Add the task after the pipeline: /pipeline ", ["id"], " '<task>'"],
   "a4656c0da1840e7b": [
     "使用 ",
     ["names"],
@@ -6529,6 +6536,7 @@
   "f6ee86dff72ea9ff": "提供方",
   "bbb06b41a032f146": "运行中的子智能体",
   "62d0b7045746d0a3": "时间和状态",
+  "13ad3a7e72d0e655": "Pipeline stage",
   "064952735a6b1186": "间隔",
   "671bbeb40c37e051": "为移动端添加动态工作流",
   "2e109cbe2e177777": "关于侧边栏的简短问题",
@@ -7329,7 +7337,13 @@
   "82aeb2358dc16045": ["正在等待 ", ["groups"]],
   "1bd9dfcadea4c554": ["正在运行 ", ["groups"]],
   "5caab9cd43475707": ["等待你操作 · ", ["kind"]],
-  "ece450a743ee54dc": ["等待你操作 · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "等待你操作 · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "需要你",
   "94d9357656f20c22": ["等待你操作 · ", ["tasks"]],
   "d0a56145cb89b208": "正在等待子智能体",
@@ -11376,6 +11390,9 @@
   "9202658afc17a39b": "未找到技能。",
   "4381c94345c4140e": "没有匹配的命令。",
   "3a850760ba5ca0fb": "无结果。",
+  "ebf956b15ffeb4be": "Dismiss context usage",
+  "eac9f8af319d1628": "Context usage",
+  "2f05db04cf099059": "Used",
   "eb14f029220a1981": "关闭错误",
   "faa445c38ffaeb3f": "关闭反馈提示",
   "916d94493a523a44": "取消编辑排队消息",
@@ -11725,6 +11742,8 @@
   "3dc87739c7bec663": "无法编辑消息",
   "2d70e3b344c65591": "无法显示对话",
   "3931dd33281646aa": "正在启动任务…",
+  "bfccdcdf27902e5c": "No context usage yet",
+  "de4e130a22f45259": "This thread hasn't reported context usage yet.",
   "1e4799a24780496c": "复制提示词链接",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
   "a2195e7a986c1341": "待发送",
@@ -12042,6 +12061,7 @@
   "c28d4acb59f3bc45": "有待发送的排队消息",
   "c222cb94d9e147e5": "正在重新生成标题",
   "2dc9aa6d357cd5bd": "移除排队消息",
+  "b3b7e97416cacf3f": "Show context usage",
   "8354df41546ca2a0": [
     [
       "term",
@@ -12523,14 +12543,30 @@
   "78b96e6088c4cb45": "从分组中移除",
   "e94e473de6830d10": "分组",
   "a65290b28738cfdc": "无法更新分组",
-  "fd27cb192580730f": [["count", "plural", { "other": [["count"], " 个会话无法更新"] }]],
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个会话无法更新"]
+      }
+    ]
+  ],
   "c2cb29128044e0d2": "新建分组",
   "2cec26b48868bb17": "创建",
   "24f4b84c739c460f": ["要取消分组「", ["name"], "」吗？"],
   "3399ff8d8652ca56": "会话会留在当前列表中。",
   "9f93cd2411723c4a": "长按会话，选择“更多”→“添加到分组”。已分组的会话请选择“更多”→“分组”。分叉和智能体发起的会话会自动加入分组。子智能体保持独立。",
   "3842b7c563d94e76": "长按会话，打开“更多”，如有“整理”子菜单，请将其打开。选择“添加到分组”或“移到分组”。分叉和智能体发起的会话会自动加入分组。子智能体保持独立。",
-  "47cd1f3aafc890ef": [["count", "plural", { "other": [["shown"], " 个会话"] }]],
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["shown"], " 个会话"]
+      }
+    ]
+  ],
   "5ca008b1629ffacb": ["PR：", ["count"]],
   "3e9a8eef15d24479": "显示分组中的会话。",
   "5de57696f3ecc2e5": "隐藏分组中的会话。",
@@ -13093,8 +13129,24 @@
   "025dcc42eb22e58a": "在你的最后一条消息处打开线程",
   "3b2d9ef9d4799c03": "打开线程",
   "a4b4399b75cd2179": "将你最后发送的消息显示在顶部、回复显示在其下方，而不是跳到末尾。",
-  "d181b3bad4079daa": [["count", "plural", { "other": ["已撰写 ", ["count"], " 份 T3 反馈"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"] }]],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已撰写 ", ["count"], " 份 T3 反馈"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"]
+      }
+    ]
+  ],
   "99d5c1ebf7b55fa5": [
     [
       "status",
@@ -13109,8 +13161,24 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [["count", "plural", { "other": ["已搜索 T3 工具 ", ["count"], " 次"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "other": ["尝试搜索 T3 工具 ", ["count"], " 次"] }]],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已搜索 T3 工具 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试搜索 T3 工具 ", ["count"], " 次"]
+      }
+    ]
+  ],
   "0bbbf11cb77ddc50": [
     [
       "status",
