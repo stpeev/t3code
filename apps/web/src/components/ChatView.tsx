@@ -3276,6 +3276,11 @@ export default function ChatView(props: ChatViewProps) {
     activePendingApproval === null && pendingUserInputs.length === 0 && !queuedRunEdit.isEditing;
   const freshSessionCommandAvailable = freshSessionAvailable && canRunThreadCommand;
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
+  const composerDraftForCommands = useComposerDraftStore((store) =>
+    store.getComposerDraft(composerDraftTarget),
+  );
+  // A queued-message edit, question answer, dictation, or attachment owns the composer.
+  const composerHasNonPromptContent = composerDraftHasNonPromptContent(composerDraftForCommands);
   const composerSendHeld = useComposerSendHeld(composerDraftTargetKey);
   const cancelHeldSendStable = useStableCallback(() => {
     cancelHeldComposerSend(composerDraftTargetKey);
@@ -4242,6 +4247,8 @@ export default function ChatView(props: ChatViewProps) {
       threadRef={activeThreadRef}
       serverThreadRef={routeKind === "server" ? routeThreadRef : null}
       environmentId={activeThread.environmentId}
+      projectId={activeThread?.projectId ?? null}
+      worktreePath={activeThreadWorktreePath}
       visible={rightPanelOpen}
       composerDraftTarget={composerDraftTarget}
       keybindings={keybindings}
@@ -4250,6 +4257,7 @@ export default function ChatView(props: ChatViewProps) {
       filesHead={filesHead}
       getShortcutContext={getShortcutContextStable}
       onSendAnnotation={sendPreviewAnnotationStable}
+      onSendComposer={sendComposerStable}
       onCloseSurface={closeRightPanelSurface}
       sideChatParentPanel={sideChatParentPanel}
       onBackToSubagents={subagentsSurfaceAvailable ? addSubagentsSurfaceStable : undefined}
@@ -4729,6 +4737,7 @@ export default function ChatView(props: ChatViewProps) {
                                 draftId={draftId}
                                 activeThreadId={activeThreadId}
                                 activeThread={activeThread}
+                                activeThreadShell={activeThreadShell}
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 readPromptHistory={readPromptHistoryStable}
                                 forceExpandedOnMobile={
@@ -4787,7 +4796,9 @@ export default function ChatView(props: ChatViewProps) {
                                   freshSessionCommandAvailable ? armFreshSessionStable : undefined
                                 }
                                 onUsageLimitsCommand={
-                                  usageLimitsOffered && usageLimitsKey !== null
+                                  usageLimitsOffered &&
+                                  usageLimitsKey !== null &&
+                                  !composerHasNonPromptContent
                                     ? openUsageLimits
                                     : undefined
                                 }
@@ -4796,8 +4807,15 @@ export default function ChatView(props: ChatViewProps) {
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
                                 pendingUserInputs={pendingUserInputs}
+                                activePendingProgress={activePendingProgress}
+                                activePendingResolvedAnswers={activePendingResolvedAnswers}
                                 activePendingIsResponding={activePendingIsResponding}
+                                activePendingDraftAnswers={activePendingDraftAnswers}
+                                activePendingQuestionIndex={activePendingQuestionIndex}
                                 respondingRequestIds={respondingRequestIds}
+                                threadSyncPhase={
+                                  activeEnvironmentUnavailable ? null : threadSyncPhase
+                                }
                                 runtimeMode={runtimeMode}
                                 defaultRuntimeMode={defaultRuntimeMode}
                                 lockedProvider={modelPickerLockedProvider}
@@ -4809,6 +4827,9 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadModelSelection={composerThreadModelSelection}
                                 activeProjectId={activeProject?.id ?? null}
                                 projectName={activeProject?.title}
+                                contextWindowEntries={serverConversationRows}
+                                contextWindowLiveUsage={activeThreadLiveTokenUsage}
+                                contextWindowProviderThread={activeProviderThread}
                                 compactThreadUnavailable={compactThreadUnavailable}
                                 compactDisabled={compactDisabled}
                                 resolvedTheme={resolvedTheme}
@@ -4881,28 +4902,6 @@ export default function ChatView(props: ChatViewProps) {
                                   queuedRunEdit.canMoveEditToStash
                                 }
                                 onMoveEditingQueuedMessageToStash={queuedRunEdit.removeEditedRun}
-                                availableEnvironments={logicalProjectEnvironments}
-                                {...(isServerThread
-                                  ? {}
-                                  : {
-                                      trailing: (
-                                        <ComposerContextPermissions
-                                          environmentId={environmentId}
-                                          runtimeMode={runtimeMode}
-                                          supportedRuntimeModes={draftSupportedRuntimeModes(
-                                            activeProviderStatus?.supportedRuntimeModes,
-                                            multipleModelSelections,
-                                            providerStatuses,
-                                          )}
-                                          instanceId={draftRuntimeModeLimitsInstance(
-                                            activeProviderStatus?.instanceId,
-                                            multipleModelSelections,
-                                          )}
-                                          cwd={gitCwd}
-                                          onRuntimeModeChange={handleRuntimeModeChangeStable}
-                                        />
-                                      ),
-                                    })}
                               />
                             )}
                           </div>
