@@ -506,9 +506,10 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   });
   const setReady = snapshotWriteLock.withPermit(
     Effect.gen(function* () {
-      const [waiting, active] = yield* Effect.all([
+      const [waiting, active, settled] = yield* Effect.all([
         Ref.get(awaitingCompletion),
         Ref.get(activeSubscription),
+        SubscriptionRef.get(state),
       ]);
       const activeIsCurrent = active !== null && (yield* isCurrentSession(active.session));
       yield* SubscriptionRef.updateSome(state, (current) => {
@@ -525,6 +526,11 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       });
       if (waiting && activeIsCurrent && syncWatchdog?.attemptId !== active.attemptId) {
         yield* armSyncWatchdog(active.session, active.attemptId);
+      }
+      // A disconnect clears the subscription whose session died. Nothing else asks for a new one,
+      // so a reconnect would park the shell in `synchronizing` with rows that never move again.
+      if (!waiting && !activeIsCurrent && settled.status !== "empty") {
+        yield* Queue.offer(reloadRequests, undefined);
       }
     }),
   );
