@@ -79,6 +79,7 @@
     "./media-reference": "./src/mediaReference.ts",
     "./media-source": "./src/mediaSource.ts",
     "./media-actions": "./src/mediaActions.ts",
+    "./context-window": "./src/contextWindow.fork.ts",
     "./errors": "./src/errors/index.ts",
     "./rpc": "./src/rpc/index.ts",
     "./state/resume-thread": "./src/state/resumeThread.ts",

@@ -92,6 +92,7 @@ import {
   useSelectedThreadDetailHistory,
   useSelectedThreadDetailStatus,
 } from "../../state/use-thread-detail";
+import { useThreadRouteScreenFork } from "./ThreadRouteScreen.fork";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { GitActionProgressOverlay } from "./GitActionProgressOverlay";
 import {
@@ -754,6 +755,7 @@ function ThreadRouteContent(
   );
   const selectedThreadDetail = useSelectedQuietThreadStructure()?.projection ?? null;
   const detailHistory = useSelectedThreadDetailHistory();
+  const contextWindow = useThreadRouteScreenFork(selectedThreadDetail);
   const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
   const missingWorkspace = useMissingWorkspace(selectedThread);

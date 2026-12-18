@@ -66,13 +66,9 @@ import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
 } from "@t3tools/client-runtime/providerSkills";
-import {
-  formatComposerModelMention,
-  rankComposerModelMentions,
-} from "@t3tools/client-runtime/composer-model-mentions";
+import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
 import { useAtomRefresh } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import { mSource, msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
@@ -84,7 +80,7 @@ import {
 } from "../../state/queries";
 import { threadOpens } from "../../state/threadOpens";
 import type { ModelOption } from "../../lib/modelOptions";
-import type { MessageResolver } from "../../i18n/messages";
+
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
 import { scoreSlashSkillQuery } from "./composerSlashSkillSearch";
 import { awaitAtomResult, settleAsyncResult } from "@t3tools/client-runtime/state/runtime";
@@ -93,6 +89,19 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { startComposerDraftOperation } from "../../state/composerDraftOperations";
+import { msg, useMessages } from "gt-react-native";
+import {
+  CONTEXT_USAGE_COMMAND,
+  buildComposerModelItems,
+  buildComposerSlashCommandItems,
+} from "./use-composer-command-menu.fork";
+
+export {
+  CONTEXT_USAGE_COMMAND,
+  buildComposerModelItems,
+  buildComposerSlashCommandItems,
+  isContextUsageCommand,
+} from "./use-composer-command-menu.fork";
 
 const idleWorkspaceSnapshotRefreshAtom: Atom.Atom<unknown> = Atom.make<void>(undefined).pipe(
   Atom.withLabel("mobile:provider-workspace-snapshot-refresh:idle"),
@@ -133,152 +142,6 @@ const PULL_REQUEST_STATE_LABELS = {
   closed: msg({ context: "pull request state" })`closed`,
   merged: msg({ context: "pull request state" })`merged`,
 } as const;
-
-export function buildComposerSlashCommandItems(
-  input: {
-    readonly query: string;
-    readonly atMessageStart: boolean;
-    readonly hasThread: boolean;
-    readonly hasCompactableConversation?: boolean;
-    readonly offersUsageLimits?: boolean;
-    /** T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live. */
-    readonly offersFreshSession?: boolean;
-    readonly offersFork?: boolean;
-    readonly offersSideChat?: boolean;
-    readonly offersSecret?: boolean;
-    readonly selectedProviderStatus: Pick<ServerProvider, "driver" | "slashCommands"> | null;
-  },
-  resolve: MessageResolver = mSource,
-): ComposerCommandItem[] {
-  const query = input.query.toLowerCase();
-  const nfcQuery = query.normalize("NFC");
-  const items: ComposerCommandItem[] = "model".includes(query)
-    ? [
-        {
-          id: "cmd:model",
-          type: "slash-command",
-          command: "model",
-          label: "/model",
-          description: resolve(msg("Switch model")),
-        },
-      ]
-    : [];
-
-  if (input.offersSecret && "secret".includes(query)) {
-    items.push({
-      id: "cmd:secret",
-      type: "slash-command",
-      command: "secret",
-      label: "/secret",
-      description: resolve(msg("Add a key or password, kept out of chat")),
-    });
-  }
-
-  // Only the model picker and /secret work inside a message.
-  if (!input.atMessageStart) return items;
-  if (input.offersSideChat) {
-    for (const [command, description] of [
-      ["side", resolve(msg("Ask a side question in a new side chat"))],
-      ["btw", resolve(msg("Same as /side"))],
-    ] as const) {
-      if (!command.includes(query)) continue;
-      items.push({
-        id: `cmd:${command}`,
-        type: "slash-command",
-        command,
-        label: `/${command}`,
-        description,
-      });
-    }
-  }
-  if (input.offersFork && "fork".includes(query)) {
-    items.push({
-      id: "cmd:fork",
-      type: "slash-command",
-      command: "fork",
-      label: "/fork",
-      description: resolve(msg("Fork from the last response")),
-    });
-  }
-  if (input.offersFreshSession && "clear".includes(query)) {
-    items.push({
-      id: "cmd:clear",
-      type: "slash-command",
-      command: "clear",
-      label: "/clear",
-      description: resolve(msg("Start a fresh session")),
-    });
-  }
-  for (const command of input.selectedProviderStatus?.slashCommands ?? []) {
-    const name = command.name.toLowerCase();
-    if (!name.includes(query) && !name.normalize("NFC").includes(nfcQuery)) continue;
-    if (name === "fork") continue;
-    if (command.name === "clear" && input.offersFreshSession) continue;
-    if (command.name === "compact" && !input.hasCompactableConversation) continue;
-    if (command.name === USAGE_LIMITS_COMMAND.name && input.offersUsageLimits && !input.hasThread) {
-      continue;
-    }
-    if (
-      !input.hasThread &&
-      input.selectedProviderStatus?.driver === "codex" &&
-      command.name === "feedback"
-    ) {
-      continue;
-    }
-    items.push({
-      id: `pcmd:${command.name}`,
-      type: "provider-slash-command",
-      command,
-      label: `/${command.name}`,
-      description: command.description ?? "",
-    });
-  }
-  return items;
-}
-
-export function buildComposerModelItems(
-  modelOptions: ReadonlyArray<ModelOption>,
-  query: string,
-  providers: ReadonlyArray<ServerProvider>,
-): ComposerCommandItem[] {
-  // The picker retains saved selections even when their provider is no longer usable.
-  const readyProviderIds = new Set(
-    providers
-      .filter(
-        (provider) =>
-          provider.installed &&
-          provider.status === "ready" &&
-          provider.auth.status !== "unauthenticated" &&
-          provider.availability !== "unavailable",
-      )
-      .map((provider) => provider.instanceId),
-  );
-  return rankComposerModelMentions(
-    modelOptions.filter(
-      (option) =>
-        readyProviderIds.has(option.selection.instanceId) &&
-        !option.isUnavailable &&
-        !option.isHidden &&
-        !option.isLegacy,
-    ),
-    query,
-    (option) => ({
-      name: option.label,
-      slug: option.slug,
-      ...(option.subtitle ? { subProvider: option.subtitle } : {}),
-      driverKind: option.providerDriver,
-      providerDisplayName: option.providerLabel,
-    }),
-  ).map((option) => ({
-    id: `model:${option.key}`,
-    type: "model",
-    option,
-    label: option.label,
-    description: option.subtitle
-      ? `${option.providerLabel} · ${option.subtitle}`
-      : option.providerLabel,
-  }));
-}
 
 export function resolveComposerCommandSelection(input: {
   readonly draftMessage: string;
@@ -328,6 +191,7 @@ export function useComposerCommandMenu({
   onForkLatest,
   offersSideChat = false,
   onAddSecret,
+  onContextUsage,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -359,8 +223,10 @@ export function useComposerCommandMenu({
   readonly offersSideChat?: boolean;
   /** `/secret` opens the add-secret sheet, which inserts where the command was typed. */
   readonly onAddSecret?: (target: ComposerDraftInsertion) => void;
+  /** Offers /context-usage on threads; picking it opens the summary and clears the command. */
+  readonly onContextUsage?: () => void;
 }) {
-  const gt = useGT();
+  const offersContextUsage = hasThread && onContextUsage !== undefined;
   const messages = useMessages();
   const [localSelection, setLocalSelection] = useState(() => ({
     ownerKey,
@@ -448,7 +314,7 @@ export function useComposerCommandMenu({
           isDraft: entry.isDraft,
         },
         label: `#${entry.number}`,
-        description: `${entry.isDraft ? gt({ context: "pull request state" })`Draft` : messages(PULL_REQUEST_STATE_LABELS[entry.state])} · ${
+        description: `${entry.isDraft ? messages(msg({ context: "pull request state" })`Draft`) : messages(PULL_REQUEST_STATE_LABELS[entry.state])} · ${
           entry.repository.toLowerCase() === pullRequestRepository?.toLowerCase()
             ? ""
             : `${entry.repository} · `
@@ -470,6 +336,7 @@ export function useComposerCommandMenu({
           offersFreshSession: onFreshSession !== undefined,
           offersSideChat,
           offersSecret: onAddSecret !== undefined,
+          offersContextUsage,
           selectedProviderStatus: selectedProviderStatus
             ? {
                 ...selectedProviderStatus,
@@ -656,7 +523,11 @@ export function useComposerCommandMenu({
         return;
       if (input.instructions === null) {
         Dialog.alert(
-          gt`Couldn't insert skill instructions. Choose a complete, readable local skill file.`,
+          messages(
+            msg(
+              "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
+            ),
+          ),
         );
         return;
       }
@@ -668,7 +539,11 @@ export function useComposerCommandMenu({
       );
       if (!assistantCitationDraftWithinLimit(next.text)) {
         Dialog.alert(
-          gt`These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.`,
+          messages(
+            msg(
+              "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.",
+            ),
+          ),
         );
         return;
       }
@@ -747,8 +622,8 @@ export function useComposerCommandMenu({
       const alreadyAttached = existing.some((entry) => entry.contextId === record.contextId);
       if (!alreadyAttached && existing.length >= COMPOSER_CONTEXT_MAX_RECORDS) {
         Dialog.alert(
-          gt`Too many context items`,
-          gt`Remove some context from the draft and try again.`,
+          messages(msg("Too many context items")),
+          messages(msg("Remove some context from the draft and try again.")),
         );
         return;
       }
@@ -782,8 +657,8 @@ export function useComposerCommandMenu({
       const alreadyAttached = existing.some((entry) => entry.contextId === record.contextId);
       if (!alreadyAttached && existing.length >= COMPOSER_CONTEXT_MAX_RECORDS) {
         Dialog.alert(
-          gt`Too many context items`,
-          gt`Remove some context from the draft and try again.`,
+          messages(msg("Too many context items")),
+          messages(msg("Remove some context from the draft and try again.")),
         );
         return;
       }
@@ -817,8 +692,8 @@ export function useComposerCommandMenu({
         COMPOSER_CONTEXT_MAX_RECORDS
       ) {
         Dialog.alert(
-          gt`Too many context items`,
-          gt`Remove some context from the draft and try again.`,
+          messages(msg("Too many context items")),
+          messages(msg("Remove some context from the draft and try again.")),
         );
         return;
       }
@@ -885,6 +760,18 @@ export function useComposerCommandMenu({
       return;
     }
 
+    if (
+      item.type === "slash-command" &&
+      item.command === CONTEXT_USAGE_COMMAND.name &&
+      onContextUsage
+    ) {
+      const cleared = replaceTextRange(text, active.rangeStart, active.rangeEnd, "");
+      setSelection({ start: cleared.cursor, end: cleared.cursor });
+      onChangeDraftMessage(cleared.text);
+      onContextUsage();
+      return;
+    }
+
     const result = resolveComposerCommandSelection({ draftMessage: text, trigger: active, item });
     setSelection({ start: result.cursor, end: result.cursor });
     onChangeDraftMessage(result.text);
@@ -901,7 +788,7 @@ export function useComposerCommandMenu({
     error:
       trigger?.kind === "pull-request"
         ? pullRequestProjectId === null || pullRequestRepository === null
-          ? gt`Pull requests are unavailable for this project.`
+          ? messages(msg("Pull requests are unavailable for this project."))
           : pullRequestSearch.error
         : null,
     onSelect,
