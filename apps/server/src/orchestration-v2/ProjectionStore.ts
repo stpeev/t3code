@@ -146,6 +146,7 @@ import {
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
 import { cjkSearchPairs, readableSearchText } from "./messageSearchIndex.ts";
+import { logShellActivityRun } from "./shellRuntimeProbe.fork.ts";
 import { PULL_REQUEST_WATCH_CANDIDATE_CONDITION } from "./pullRequestWatch.ts";
 import {
   OPEN_REMOTE_DELEGATED_TASK,
@@ -2536,6 +2537,27 @@ export function threadShellFromProjection(
   const activityRun =
     runs.filter(isActivityRunForShell).toSorted((left, right) => right.ordinal - left.ordinal)[0] ??
     null;
+  logShellActivityRun({
+    threadId: projection.thread.id,
+    threadTitle: projection.thread.title,
+    activityRun:
+      activityRun === null
+        ? null
+        : {
+            id: activityRun.id,
+            status: activityRun.status,
+            requestedAt: activityRun.requestedAt,
+            ordinal: activityRun.ordinal,
+          },
+    activeRun: activeRun === null ? null : { id: activeRun.id, status: activeRun.status },
+    allRuns: runs.map((run) => ({
+      id: run.id,
+      status: run.status,
+      ordinal: run.ordinal,
+      requestedAt: run.requestedAt,
+      completedAt: run.completedAt,
+    })),
+  });
   const liveRunIds = new Set(runs.filter(isActivityRunForShell).map((run) => run.id));
   const runlessWork =
     activityRun === null && isProviderNativeSubagentThread(projection.thread)
