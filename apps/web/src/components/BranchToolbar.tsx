@@ -66,6 +66,7 @@ import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSele
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
+import { BranchToolbarMissingWorktree } from "./BranchToolbarMissingWorktree.fork";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
@@ -152,6 +153,8 @@ interface BranchToolbarProps {
   showGitControls: boolean;
   /** False when the project folder has no branch of its own to pick. Defaults to `showGitControls`. */
   showBranchControls?: boolean;
+  /** The started thread's worktree folder is gone, so recovery replaces the Git controls. */
+  worktreeMissing?: boolean;
   draftId?: DraftId;
   onEnvModeChange: (mode: EnvMode) => void;
   envMode: EnvMode;
@@ -749,6 +752,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   isServerThread,
   showGitControls,
   showBranchControls = showGitControls,
+  worktreeMissing = false,
   draftId,
   onEnvModeChange,
   envMode,
@@ -1008,6 +1012,16 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
+      {worktreeMissing && serverThread?.worktreePath ? (
+        <BranchToolbarMissingWorktree
+          environmentId={environmentId}
+          threadId={threadId}
+          worktreePath={serverThread.worktreePath}
+          branch={serverThread.branch}
+          projectCwd={activeProject.workspaceRoot}
+          hasSession={serverThread.runtime !== null}
+        />
+      ) : null}
       {trailing}
     </ComposerSurface.ContextStrip>
   );
