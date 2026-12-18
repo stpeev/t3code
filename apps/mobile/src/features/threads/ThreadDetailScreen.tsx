@@ -161,7 +161,7 @@ import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspace
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
-import type { ContextWindowSnapshot } from "@t3tools/client-runtime/context-window";
+import type { ContextWindowSnapshot, LastTurnUsage } from "@t3tools/client-runtime/context-window";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
 import type { StatusTone } from "../../components/StatusPill";
 import {
@@ -311,6 +311,7 @@ export interface ThreadDetailScreenProps {
   readonly pendingCreationMessage?: QueuedThreadMessage | null;
   readonly activityRun: ThreadFeedLatestRun | null;
   readonly contextWindow: ContextWindowSnapshot | null;
+  readonly contextWindowLastTurn: LastTurnUsage | null;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
   readonly providerSubagentStatus?: ProviderSubagentStatus | null;
@@ -2224,6 +2225,7 @@ function ThreadDetailBody(
                       >
                         <ComposerContextUsage
                           snapshot={props.contextWindow}
+                          lastTurn={props.contextWindowLastTurn}
                           driver={
                             props.serverConfig?.providers.find(
                               (provider) =>

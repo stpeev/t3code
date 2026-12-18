@@ -1,6 +1,9 @@
 import { useMemo } from "react";
 
-import { deriveLatestContextWindowSnapshot } from "@t3tools/client-runtime/context-window";
+import {
+  deriveLastTurnUsage,
+  deriveLatestContextWindowSnapshot,
+} from "@t3tools/client-runtime/context-window";
 
 import { useSelectedThreadVisibleTurnItems } from "../../state/use-thread-detail";
 
@@ -28,5 +31,9 @@ export function useThreadRouteScreenFork(
       ),
     );
   }, [selectedThreadDetail, selectedVisibleTurnItems]);
-  return contextWindow;
+  const contextWindowLastTurn = useMemo(
+    () => (selectedThreadDetail ? deriveLastTurnUsage(selectedThreadDetail) : null),
+    [selectedThreadDetail],
+  );
+  return { contextWindow, contextWindowLastTurn };
 }
