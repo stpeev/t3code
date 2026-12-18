@@ -20,13 +20,14 @@ import {
   type ShortcutEventLike,
   type ShortcutMatchContext,
 } from "./keybindings";
+import type { ForkComposerSlashCommand } from "./composer-logic.fork";
 
 export {
   detectComposerTrigger,
   type ComposerTrigger,
   type ComposerTriggerKind,
 } from "@t3tools/shared/composerTrigger";
-export type ComposerSlashCommand = "model" | "side" | "btw" | "clear";
+export type ComposerSlashCommand = "model" | "side" | "btw" | "clear" | ForkComposerSlashCommand;
 export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
 
 export function isPathSuggestionCurrent(
