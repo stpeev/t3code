@@ -90,7 +90,8 @@ export interface LastTurnUsage {
 
 /** The latest main-agent turn's whole output, or null while that turn has not settled. */
 export function deriveLastTurnUsage(
-  projection: Pick<ThreadStructure, "thread" | "providerTurns" | "nodes" | "runs">,
+  projection: Pick<ThreadStructure, "thread" | "providerTurns" | "runs"> &
+    Partial<Pick<ThreadStructure, "attempts" | "nodes">>,
 ): LastTurnUsage | null {
   const providerThreadId = projection.thread.activeProviderThreadId;
   if (providerThreadId === null) return null;
@@ -101,7 +102,9 @@ export function deriveLastTurnUsage(
   }
   const outputTokens = latest?.turnTokenUsage?.outputTokens;
   if (latest === undefined || outputTokens === undefined) return null;
-  const runId = projection.nodes.find((node) => node.id === latest.nodeId)?.runId;
+  const runId =
+    projection.attempts?.find((attempt) => attempt.id === latest.runAttemptId)?.runId ??
+    projection.nodes?.find((node) => node.id === latest.nodeId)?.runId;
   const turnNumber = projection.runs.find((run) => run.id === runId)?.ordinal ?? null;
   return { turnNumber, outputTokens };
 }

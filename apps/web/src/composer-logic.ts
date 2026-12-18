@@ -21,6 +21,7 @@ import {
   type ShortcutEventLike,
   type ShortcutMatchContext,
 } from "./keybindings";
+import type { ForkComposerSlashCommand } from "./composer-logic.fork";
 
 export {
   detectComposerTrigger,
@@ -34,7 +35,8 @@ export type ComposerSlashCommand =
   | "btw"
   | "clear"
   | "fork"
-  | "wrapped";
+  | "wrapped"
+  | ForkComposerSlashCommand;
 export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
 
 /** Past a space, an `@` search that no name fits may be prose, so it shows no menu and owns no keys. */

@@ -41,6 +41,11 @@ Type `/` for commands or `$` for [skills](./tools.md). Use `:skill-name` to inse
 - `/fork` starts another thread through the last completed reply. Use [side chats](./thread-sidebar.md#side-chats) for a quick question.
 - If a tool change hasn't applied, run **Restart agent session** from the command palette.
 
+Send `/context-usage` in an existing thread to see how full its context window is, including what
+the last turn used and how far it is from compacting automatically. The summary opens above the
+composer and stays until you dismiss it or switch threads. It reads the usage the provider last
+reported, so it doesn't run the agent. Providers that don't report usage have nothing to show.
+
 ## Goals
 
 With Codex, Claude, and OpenCode 2.2.5+, send `/goal <criteria>` (for example, `/goal all tests in packages/api pass`) so the agent keeps working across turns until the goal is met.

@@ -140,7 +140,7 @@ import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Option from "effect/Option";
-import { getWorktreeMissingFork } from "./ChatView.fork";
+import { useChatViewFork, getWorktreeMissingFork } from "./ChatView.fork";
 import * as Schema from "effect/Schema";
 import {
   canResumeThread,
@@ -3292,6 +3292,15 @@ export default function ChatView(props: ChatViewProps) {
   };
   const toggleKeepFullHistoryStable = useStableCallback(toggleKeepFullHistory);
   const armFreshSessionStable = useStableCallback(() => armFreshSession(routeThreadKey));
+  const chatViewFork = useChatViewFork({
+    routeThreadKey,
+    activeContextWindow,
+    serverProjection,
+    manualCompactionProviderAvailable,
+    compactDisabled,
+    compactDisabledReason,
+    composerRef,
+  });
   const handleRestoreThreadBranch = () => {
     if (!canWriteSourceControl) return;
     if (gitStatusQuery.data?.hasWorkingTreeChanges) {
@@ -3404,6 +3413,8 @@ export default function ChatView(props: ChatViewProps) {
     );
     const extensionStatusItems = extensionStatusBanner === null ? [] : [extensionStatusBanner];
     const requestedItems = [usageLimitsBanner].filter((item) => item !== null);
+    const contextUsageStatusItems =
+      chatViewFork.contextUsageStatusBanner === null ? [] : [chatViewFork.contextUsageStatusBanner];
     const projectCloneItems = projectCloneBannerItem === null ? [] : [projectCloneBannerItem];
     // An approval's feedback goes to that approval; the armed session waits for the next message.
     const freshSessionItems =
@@ -3427,6 +3438,7 @@ export default function ChatView(props: ChatViewProps) {
         ...limitRecoveryItems,
         ...extensionStatusItems,
         ...requestedItems,
+        ...contextUsageStatusItems,
         ...projectCloneItems,
         ...freshSessionItems,
         ...heldSendItems,
@@ -3442,6 +3454,7 @@ export default function ChatView(props: ChatViewProps) {
       ...limitRecoveryItems,
       ...extensionStatusItems,
       ...requestedItems,
+      ...contextUsageStatusItems,
       ...projectCloneItems,
       ...freshSessionItems,
       ...heldSendItems,

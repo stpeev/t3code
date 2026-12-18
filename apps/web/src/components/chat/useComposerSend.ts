@@ -544,7 +544,6 @@ export function useComposerSend(input: ComposerSendInput) {
       await onForkLatest(clearCommand);
       return;
     }
-
     // Read before any wait; the composer on screen may belong to another thread after it.
     let sendCtx = detachedOverride
       ? detachedOverride.sendContext
