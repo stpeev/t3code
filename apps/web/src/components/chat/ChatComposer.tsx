@@ -1629,7 +1629,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     secretAvailable: canStorePastedSecrets && !requiresSelections,
     freshSessionAvailable: props.onFreshSession !== undefined,
     compactSlashCommandAvailable,
-    slashCommandAtPromptStart,    selectedProvider,
+    slashCommandAtPromptStart,
+    selectedProvider,
     selectedProviderSkills:
       composerTrigger &&
       (activePendingProgress?.customAnswer ?? prompt)[composerTrigger.rangeStart] === ":"
@@ -2788,7 +2789,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         trigger,
         snapshot,
         applyPromptReplacement,
-        setComposerHighlightedItemId,      });
+        setComposerHighlightedItemId,
+      });
       return;
     }
     if (item.type === "pipeline") {
