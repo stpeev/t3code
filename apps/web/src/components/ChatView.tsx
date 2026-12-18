@@ -90,6 +90,7 @@ import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Option from "effect/Option";
+import { useWorktreeMissingFork } from "./ChatView.fork";
 import * as Schema from "effect/Schema";
 import {
   AuthOrchestrationOperateScope,
@@ -2191,6 +2192,7 @@ export default function ChatView(props: ChatViewProps) {
     isGitRepo ||
     (activeProject?.trackedFolders?.length ?? 0) > 0 ||
     turnDiffSummaries.some((summary) => summary.repositories !== undefined);
+  const worktreeMissing = useWorktreeMissingFork({ routeKind, activeThreadWorktreePath, isGitRepo });
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
   const composerMounted = !showProviderSubagentBar;
@@ -2223,7 +2225,7 @@ export default function ChatView(props: ChatViewProps) {
       isDraftHeroState,
       persistInActiveThreads: settings.persistComposerContextStrip,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo,
+      isGitRepo: isGitRepo || worktreeMissing,
       showEnvironmentIndicator: showComposerEnvironmentIndicator,
     });
   const terminalShortcutLabelOptions = {
@@ -4627,6 +4629,7 @@ export default function ChatView(props: ChatViewProps) {
                                   isServerThread={isServerThread}
                                   showGitControls={workspaceModesOffered}
                                   showBranchControls={isGitRepo}
+                                  worktreeMissing={worktreeMissing}
                                   {...(routeKind === "draft" && draftId ? { draftId } : {})}
                                   onEnvModeChange={onEnvModeChangeStable}
                                   startFromOrigin={startFromOrigin}
