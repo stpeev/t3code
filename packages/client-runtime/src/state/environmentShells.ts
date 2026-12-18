@@ -2,6 +2,7 @@ import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import {
   ORCHESTRATION_V2_WS_METHODS,
+  WS_METHODS,
   type EnvironmentId,
   type ExecutionEnvironmentDescriptor,
   type OrchestrationV2ShellSnapshot,
@@ -37,6 +38,7 @@ import * as ConnectionWakeups from "../connection/wakeups.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
+import { EnvironmentSessions } from "./environmentSessions.ts";
 import {
   type EnvironmentRpcInput,
   subscribeDynamicWithInput,
@@ -44,6 +46,13 @@ import {
 } from "../rpc/client.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import * as ShellSnapshotLoader from "./shellSnapshotHttp.ts";
+import {
+  noteShellSnapshotRequired,
+  recordShellApply,
+  recordShellSubscription,
+  startShellLivenessLoop,
+} from "./shellProbe.fork.ts";
+import { shellRuntime, threadRuntimeIsActive } from "./models.ts";
 import type { DeferredShellSnapshot } from "./shellPullRequests.ts";
 import {
   applyShellStreamEventsWithStatus,
@@ -264,6 +273,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   const snapshotLoader = yield* ShellSnapshotLoader.ShellSnapshotLoader;
   const wakeups = yield* Effect.serviceOption(ConnectionWakeups.ConnectionWakeups);
   const registry = yield* Effect.serviceOption(EnvironmentRegistry.EnvironmentRegistry);
+  const sessions = yield* Effect.serviceOption(EnvironmentSessions);
   const environmentId = supervisor.target.environmentId;
   const inRegistry = Option.match(registry, {
     onNone: () => Effect.succeed(true),
@@ -382,6 +392,36 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   });
 
   const stateScope = yield* Effect.scope;
+  const activeRunCount = SubscriptionRef.get(state).pipe(
+    Effect.map((current) => {
+      const rows = Option.getOrUndefined(current.snapshot)?.threads ?? [];
+      let active = 0;
+      for (const row of rows) if (threadRuntimeIsActive(shellRuntime(row))) active += 1;
+      return active;
+    }),
+  );
+  // The sidebar's drag gate: a row is reorderable only when its environment is connected and
+  // holds the orchestrate scope. Probing both halves once a minute separates a dead socket from
+  // a missing grant, which the shell liveness line alone cannot see.
+  const gateState = Effect.gen(function* () {
+    const connection = yield* SubscriptionRef.get(supervisor.state);
+    const connected = connection.phase === "connected";
+    const operateScope = Option.match(sessions, {
+      onNone: () => Effect.succeed(null),
+      onSome: (service) =>
+        service.authorize(environmentId, WS_METHODS.threadsMoveWorkspace).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        ),
+    });
+    return { connected, operateScope: yield* operateScope };
+  });
+  yield* startShellLivenessLoop(environmentId, activeRunCount, gateState).pipe(
+    Effect.forkIn(stateScope),
+  );
+  const shellSequence = SubscriptionRef.get(state).pipe(
+    Effect.map((current) => Option.getOrUndefined(current.snapshot)?.snapshotSequence),
+  );
   let syncAttemptId = 0;
   let syncWatchdog:
     | {
@@ -719,6 +759,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     yield* Ref.set(awaitingCompletion, waiting);
     let nextOrigin = yield* Ref.get(origin);
     if (snapshotRequired) {
+      yield* noteShellSnapshotRequired(environmentId);
       // The rows stay on screen but reload before the next resume; the cache keeps the old
       // origin until that reload saves, which costs at most one more refusal.
       yield* replaceActiveSubscription(null);
@@ -784,6 +825,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
           input === subscription.input ? [item] : [],
         );
         if (matchedItems.length === 0) return;
+        const sequenceBefore = yield* shellSequence;
         const receivedAuthoritativeSnapshot = yield* applyLocked(
           matchedItems,
           subscription.identity,
@@ -792,6 +834,15 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
           subscription.input.afterSequence !== undefined &&
             subscription.receivedAuthoritativeSnapshot !== true,
         );
+        yield* recordShellApply({
+          environmentId,
+          session: subscription.session,
+          attemptId: subscription.attemptId,
+          resumed: subscription.input.afterSequence !== undefined,
+          kinds: matchedItems.map((item) => item.kind),
+          sequenceBefore,
+          sequenceAfter: yield* shellSequence,
+        });
         if (receivedAuthoritativeSnapshot) {
           yield* Ref.update(activeSubscription, (active) =>
             active?.attemptId === subscription.attemptId
@@ -1173,6 +1224,11 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
               attemptId: nextAttemptId,
               identity,
               ...(verification === undefined ? {} : { verification }),
+            });
+            yield* recordShellSubscription({
+              environmentId,
+              session,
+              attemptId: nextAttemptId,
             });
             if (verification !== undefined) {
               const settled = yield* pollOpeningVerification(verification);
