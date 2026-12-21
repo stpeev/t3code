@@ -15,6 +15,7 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
   type ProjectId,
+  type ProviderInstanceId,
   type ThreadId,
   ThreadPipelineState,
   pipelineVerdictOf,
@@ -23,6 +24,7 @@ import {
   renderPipelineVerifyPrompt,
 } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { pipelineStageModelSlugs, resolvePipelineStageModel } from "@t3tools/shared/pipelineModel";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Context from "effect/Context";
@@ -40,7 +42,9 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ServerConfig from "../config.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as PipelineDefinitions from "./PipelineDefinitions.fork.ts";
 import * as PipelineReportsExclude from "./pipelineReportsExclude.fork.ts";
 
@@ -69,7 +73,7 @@ export class PipelineService extends Context.Service<
 /** The thread fields a pipeline decision reads, picked from the full shell the orchestrator owns. */
 export type PipelineThreadShell = Pick<
   OrchestrationV2ThreadShell,
-  "title" | "projectId" | "activeRunId" | "pendingRuntimeRequest" | "deletedAt"
+  "title" | "projectId" | "activeRunId" | "pendingRuntimeRequest" | "deletedAt" | "modelSelection"
 >;
 
 export class PipelineThreadAccess extends Context.Service<
@@ -90,6 +94,15 @@ export class PipelineThreadAccess extends Context.Service<
     >;
   }
 >()("t3/pipelines/PipelineService.fork/PipelineThreadAccess") {}
+
+export class PipelineModelCatalog extends Context.Service<
+  PipelineModelCatalog,
+  {
+    readonly slugsForInstance: (
+      instanceId: ProviderInstanceId,
+    ) => Effect.Effect<ReadonlyArray<string>>;
+  }
+>()("t3/pipelines/PipelineService.fork/PipelineModelCatalog") {}
 
 export class PipelineEventSource extends Context.Service<
   PipelineEventSource,
@@ -131,6 +144,7 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const definitions = yield* PipelineDefinitions.PipelineDefinitions;
   const threadManagement = yield* PipelineThreadAccess;
+  const catalog = yield* PipelineModelCatalog;
   const statePath = path.join(stateDir, PIPELINE_THREADS_FILE_NAME);
 
   // A file this build can't decode is set aside rather than overwritten, so nothing is lost.
@@ -204,6 +218,35 @@ const make = Effect.gen(function* () {
   const historyOf = (previous: ThreadPipelineState | undefined, pipelineId: PipelineId) =>
     previous !== undefined && previous.pipelineId === pipelineId ? previous.history : [];
 
+  /** Resolves a stage's declared model against the thread's current instance;
+   * undefined when undeclared or unresolvable (the send then follows the
+   * thread's selection and a warning is logged). */
+  const resolveDeclaredModel = Effect.fn("PipelineService.resolveDeclaredModel")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly pipelineId: PipelineId;
+    readonly stage: PipelineStage;
+    readonly instanceId: ProviderInstanceId;
+  }) {
+    const declared = input.stage.model;
+    if (declared === undefined) return undefined;
+    const slugs = yield* catalog.slugsForInstance(input.instanceId);
+    const resolved = resolvePipelineStageModel(declared, slugs);
+    if (resolved === null) {
+      yield* Effect.logWarning(
+        "pipeline stage model did not resolve; keeping the thread's selection",
+        {
+          threadId: input.threadId,
+          pipelineId: input.pipelineId,
+          stageId: input.stage.id,
+          declared,
+          instanceId: input.instanceId,
+        },
+      );
+      return undefined;
+    }
+    return { instanceId: input.instanceId, model: resolved };
+  });
+
   /**
    * Sends the stage's prompt into the thread and saves the thread as at that
    * stage, running. Caller holds the lock and has checked `expected` and that
@@ -217,6 +260,7 @@ const make = Effect.gen(function* () {
     readonly projectId: ProjectId;
     readonly input: string;
     readonly creationSource: PipelinesStartStageInput["creationSource"];
+    readonly instanceId: ProviderInstanceId;
     readonly modelSelection?: PipelinesStartStageInput["modelSelection"];
     readonly automation?: PipelineAutomation;
   }) {
@@ -231,6 +275,14 @@ const make = Effect.gen(function* () {
         : undefined) ??
       pipeline?.automation ??
       "manual";
+    const modelSelection =
+      input.modelSelection ??
+      (yield* resolveDeclaredModel({
+        threadId: input.threadId,
+        pipelineId: input.pipelineId,
+        stage: input.stage,
+        instanceId: input.instanceId,
+      }));
     yield* threadManagement
       .sendToThread({
         projectId: input.projectId,
@@ -245,7 +297,7 @@ const make = Effect.gen(function* () {
           { stageSuffix, autoStageSuffix },
         ),
         attachments: [],
-        ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
+        ...(modelSelection === undefined ? {} : { modelSelection }),
         mode: "queue",
         createdBy: "user",
         creationSource: input.creationSource,
@@ -295,6 +347,7 @@ const make = Effect.gen(function* () {
       commandId: input.commandId,
       threadId: input.threadId,
       projectId: thread.projectId,
+      instanceId: thread.modelSelection.instanceId,
       input: pipelineInput,
       creationSource: input.creationSource,
       ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
@@ -352,6 +405,7 @@ const make = Effect.gen(function* () {
   const advanceOrWait = Effect.fn("PipelineService.advanceOrWait")(function* (input: {
     readonly threadId: ThreadId;
     readonly projectId: ProjectId;
+    readonly instanceId: ProviderInstanceId;
     readonly pipeline: PipelineDefinition;
     readonly stage: PipelineStage;
     readonly index: number;
@@ -405,6 +459,7 @@ const make = Effect.gen(function* () {
       commandId: CommandId.make(`pipeline-auto:${SecureRandom.uuidV4Unsafe()}`),
       threadId: input.threadId,
       projectId: input.projectId,
+      instanceId: input.instanceId,
       input: state.input,
       creationSource: "server",
     });
@@ -485,6 +540,7 @@ const make = Effect.gen(function* () {
         yield* advanceOrWait({
           threadId,
           projectId: thread.projectId,
+          instanceId: thread.modelSelection.instanceId,
           pipeline,
           stage,
           index,
@@ -529,6 +585,12 @@ const make = Effect.gen(function* () {
       // Verify before asking for approval, so the person approves work the verifier passed.
       if (stage.verifyPrompt !== undefined) {
         const commandId = CommandId.make(`pipeline-verify:${SecureRandom.uuidV4Unsafe()}`);
+        const verifyModel = yield* resolveDeclaredModel({
+          threadId,
+          pipelineId: state.pipelineId,
+          stage,
+          instanceId: thread.modelSelection.instanceId,
+        });
         yield* threadManagement
           .sendToThread({
             projectId: thread.projectId,
@@ -537,6 +599,7 @@ const make = Effect.gen(function* () {
             messageId: MessageId.make(`pipeline-verify-message:${commandId}`),
             text: renderPipelineVerifyPrompt(stage.name, stage.id, stage.verifyPrompt, state.input),
             attachments: [],
+            ...(verifyModel === undefined ? {} : { modelSelection: verifyModel }),
             mode: "queue",
             createdBy: "agent",
             creationSource: "server",
@@ -570,6 +633,7 @@ const make = Effect.gen(function* () {
       yield* advanceOrWait({
         threadId,
         projectId: thread.projectId,
+        instanceId: thread.modelSelection.instanceId,
         pipeline,
         stage,
         index,
@@ -610,6 +674,12 @@ const make = Effect.gen(function* () {
         !(yield* threadManagement.hasQueuedHumanTurn(threadId));
       if (canContinue) {
         const commandId = CommandId.make(`pipeline-continue:${SecureRandom.uuidV4Unsafe()}`);
+        const continueModel = yield* resolveDeclaredModel({
+          threadId,
+          pipelineId: state.pipelineId,
+          stage,
+          instanceId: thread.modelSelection.instanceId,
+        });
         yield* threadManagement
           .sendToThread({
             projectId: thread.projectId,
@@ -618,6 +688,7 @@ const make = Effect.gen(function* () {
             messageId: MessageId.make(`pipeline-continue-message:${commandId}`),
             text: renderPipelineContinuationPrompt(stage.name),
             attachments: [],
+            ...(continueModel === undefined ? {} : { modelSelection: continueModel }),
             mode: "queue",
             createdBy: "agent",
             creationSource: "server",
@@ -780,6 +851,36 @@ const make = Effect.gen(function* () {
 
 /** Production seams: the wide orchestrator and thread services, narrowed to what pipelines read. */
 const liveSeams = Layer.mergeAll(
+  Layer.effect(
+    PipelineModelCatalog,
+    Effect.gen(function* () {
+      const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+      const serverSettings = yield* ServerSettings.ServerSettingsService;
+      return PipelineModelCatalog.of({
+        slugsForInstance: Effect.fn("PipelineModelCatalog.slugsForInstance")(function* (
+          instanceId: ProviderInstanceId,
+        ) {
+          const instance = yield* registry.getInstance(instanceId);
+          if (instance === undefined) return [];
+          const snapshot = yield* instance.snapshot.getSnapshot;
+          const settings = yield* serverSettings.getSettings.pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("could not read server settings for the model list", {
+                instanceId,
+                cause,
+              }).pipe(Effect.as(undefined)),
+            ),
+          );
+          if (settings === undefined) return [];
+          return pipelineStageModelSlugs(settings, {
+            instanceId,
+            driverKind: instance.driverKind,
+            models: snapshot.models,
+          });
+        }),
+      });
+    }),
+  ),
   Layer.effect(
     PipelineThreadAccess,
     Effect.gen(function* () {

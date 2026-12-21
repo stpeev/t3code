@@ -895,6 +895,7 @@ export function useComposerSend(input: ComposerSendInput) {
       isServerThread,
       activeThread,
       hasMultipleModelSelections: multipleModelSelections !== null,
+      selectedModelSelection: sendCtx.selectedModelSelection,
       draftTarget: composerDraftTarget,
       hasNonPromptDraftContent: draftHasNonPromptContent(composerDraftTarget),
       promptRef,
@@ -1683,11 +1684,13 @@ export function useComposerSend(input: ComposerSendInput) {
       pipelineStart ? { ...sendSnapshot, messageText: pipelineStart.task } : sendSnapshot,
       m,
     );
-    const threadCreateModelSelection = createModelSelection(
-      ctxSelectedModelSelection.instanceId,
-      ctxSelectedModel || activeProjectDefaultModelSelection?.model || DEFAULT_MODEL,
-      ctxSelectedModelSelection.options,
-    );
+    const threadCreateModelSelection =
+      pipelineStart?.modelSelection ??
+      createModelSelection(
+        ctxSelectedModelSelection.instanceId,
+        ctxSelectedModel || activeProjectDefaultModelSelection?.model || DEFAULT_MODEL,
+        ctxSelectedModelSelection.options,
+      );
 
     let failure: AtomCommandResult<unknown, unknown> | null = null;
 
@@ -1820,7 +1823,7 @@ export function useComposerSend(input: ComposerSendInput) {
               ),
             }),
           },
-          modelSelection: ctxSelectedModelSelection,
+          modelSelection: pipelineStart?.modelSelection ?? ctxSelectedModelSelection,
           titleSeed: title,
           runtimeMode,
           interactionMode: DEFAULT_INTERACTION_MODE,

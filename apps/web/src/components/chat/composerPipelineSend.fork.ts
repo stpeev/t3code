@@ -5,6 +5,7 @@ import {
 } from "@t3tools/client-runtime/pipelines";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
+  type ModelSelection,
   type PipelineDefinition,
   type PipelineStage,
   type PipelinesSnapshot,
@@ -13,6 +14,7 @@ import {
 
 import type { ComposerThreadTarget } from "../../composerDraftStore";
 import {
+  applyStageModelToComposer,
   recordThreadPipelineStage,
   setThreadPipelineAutomation,
 } from "../threadPipelineActions.fork";
@@ -23,6 +25,8 @@ export interface ComposerPipelineStart {
   readonly pipeline: PipelineDefinition;
   readonly stage: PipelineStage;
   readonly task: string;
+  /** The stage's declared model resolved on the composer's instance; the send dispatches it. */
+  readonly modelSelection?: ModelSelection;
 }
 
 /** What a `/pipeline` prompt resolves to before the send continues. */
@@ -52,6 +56,7 @@ export async function resolveComposerPipeline(input: {
   readonly isServerThread: boolean;
   readonly activeThread: EnvironmentThreadShell;
   readonly hasMultipleModelSelections: boolean;
+  readonly selectedModelSelection: ModelSelection | null;
   readonly draftTarget: ComposerThreadTarget;
   readonly hasNonPromptDraftContent: boolean;
   readonly promptRef: { current: string };
@@ -116,10 +121,32 @@ export async function resolveComposerPipeline(input: {
           },
         ),
       );
+      applyStageModelToComposer({
+        thread: input.activeThread,
+        target: input.draftTarget,
+        instanceId: input.activeThread.modelSelection.instanceId,
+        stage: start.stage,
+        m,
+      });
     }
     return { type: "handled" };
   }
-  return { type: "outgoing", start };
+  // A new thread's first message dispatches the selection captured when the send began, so the
+  // switch rides along on `start` for useComposerSend to dispatch, not just the draft store.
+  const modelSelection =
+    input.selectedModelSelection === null
+      ? null
+      : applyStageModelToComposer({
+          thread: input.activeThread,
+          target: input.draftTarget,
+          instanceId: input.selectedModelSelection.instanceId,
+          stage: start.stage,
+          m,
+        });
+  return {
+    type: "outgoing",
+    start: modelSelection === null ? start : { ...start, modelSelection },
+  };
 }
 
 /**

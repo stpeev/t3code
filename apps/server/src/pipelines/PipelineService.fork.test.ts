@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
+  type ModelSelection,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2PendingRuntimeRequestSummary,
   PIPELINES_FILE_NAME,
@@ -49,6 +50,9 @@ const epic = PipelineId.make("epic");
 const breakdown = PipelineStageId.make("breakdown");
 const dispatch = PipelineStageId.make("dispatch");
 const autoFlow = PipelineId.make("auto-flow");
+const modelFlow = PipelineId.make("model-flow");
+const modelAuto = PipelineId.make("model-auto");
+const modelVerify = PipelineId.make("model-verify");
 const stepA = PipelineStageId.make("step-a");
 const stepB = PipelineStageId.make("step-b");
 const starterFiles = pipelinesStarterFiles();
@@ -99,6 +103,38 @@ const definitions: PipelineDefinitions.PipelineDefinitionsState = {
         { id: stepB, name: "Step B", prompt: "Do B {input}." },
       ],
     },
+    {
+      id: modelFlow,
+      name: "Model flow",
+      stages: [
+        { id: plan, name: "Plan", prompt: "Plan {input}.", model: "claude-haiku" },
+        { id: develop, name: "Develop", prompt: "Build {input}.", model: "claude-sonnet-4-6" },
+      ],
+    },
+    {
+      id: modelAuto,
+      name: "Model auto",
+      automation: "auto",
+      stages: [
+        { id: stepA, name: "Step A", prompt: "Do A {input}.", model: "claude-haiku" },
+        { id: stepB, name: "Step B", prompt: "Do B {input}.", model: "claude-sonnet-4-6" },
+      ],
+    },
+    {
+      id: modelVerify,
+      name: "Model verify",
+      automation: "auto",
+      maxContinuations: 1,
+      stages: [
+        {
+          id: work,
+          name: "Work",
+          prompt: "Work {input}.",
+          model: "claude-haiku",
+          verifyPrompt: "Is it done?",
+        },
+      ],
+    },
   ],
   issues: [],
 };
@@ -108,15 +144,19 @@ interface FakeThread {
   activeRunId: RunId | null;
   pendingRuntimeRequest: OrchestrationV2PendingRuntimeRequestSummary | null;
   deletedAt: DateTime.Utc | null;
+  modelSelection: ModelSelection;
   /** A turn sent by someone other than the server, waiting behind the running one. */
   queuedHumanTurn: boolean;
 }
+
+const threadInstanceId = ProviderInstanceId.make("claude");
 
 const makeThread = (): FakeThread => ({
   title: "Fix the login bug",
   activeRunId: null,
   pendingRuntimeRequest: null,
   deletedAt: null,
+  modelSelection: { instanceId: threadInstanceId, model: "claude-sonnet-4-6" },
   queuedHumanTurn: false,
 });
 
@@ -127,6 +167,8 @@ const layerConfig = () =>
   );
 
 /** Builds the service fresh, so two calls against one state dir are a server restart. */
+const defaultCatalogSlugs = ["claude-sonnet-4-6", "claude-haiku-4-5"];
+
 const withService = <A, E, R>(
   thread: FakeThread | null,
   body: (
@@ -135,6 +177,7 @@ const withService = <A, E, R>(
     publish: (event: OrchestrationV2DomainEvent) => Effect.Effect<boolean>,
     takeSent: Effect.Effect<ThreadManagementService.ThreadManagementSendInput>,
   ) => Effect.Effect<A, E, R>,
+  slugs: ReadonlyArray<string> = defaultCatalogSlugs,
 ) =>
   Effect.gen(function* () {
     const { stateDir } = yield* ServerConfig.ServerConfig;
@@ -161,6 +204,12 @@ const withService = <A, E, R>(
         }),
       ),
       Layer.succeed(
+        PipelineService.PipelineModelCatalog,
+        PipelineService.PipelineModelCatalog.of({
+          slugsForInstance: () => Effect.succeed(slugs),
+        }),
+      ),
+      Layer.succeed(
         PipelineService.PipelineThreadAccess,
         PipelineService.PipelineThreadAccess.of({
           getThreadShell: () =>
@@ -173,6 +222,7 @@ const withService = <A, E, R>(
                     activeRunId: thread.activeRunId,
                     pendingRuntimeRequest: thread.pendingRuntimeRequest,
                     deletedAt: thread.deletedAt,
+                    modelSelection: thread.modelSelection,
                   },
             ),
           hasQueuedHumanTurn: () => Effect.sync(() => thread?.queuedHumanTurn === true),
@@ -982,6 +1032,181 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
         assert.equal(states[0]?.continuations, 1);
         assert.lengthOf(sent, 2);
         assert.isTrue(sent[1]?.text.includes("Continue where you left off") ?? false);
+      }),
+    ).pipe(Effect.provide(layerConfig())),
+  );
+
+  it.effect("sends a declared stage model resolved against the thread's instance", () =>
+    withService(makeThread(), (service, sent) =>
+      Effect.gen(function* () {
+        yield* service.startStage({
+          pipelineId: modelFlow,
+          stageId: plan,
+          commandId: CommandId.make("command:model-plan"),
+          threadId,
+          expected: null,
+          creationSource: "web",
+        });
+        assert.deepEqual(sent[0]?.modelSelection, {
+          instanceId: threadInstanceId,
+          model: "claude-haiku-4-5",
+        });
+      }),
+    ).pipe(Effect.provide(layerConfig())),
+  );
+
+  it.effect("prefers an explicit startStage modelSelection over the declared model", () =>
+    withService(makeThread(), (service, sent) =>
+      Effect.gen(function* () {
+        const explicit: ModelSelection = {
+          instanceId: ProviderInstanceId.make("other"),
+          model: "other-model",
+        };
+        yield* service.startStage({
+          pipelineId: modelFlow,
+          stageId: plan,
+          commandId: CommandId.make("command:model-explicit"),
+          threadId,
+          expected: null,
+          creationSource: "web",
+          modelSelection: explicit,
+        });
+        assert.deepEqual(sent[0]?.modelSelection, explicit);
+      }),
+    ).pipe(Effect.provide(layerConfig())),
+  );
+
+  it.effect("sends no modelSelection for a stage that declares none", () =>
+    withService(makeThread(), (service, sent) =>
+      Effect.gen(function* () {
+        yield* service.startStage(startInput(plan, null));
+        assert.isUndefined(sent[0]?.modelSelection);
+      }),
+    ).pipe(Effect.provide(layerConfig())),
+  );
+
+  it.effect("falls back to the thread's selection when the declaration does not resolve", () =>
+    withService(
+      makeThread(),
+      (service, sent) =>
+        Effect.gen(function* () {
+          yield* service.startStage({
+            pipelineId: modelFlow,
+            stageId: plan,
+            commandId: CommandId.make("command:model-miss"),
+            threadId,
+            expected: null,
+            creationSource: "web",
+          });
+          assert.isUndefined(sent[0]?.modelSelection);
+        }),
+      ["claude-sonnet-4-6"],
+    ).pipe(Effect.provide(layerConfig())),
+  );
+
+  it.effect("carries the next stage's declared model on auto-advance", () =>
+    withService(makeThread(), (service, sent, publish) =>
+      Effect.gen(function* () {
+        yield* service.startStage({
+          pipelineId: modelAuto,
+          stageId: stepA,
+          commandId: CommandId.make("command:model-a"),
+          threadId,
+          expected: null,
+          creationSource: "web",
+        });
+        yield* publish({
+          type: "message.updated",
+          threadId,
+          payload: {
+            threadId,
+            role: "assistant",
+            streaming: false,
+            text: "done.\nPIPELINE: DONE",
+          },
+        } as never);
+        yield* publish({
+          type: "run.updated",
+          threadId,
+          payload: { status: "completed", ordinal: 1 },
+        } as never);
+        yield* service.subscribe.pipe(
+          Stream.filter((snapshot) => snapshot.threads[0]?.stageId === stepB),
+          Stream.runHead,
+        );
+        assert.deepEqual(sent[1]?.modelSelection, {
+          instanceId: threadInstanceId,
+          model: "claude-sonnet-4-6",
+        });
+      }),
+    ).pipe(Effect.provide(layerConfig())),
+  );
+
+  it.effect("carries the declared model on the verifier turn", () =>
+    withService(makeThread(), (service, sent, publish) =>
+      Effect.gen(function* () {
+        yield* service.startStage({
+          pipelineId: modelVerify,
+          stageId: work,
+          commandId: CommandId.make("command:model-work"),
+          threadId,
+          expected: null,
+          creationSource: "web",
+        });
+        yield* publish({
+          type: "message.updated",
+          threadId,
+          payload: {
+            threadId,
+            role: "assistant",
+            streaming: false,
+            text: "done.\nPIPELINE: DONE",
+          },
+        } as never);
+        yield* publish({
+          type: "run.updated",
+          threadId,
+          payload: { status: "completed", ordinal: 1 },
+        } as never);
+        yield* service.subscribe.pipe(
+          Stream.filter((snapshot) => snapshot.threads[0]?.status === "verifying"),
+          Stream.runHead,
+        );
+        assert.deepEqual(sent[1]?.modelSelection, {
+          instanceId: threadInstanceId,
+          model: "claude-haiku-4-5",
+        });
+      }),
+    ).pipe(Effect.provide(layerConfig())),
+  );
+
+  it.effect("carries the declared model on continuation turns", () =>
+    withService(makeThread(), (service, sent, publish, takeSent) =>
+      Effect.gen(function* () {
+        yield* service.startStage({
+          pipelineId: modelVerify,
+          stageId: work,
+          commandId: CommandId.make("command:model-continue"),
+          threadId,
+          expected: null,
+          creationSource: "web",
+        });
+        yield* takeSent;
+        yield* publish({
+          type: "message.updated",
+          threadId,
+          payload: { threadId, role: "assistant", streaming: false, text: "still working" },
+        } as never);
+        yield* publish({
+          type: "run.updated",
+          threadId,
+          payload: { status: "completed", ordinal: 1 },
+        } as never);
+        yield* takeSent;
+        assert.deepEqual(sent[1]?.modelSelection, {
+          instanceId: threadInstanceId,
+          model: "claude-haiku-4-5",
+        });
       }),
     ).pipe(Effect.provide(layerConfig())),
   );

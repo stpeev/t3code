@@ -1,9 +1,11 @@
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   labelThreadPipelineStage,
   type PipelineStageLabels,
   resolveThreadPipelineProgress,
   type ThreadPipelineProgress,
 } from "@t3tools/client-runtime/pipelines";
+import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   type AtomCommandResult,
@@ -13,19 +15,25 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   type ContextMenuItem,
+  DEFAULT_SERVER_SETTINGS,
   type EnvironmentId,
+  type ModelSelection,
   type PipelineAutomation,
   type PipelineDefinition,
   type PipelineId,
   type PipelinesSnapshot,
   type PipelineStage,
+  type ProviderInstanceId,
   renderPipelineStagePrompt,
 } from "@t3tools/contracts";
+import { pipelineStageModelSlugs, resolvePipelineStageModel } from "@t3tools/shared/pipelineModel";
+import { projectScriptCwd } from "@t3tools/shared/projectScripts";
 import { AsyncResult } from "effect/reactivity";
 
-import { useComposerDraftStore } from "../composerDraftStore";
+import { type ComposerThreadTarget, useComposerDraftStore } from "../composerDraftStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { serverEnvironment } from "../state/server";
+import { readProject } from "../state/entities";
+import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../state/server";
 import type { ThreadActionMenuId } from "./threadActionMenu.logic";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { msg, type M } from "gt-react";
@@ -99,7 +107,10 @@ export function pipelineMenuItems(
   return items.map((item, index) => (index === 0 ? { ...item, separatorBefore: true } : item));
 }
 
-type PipelineThread = Pick<EnvironmentThreadShell, "environmentId" | "id" | "source" | "title">;
+type PipelineThread = Pick<
+  EnvironmentThreadShell,
+  "environmentId" | "id" | "source" | "title" | "modelSelection" | "projectId" | "worktreePath"
+>;
 
 /** The server refuses a stage on these same two fields. */
 export function isThreadPipelineBusy(thread: Pick<EnvironmentThreadShell, "source">): boolean {
@@ -214,6 +225,77 @@ export function setThreadPipelineAutomation(
 }
 
 /**
+ * The composer selection a stage's declared model resolves to on the given instance, or null
+ * when the declaration matches nothing listed there. Reads the same provider list (cwd-resolved,
+ * like the composer derivation), settings, and custom models the model picker is built from.
+ */
+function resolveStageModelSelection(
+  thread: PipelineThread,
+  instanceId: ProviderInstanceId,
+  declared: string,
+): ModelSelection | null {
+  // Server settings only: resolveModelPreferences is server-wins, so this matches the composer
+  // derivation's merged view except during the one-time legacy-preferences migration (server
+  // reports null while the client still holds legacy hidden models) — see the spec's fix record.
+  const settings = appAtomRegistry.get(serverEnvironment.settingsValueAtom(thread.environmentId));
+  const providers = appAtomRegistry.get(providersIgnoringCheckedAtAtom(thread.environmentId));
+  // Match the derivation's provider list: workspace snapshots swap a provider's models per cwd
+  // (ChatView resolves providers for the active thread's git cwd the same way).
+  const project = readProject(scopeProjectRef(thread.environmentId, thread.projectId));
+  const cwd =
+    project === null
+      ? null
+      : projectScriptCwd({
+          project: { cwd: project.workspaceRoot },
+          worktreePath: thread.worktreePath,
+        });
+  const provider = resolveProvidersForCwd(providers, cwd).find(
+    (entry) => entry.instanceId === instanceId,
+  );
+  if (provider === undefined) return null;
+  const slugs = pipelineStageModelSlugs(settings ?? DEFAULT_SERVER_SETTINGS, {
+    instanceId: provider.instanceId,
+    driverKind: provider.driver,
+    models: provider.models,
+  });
+  const resolved = resolvePipelineStageModel(declared, slugs);
+  return resolved === null ? null : { instanceId, model: resolved };
+}
+
+/**
+ * Switches the composer to a stage's declared model so a manual start sends on it. Returns the
+ * resolved selection, or null when the stage declares no model or the declaration matched
+ * nothing listed (toasted); the composer keeps its current selection in both cases.
+ */
+export function applyStageModelToComposer(input: {
+  readonly thread: PipelineThread;
+  readonly target: ComposerThreadTarget;
+  readonly instanceId: ProviderInstanceId;
+  readonly stage: PipelineStage;
+  readonly m: M;
+}): ModelSelection | null {
+  const declared = input.stage.model;
+  if (declared === undefined) return null;
+  const resolved = resolveStageModelSelection(input.thread, input.instanceId, declared);
+  if (resolved === null) {
+    toastManager.add(
+      stackedThreadToast({
+        type: "warning",
+        title: input.m(msg("Stage model not found")),
+        description: input.m(
+          msg`No listed model matches ${{ arg0: declared }} on this provider; the stage runs on the current selection.`,
+        ),
+      }),
+    );
+    return null;
+  }
+  useComposerDraftStore
+    .getState()
+    .setModelSelection(input.target, resolved, { explicit: true, replaceOptions: true });
+  return resolved;
+}
+
+/**
  * Records the stage server-side and puts its rendered prompt into the thread's
  * composer without sending it, so the user reads it and presses Send.
  */
@@ -254,6 +336,13 @@ export async function stagePipelineAsDraft(
       },
     ),
   );
+  applyStageModelToComposer({
+    thread,
+    target: { environmentId: thread.environmentId, threadId: thread.id },
+    instanceId: thread.modelSelection.instanceId,
+    stage,
+    m,
+  });
   onDrafted?.();
   return true;
 }
