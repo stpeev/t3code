@@ -45,7 +45,7 @@ function createSurface() {
       callback();
     }
   };
-  return { view, actions, onSelection, touchDown, flush };
+  return { view, element, actions, onSelection, touchDown, flush };
 }
 
 it("shows the actions once a touch long-press selection settles", () => {
@@ -53,6 +53,20 @@ it("shows the actions once a touch long-press selection settles", () => {
 
   surface.touchDown();
   surface.view.dispatchEvent(new Event("pointercancel"));
+  surface.actions.selectionChanged();
+  surface.actions.selectionChanged();
+  expect(surface.onSelection).not.toHaveBeenCalled();
+
+  surface.flush();
+  expect(surface.onSelection).toHaveBeenCalledExactlyOnceWith(null);
+});
+
+it("shows touch selection actions after a long-press contextmenu", () => {
+  const surface = createSurface();
+
+  surface.touchDown();
+  surface.view.dispatchEvent(new Event("pointercancel"));
+  surface.element.dispatchEvent(new Event("contextmenu"));
   surface.actions.selectionChanged();
   surface.actions.selectionChanged();
   expect(surface.onSelection).not.toHaveBeenCalled();

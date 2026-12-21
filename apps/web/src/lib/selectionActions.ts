@@ -157,6 +157,8 @@ export function observeSelectionActions({
     if (!touch) dismiss();
   };
   const onContextMenu = () => {
+    // A touch long-press can emit contextmenu as part of selecting text.
+    if (touch) return;
     cancel();
     onDismiss("interaction");
   };
