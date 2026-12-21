@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 
-import { PipelineStageId } from "./pipeline.ts";
+import { PipelineStage, PipelineStageId } from "./pipeline.ts";
 import {
   pipelineVerdictOf,
   renderPipelineContinuationPrompt,
@@ -164,5 +166,36 @@ describe("pipelineVerdictOf", () => {
   it("returns null when the reply has no verdict line", () => {
     expect(pipelineVerdictOf("all done, trust me")).toBe(null);
     expect(pipelineVerdictOf("")).toBe(null);
+  });
+});
+
+const decodeStageUnknown = Schema.decodeUnknownResult(PipelineStage);
+const decodeStage = Schema.decodeResult(PipelineStage);
+
+const decodeOrThrow = (result: ReturnType<typeof decodeStageUnknown>) => {
+  if (Result.isFailure(result)) throw new Error(result.failure.message);
+  return result.success;
+};
+
+describe("PipelineStage model field", () => {
+  it("decodes an optional model slug or family prefix", () => {
+    const stage = decodeOrThrow(
+      decodeStage({ id: "plan", name: "Plan", prompt: "Plan.", model: "claude-haiku" }),
+    );
+    expect(stage.model).toBe("claude-haiku");
+  });
+
+  it("decodes without a model and strips unknown keys", () => {
+    const stage = decodeOrThrow(
+      decodeStageUnknown({ id: "plan", name: "Plan", prompt: "Plan.", bogus: true }),
+    );
+    expect(stage.model).toBeUndefined();
+    expect("bogus" in stage).toBe(false);
+  });
+
+  it("rejects a model that is not a trimmed non-empty string", () => {
+    expect(
+      Result.isFailure(decodeStage({ id: "plan", name: "Plan", prompt: "Plan.", model: "  " })),
+    ).toBe(true);
   });
 });

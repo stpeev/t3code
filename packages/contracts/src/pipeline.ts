@@ -62,6 +62,12 @@ export const PipelineStage = Schema.Struct({
    * Only a VERIFIED stage advances automatically.
    */
   verifyPrompt: Schema.optional(TrimmedNonEmptyString),
+  /**
+   * Slug or family prefix of the model this stage's turns run on, resolved at send
+   * time against the thread's current instance: exact wins; a prefix match applies
+   * only when unambiguous. No match: thread's selection plus a logged warning.
+   */
+  model: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
 });
 export type PipelineStage = typeof PipelineStage.Type;
 

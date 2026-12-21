@@ -12700,6 +12700,8 @@
   "291cac7f909e4cac": "No pipeline files yet. Create the YAML starter or add files in your editor.",
   "9db2053a516398f4": "Copy to all connected machines",
   "ce910d32a4131d4c": "Copying…",
+  "d271a3ed793f702f": "Stage model not found",
+  "e71bf5bfd466cce1": ["No listed model matches ", ["arg0"], " on this provider; the stage runs on the current selection."],
   "679d363a6d7ea46a": "기본 폴더",
   "eff7084a512aa140": ["프로젝트 추가는 이 폴더에서 시작합니다. 비워 두면 ", ["path"], "을(를) 사용합니다."],
   "f40146e8bbf3761e": "없음",
