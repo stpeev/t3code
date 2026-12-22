@@ -13,6 +13,12 @@
           "approval": false
         },
         {
+          "id": "create-worktree",
+          "name": "Create worktree",
+          "prompt": "The design should have been created by now. Move it in a worktree following the /create-branch instructions.",
+          "approval": false
+        },
+        {
           "id": "challenge-design",
           "name": "Challenge design",
           "prompt": "/challenge-design on the spec written by the previous stage",
@@ -27,7 +33,7 @@
         {
           "id": "in-progress",
           "name": "In progress",
-          "prompt": "The plan is approved now. Implement it in a worktree following the /create-branch instructions. Commit locally; don't push or open a PR yet.",
+          "prompt": "The plan is approved now. Implement . Commit locally; don't push or open a PR yet.",
           "approval": false
         },
         {

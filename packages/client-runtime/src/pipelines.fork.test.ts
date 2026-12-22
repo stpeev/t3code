@@ -1,12 +1,21 @@
-import { PipelineId, PipelineStageId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  PipelineId,
+  PipelineStageId,
+  ThreadId,
+  type PipelinesWriteFileInput,
+} from "@t3tools/contracts";
 import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  copyPipelinesTree,
   labelThreadPipelineStage,
+  PipelinesCopyReadOnlyError,
   planPipelineAutomationCommand,
   planPipelineCommand,
   resolveThreadPipelineProgress,
+  type PipelinesCopyAdapter,
 } from "./pipelines.fork.ts";
 
 const threadId = ThreadId.make("thread-1");
@@ -164,5 +173,149 @@ describe("planPipelineCommand", () => {
       ok: false,
       message: "Add the task after the pipeline: /pipeline ticket <task>",
     });
+  });
+});
+
+describe("copyPipelinesTree", () => {
+  const machine = (id: string) => ({ environmentId: EnvironmentId.make(id), label: id });
+  const file = (path: string, readonly = false) => ({
+    path,
+    readonly,
+    included: true,
+  });
+  const list = (files: ReadonlyArray<ReturnType<typeof file>>) => ({
+    root: "pipelines.yaml",
+    configDir: "/config",
+    homeDir: "/home",
+    files,
+  });
+
+  it("preserves relative paths, reads sources once, and uses each target revision", async () => {
+    const source = machine("source");
+    const target = machine("target");
+    const sourceFiles = [
+      file("pipelines.yaml"),
+      file("pipelines/one.yaml"),
+      file("pipelines/draft.yaml"),
+      file("suffixes/stage.md"),
+    ];
+    const reads: string[] = [];
+    const writes: PipelinesWriteFileInput[] = [];
+    const adapter: PipelinesCopyAdapter = {
+      canWrite: () => true,
+      listFiles: async (environmentId) =>
+        list(
+          environmentId === source.environmentId
+            ? sourceFiles
+            : [...sourceFiles, file("pipelines/target-only.yaml")],
+        ),
+      readFile: async (environmentId, path) => {
+        reads.push(`${environmentId}:${path}`);
+        return {
+          text: environmentId === source.environmentId ? `source:${path}` : `target:${path}`,
+          revision: `${environmentId}:${path}`,
+        };
+      },
+      writeFile: async (_environmentId, input) => {
+        writes.push(input);
+        return { saved: true, current: { text: input.text, revision: "new" } };
+      },
+    };
+
+    const report = await copyPipelinesTree(source, [target], adapter);
+
+    expect(writes.map((write) => write.path)).toEqual(sourceFiles.map((entry) => entry.path));
+    expect(writes.map((write) => write.expectedRevision)).toEqual(
+      sourceFiles.map((entry) => `target:${entry.path}`),
+    );
+    expect(reads.filter((entry) => entry.startsWith("source:"))).toHaveLength(sourceFiles.length);
+    expect(reads.some((entry) => entry.endsWith("target-only.yaml"))).toBe(false);
+    expect(report.targets[0]?.files.map((entry) => entry.status)).toEqual([
+      "saved",
+      "saved",
+      "saved",
+      "saved",
+    ]);
+  });
+
+  it("reports up-to-date, changed, read-only, and failed files without stopping the tree", async () => {
+    const source = machine("source");
+    const target = machine("target");
+    const sourceFiles = [
+      file("same.yaml"),
+      file("changed.yaml"),
+      file("legacy.json", true),
+      file("target-legacy.yaml"),
+      file("write-legacy.yaml"),
+      file("missing.yaml"),
+    ];
+    const adapter: PipelinesCopyAdapter = {
+      canWrite: () => true,
+      listFiles: async (environmentId) =>
+        list(
+          environmentId === source.environmentId
+            ? sourceFiles
+            : sourceFiles.map((entry) =>
+                entry.path === "target-legacy.yaml" ? file(entry.path, true) : entry,
+              ),
+        ),
+      readFile: async (environmentId, path) => {
+        if (environmentId === source.environmentId && path === "missing.yaml") {
+          throw new Error("source read failed");
+        }
+        return {
+          text:
+            path === "same.yaml"
+              ? "same"
+              : `${environmentId === source.environmentId ? "source" : "target"}:${path}`,
+          revision: `revision:${path}`,
+        };
+      },
+      writeFile: async (_environmentId, input) => {
+        if (input.path === "write-legacy.yaml") {
+          throw new PipelinesCopyReadOnlyError({ message: "legacy read-only" });
+        }
+        return {
+          saved: input.path !== "changed.yaml",
+          current: { text: input.text, revision: "new" },
+        };
+      },
+    };
+
+    const report = await copyPipelinesTree(source, [target], adapter);
+
+    expect(report.targets[0]?.files.map((entry) => [entry.path, entry.status])).toEqual([
+      ["same.yaml", "up-to-date"],
+      ["changed.yaml", "changed"],
+      ["legacy.json", "read-only"],
+      ["target-legacy.yaml", "read-only"],
+      ["write-legacy.yaml", "read-only"],
+      ["missing.yaml", "failed"],
+    ]);
+  });
+
+  it("marks writable files no-access without listing or writing that target", async () => {
+    const source = machine("source");
+    const target = machine("target");
+    let targetLists = 0;
+    const adapter: PipelinesCopyAdapter = {
+      canWrite: (environmentId) => environmentId !== target.environmentId,
+      listFiles: async (environmentId) => {
+        if (environmentId === target.environmentId) targetLists++;
+        return list([file("pipelines.yaml"), file("pipelines.json", true)]);
+      },
+      readFile: async (_environmentId, path) => ({ text: path, revision: `rev:${path}` }),
+      writeFile: async () => {
+        throw new Error("must not write");
+      },
+    };
+
+    const report = await copyPipelinesTree(source, [target], adapter);
+
+    expect(targetLists).toBe(0);
+    expect(report.targets[0]?.files.map((entry) => entry.status)).toEqual([
+      "no-access",
+      "read-only",
+    ]);
   });
 });

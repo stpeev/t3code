@@ -1,11 +1,18 @@
 import { msg, type M } from "gt-i18n";
+import * as Schema from "effect/Schema";
 import type {
+  EnvironmentId,
   PipelineAutomation,
   PipelineDefinition,
   PipelineId,
   PipelineStage,
   PipelineStageStatus,
+  PipelinesConfigFile,
+  PipelinesConfigText,
+  PipelinesListFilesResult,
+  PipelinesSaveConfigTextResult,
   PipelinesSnapshot,
+  PipelinesWriteFileInput,
   ThreadId,
   ThreadPipelineState,
 } from "@t3tools/contracts";
@@ -174,4 +181,168 @@ export function labelThreadPipelineStage(progress: ThreadPipelineProgress): Pipe
         ? `pipeline ${pipelineName}, stage ${stage.name}, waiting: ${state.detail}`
         : `pipeline ${pipelineName}, stage ${stage.name}, ${progress.position} of ${count}`,
   };
+}
+
+export type PipelinesCopyFileStatus =
+  | "saved"
+  | "up-to-date"
+  | "changed"
+  | "read-only"
+  | "no-access"
+  | "failed";
+
+export interface PipelinesCopyMachine {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}
+
+export interface PipelinesCopyFileOutcome {
+  readonly path: string;
+  readonly status: PipelinesCopyFileStatus;
+  readonly detail: string | null;
+}
+
+export interface PipelinesCopyTargetOutcome {
+  readonly machine: PipelinesCopyMachine;
+  readonly files: ReadonlyArray<PipelinesCopyFileOutcome>;
+}
+
+export interface PipelinesCopyReport {
+  readonly source: PipelinesCopyMachine;
+  readonly targets: ReadonlyArray<PipelinesCopyTargetOutcome>;
+}
+
+export interface PipelinesCopyAdapter {
+  readonly canWrite: (environmentId: EnvironmentId) => boolean;
+  readonly listFiles: (environmentId: EnvironmentId) => Promise<PipelinesListFilesResult>;
+  readonly readFile: (environmentId: EnvironmentId, path: string) => Promise<PipelinesConfigText>;
+  readonly writeFile: (
+    environmentId: EnvironmentId,
+    input: PipelinesWriteFileInput,
+  ) => Promise<PipelinesSaveConfigTextResult>;
+}
+
+export class PipelinesCopyReadOnlyError extends Schema.TaggedError<PipelinesCopyReadOnlyError>()(
+  "PipelinesCopyReadOnlyError",
+  { message: Schema.String },
+) {}
+
+const isPipelinesCopyReadOnlyError = Schema.is(PipelinesCopyReadOnlyError);
+
+const copyErrorDetail = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+interface PipelinesCopySourceFile {
+  readonly file: PipelinesConfigFile;
+  readonly text: string | null;
+  readonly error: string | null;
+}
+
+/**
+ * Copies the listed tree without flattening paths or deleting files that exist only on a target.
+ * Source files are read once; every target is re-read immediately before its revision-checked write.
+ */
+export async function copyPipelinesTree(
+  source: PipelinesCopyMachine,
+  targets: ReadonlyArray<PipelinesCopyMachine>,
+  adapter: PipelinesCopyAdapter,
+): Promise<PipelinesCopyReport> {
+  if (targets.length === 0) return { source, targets: [] };
+  const sourceList = await adapter.listFiles(source.environmentId);
+  const sourceFiles: PipelinesCopySourceFile[] = [];
+  for (const file of sourceList.files) {
+    if (file.readonly) {
+      sourceFiles.push({ file, text: null, error: null });
+      continue;
+    }
+    try {
+      const current = await adapter.readFile(source.environmentId, file.path);
+      if (current.revision === null) {
+        throw new Error("The source file disappeared before it could be read.");
+      }
+      sourceFiles.push({ file, text: current.text, error: null });
+    } catch (error) {
+      sourceFiles.push({ file, text: null, error: copyErrorDetail(error) });
+    }
+  }
+
+  const targetsOutcomes: PipelinesCopyTargetOutcome[] = [];
+  for (const machine of targets) {
+    const files: PipelinesCopyFileOutcome[] = [];
+    const blocked = (
+      sourceFile: PipelinesCopySourceFile,
+      status: "no-access" | "failed",
+      detail: string | null,
+    ) =>
+      ({
+        path: sourceFile.file.path,
+        status: sourceFile.file.readonly ? "read-only" : status,
+        detail: sourceFile.file.readonly ? null : detail,
+      }) satisfies PipelinesCopyFileOutcome;
+
+    if (!adapter.canWrite(machine.environmentId)) {
+      files.push(...sourceFiles.map((sourceFile) => blocked(sourceFile, "no-access", null)));
+      targetsOutcomes.push({ machine, files });
+      continue;
+    }
+
+    let targetList: PipelinesListFilesResult;
+    try {
+      targetList = await adapter.listFiles(machine.environmentId);
+    } catch (error) {
+      const detail = copyErrorDetail(error);
+      files.push(...sourceFiles.map((sourceFile) => blocked(sourceFile, "failed", detail)));
+      targetsOutcomes.push({ machine, files });
+      continue;
+    }
+
+    for (const sourceFile of sourceFiles) {
+      if (sourceFile.file.readonly) {
+        files.push(blocked(sourceFile, "failed", null));
+        continue;
+      }
+      if (sourceFile.error !== null || sourceFile.text === null) {
+        files.push({
+          path: sourceFile.file.path,
+          status: "failed",
+          detail: sourceFile.error,
+        });
+        continue;
+      }
+      if (targetList.files.some((file) => file.path === sourceFile.file.path && file.readonly)) {
+        files.push({
+          path: sourceFile.file.path,
+          status: "read-only",
+          detail: null,
+        });
+        continue;
+      }
+
+      try {
+        const current = await adapter.readFile(machine.environmentId, sourceFile.file.path);
+        if (current.revision !== null && current.text === sourceFile.text) {
+          files.push({ path: sourceFile.file.path, status: "up-to-date", detail: null });
+          continue;
+        }
+        const saved = await adapter.writeFile(machine.environmentId, {
+          path: sourceFile.file.path,
+          text: sourceFile.text,
+          expectedRevision: current.revision,
+        });
+        files.push({
+          path: sourceFile.file.path,
+          status: saved.saved ? "saved" : "changed",
+          detail: null,
+        });
+      } catch (error) {
+        files.push({
+          path: sourceFile.file.path,
+          status: isPipelinesCopyReadOnlyError(error) ? "read-only" : "failed",
+          detail: copyErrorDetail(error),
+        });
+      }
+    }
+    targetsOutcomes.push({ machine, files });
+  }
+  return { source, targets: targetsOutcomes };
 }

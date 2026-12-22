@@ -17,8 +17,14 @@ import {
 } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { OrchestrationV2CreationSource } from "./orchestrationV2.ts";
-import { DEFAULT_STAGE_SUFFIX, DEFAULT_AUTO_STAGE_SUFFIX } from "./pipelines.default.ts";
-export { DEFAULT_PIPELINES_CONFIG_TEXT } from "./pipelines.default.ts";
+import {
+  DEFAULT_AUTO_STAGE_SUFFIX,
+  DEFAULT_PIPELINES_CONFIG_TEXT,
+  DEFAULT_STAGE_SUFFIX,
+} from "./pipelines.default.ts";
+
+// The default config text and the fallback suffixes live in pipelines.default.ts (data, not code).
+export { DEFAULT_AUTO_STAGE_SUFFIX, DEFAULT_PIPELINES_CONFIG_TEXT, DEFAULT_STAGE_SUFFIX };
 
 export const PIPELINES_FILE_NAME = "pipelines.json";
 export const MAX_PIPELINES = 50;
@@ -163,12 +169,32 @@ export const ThreadPipelineState = Schema.Struct({
 });
 export type ThreadPipelineState = typeof ThreadPipelineState.Type;
 
+/**
+ * Top-level shape of pipelines.json: the pipelines plus the optional prompt
+ * suffixes appended to every stage prompt. Unknown keys are ignored, so older
+ * files (and comments, via lenient parsing) keep working.
+ */
+export const PipelinesFileEnvelope = Schema.Struct({
+  pipelines: Schema.Array(Schema.Unknown),
+  stageSuffix: Schema.optional(Schema.String),
+  autoStageSuffix: Schema.optional(Schema.String),
+});
+export type PipelinesFileEnvelope = typeof PipelinesFileEnvelope.Type;
+
 export const PipelinesSnapshot = Schema.Struct({
   configPath: TrimmedNonEmptyString,
   pipelines: Schema.Array(PipelineDefinition),
   /** Problems found in pipelines.json; the pipelines without one are still offered. */
   issues: Schema.Array(Schema.String),
   threads: Schema.Array(ThreadPipelineState),
+  /**
+   * The config file's top-level "stageSuffix", appended to every stage prompt;
+   * null/absent: DEFAULT_STAGE_SUFFIX applies. Optional so older servers and
+   * test fixtures that predate the field still decode.
+   */
+  stageSuffix: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Same for "autoStageSuffix", appended only in auto mode. */
+  autoStageSuffix: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type PipelinesSnapshot = typeof PipelinesSnapshot.Type;
 
@@ -247,16 +273,25 @@ export class PipelineError extends Schema.TaggedError<PipelineError>()("Pipeline
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
+/** Prompt suffixes from the config file; absent/null fields fall back to the built-in defaults. */
+export interface PipelineStageSuffixes {
+  readonly stageSuffix?: string | null | undefined;
+  readonly autoStageSuffix?: string | null | undefined;
+}
+
 export function renderPipelineStagePrompt(
   prompt: string,
   input: string,
   stageId?: PipelineStageId,
   auto?: boolean,
+  suffixes?: PipelineStageSuffixes,
 ): string {
+  const fill = (text: string) =>
+    text.replaceAll("{input}", input).replaceAll("{stageId}", stageId ?? "");
   const body = prompt.replaceAll("{input}", input);
-  const rule = DEFAULT_STAGE_SUFFIX.replaceAll("{stageId}", stageId ?? "");
-  const autoRule = auto === true ? DEFAULT_AUTO_STAGE_SUFFIX : "";
-
+  const rule = fill(suffixes?.stageSuffix ?? DEFAULT_STAGE_SUFFIX);
+  const autoRule =
+    auto === true ? fill(suffixes?.autoStageSuffix ?? DEFAULT_AUTO_STAGE_SUFFIX) : "";
   return `${body}\n${rule}${autoRule}`;
 }
 

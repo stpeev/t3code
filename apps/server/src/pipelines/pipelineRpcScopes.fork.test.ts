@@ -19,8 +19,16 @@ describe("pipeline RPC authorization scopes", () => {
       AuthOrchestrationReadScope,
     );
     for (const method of [
+      WS_METHODS.pipelinesListFiles,
+      WS_METHODS.pipelinesSubscribeFiles,
+      WS_METHODS.pipelinesReadFile,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
+    }
+    for (const method of [
       WS_METHODS.pipelinesEnsureConfigFile,
       WS_METHODS.pipelinesSaveConfigText,
+      WS_METHODS.pipelinesWriteFile,
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
     }

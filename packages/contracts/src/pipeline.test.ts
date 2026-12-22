@@ -62,6 +62,58 @@ describe("renderPipelineStagePrompt", () => {
   });
 });
 
+describe("renderPipelineStagePrompt suffixes", () => {
+  it("uses the config's stageSuffix instead of the default, filling {input} and {stageId}", () => {
+    const rendered = renderPipelineStagePrompt(
+      "Plan {input}.",
+      "X",
+      PipelineStageId.make("plan"),
+      false,
+      {
+        stageSuffix: "CUSTOM RULE for {stageId} on {input}.",
+        autoStageSuffix: null,
+      },
+    );
+    expect(rendered).toBe("Plan X.\nCUSTOM RULE for plan on X.");
+    expect(rendered).not.toContain("Pipeline rule:");
+  });
+
+  it("appends the config's autoStageSuffix only in auto mode", () => {
+    const suffixes = { stageSuffix: null, autoStageSuffix: "AUTO {stageId}" };
+    const manual = renderPipelineStagePrompt(
+      "P.",
+      "X",
+      PipelineStageId.make("plan"),
+      false,
+      suffixes,
+    );
+    expect(manual).not.toContain("AUTO");
+    const auto = renderPipelineStagePrompt("P.", "X", PipelineStageId.make("plan"), true, suffixes);
+    expect(auto).toContain("AUTO plan");
+    expect(auto).toContain("Pipeline rule:"); // stageSuffix fell back to the default
+  });
+
+  it("treats an empty suffix as deliberate: nothing is appended", () => {
+    const rendered = renderPipelineStagePrompt("P.", "X", PipelineStageId.make("plan"), true, {
+      stageSuffix: "",
+      autoStageSuffix: "",
+    });
+    expect(rendered).toBe("P.\n");
+  });
+
+  it("falls back to the exported defaults when suffixes are absent or null", () => {
+    const stageId = PipelineStageId.make("plan");
+    for (const suffixes of [undefined, {}, { stageSuffix: null, autoStageSuffix: null }]) {
+      expect(renderPipelineStagePrompt("P.", "X", stageId, false, suffixes)).toBe(
+        renderPipelineStagePrompt("P.", "X", stageId, false),
+      );
+      expect(renderPipelineStagePrompt("P.", "X", stageId, true, suffixes)).toBe(
+        renderPipelineStagePrompt("P.", "X", stageId, true),
+      );
+    }
+  });
+});
+
 describe("renderPipelineVerifyPrompt", () => {
   it("names the stage, the criteria and the verdict lines", () => {
     const rendered = renderPipelineVerifyPrompt(

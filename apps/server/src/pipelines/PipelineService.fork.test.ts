@@ -50,6 +50,8 @@ const autoFlow = PipelineId.make("auto-flow");
 const stepA = PipelineStageId.make("step-a");
 const stepB = PipelineStageId.make("step-b");
 const definitions: PipelineDefinitions.PipelineDefinitionsState = {
+  stageSuffix: null,
+  autoStageSuffix: null,
   pipelines: [
     {
       id: ticket,

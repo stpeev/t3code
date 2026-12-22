@@ -3702,6 +3702,14 @@ const layerWsRpc = (
           [WS_METHODS.pipelinesGetConfigText]: (_input) => pipelineDefinitions.readConfigText,
           [WS_METHODS.pipelinesSaveConfigText]: (input) =>
             pipelineDefinitions.saveConfigText(input),
+          [WS_METHODS.pipelinesListFiles]: (_input) => pipelineDefinitions.listFiles(),
+          [WS_METHODS.pipelinesSubscribeFiles]: () =>
+            pipelineDefinitions.changes.pipe(
+              Stream.mapEffect(() => pipelineDefinitions.listFiles().pipe(Effect.result)),
+              Stream.filterMap((result) => result),
+            ),
+          [WS_METHODS.pipelinesReadFile]: (input) => pipelineDefinitions.readFile(input),
+          [WS_METHODS.pipelinesWriteFile]: (input) => pipelineDefinitions.writeFile(input),
           [WS_METHODS.pipelinesStartStage]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(pipelines.startStage(input)),

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { decodePipelinesFile } from "./pipelines.fork.ts";
+import {
+  DEFAULT_AUTO_STAGE_SUFFIX,
+  DEFAULT_PIPELINES_CONFIG_TEXT,
+  DEFAULT_STAGE_SUFFIX,
+} from "@t3tools/contracts";
+
+import { decodePipelinesFile, pipelinesStarterFiles } from "./pipelines.fork.ts";
 
 const pipeline = (id: string, stageIds: ReadonlyArray<string> = ["plan"]) => ({
   id,
@@ -89,6 +95,49 @@ describe("decodePipelinesFile", () => {
     expect(state.pipelines).toHaveLength(50);
     expect(state.issues).toEqual([
       "Pipeline 51 and the ones after it are skipped: the limit is 50.",
+    ]);
+  });
+
+  it("reads the top-level stageSuffix/autoStageSuffix, null when absent", () => {
+    const withSuffixes = decodePipelinesFile(
+      JSON.stringify({
+        pipelines: [pipeline("a")],
+        stageSuffix: "S {stageId}",
+        autoStageSuffix: "A",
+      }),
+    );
+    expect(withSuffixes.stageSuffix).toBe("S {stageId}");
+    expect(withSuffixes.autoStageSuffix).toBe("A");
+
+    const without = decodePipelinesFile(JSON.stringify({ pipelines: [pipeline("a")] }));
+    expect(without.stageSuffix).toBeNull();
+    expect(without.autoStageSuffix).toBeNull();
+  });
+
+  it("keeps the shipped default file's suffixes in sync with the engine defaults", () => {
+    const state = decodePipelinesFile(DEFAULT_PIPELINES_CONFIG_TEXT);
+    expect(state.issues).toEqual([]);
+    expect(state.stageSuffix).toBe(DEFAULT_STAGE_SUFFIX);
+    expect(state.autoStageSuffix).toBe(DEFAULT_AUTO_STAGE_SUFFIX);
+  });
+
+  it("generates a split YAML starter from the canonical default", () => {
+    const files = pipelinesStarterFiles();
+    const byPath = new Map(files.map((file) => [file.path, file.text]));
+    const root = byPath.get("pipelines.yaml");
+
+    expect(root).toContain("stageSuffix: !includeText ./suffixes/stage.md");
+    expect(root).toContain("  - !include ./pipelines/standard.yaml");
+    expect(byPath.get("suffixes/stage.md")).toBe(DEFAULT_STAGE_SUFFIX);
+    expect(byPath.get("suffixes/auto.md")).toBe(DEFAULT_AUTO_STAGE_SUFFIX);
+    expect(files.map((file) => file.path)).toEqual([
+      "pipelines.yaml",
+      "suffixes/stage.md",
+      "suffixes/auto.md",
+      "pipelines/standard.yaml",
+      "pipelines/goal.yaml",
+      "pipelines/epic.yaml",
+      "pipelines/epic-story.yaml",
     ]);
   });
 });
