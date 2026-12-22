@@ -19,14 +19,14 @@ import { ModelSelection } from "./modelSelection.ts";
 import { OrchestrationV2CreationSource } from "./orchestrationV2.ts";
 import {
   DEFAULT_AUTO_STAGE_SUFFIX,
-  DEFAULT_PIPELINES_CONFIG_TEXT,
+  DEFAULT_PIPELINE_FILES,
   DEFAULT_STAGE_SUFFIX,
-} from "./pipelines.default.ts";
+} from "./pipelines.default.generated.ts";
 
-// The default config text and the fallback suffixes live in pipelines.default.ts (data, not code).
-export { DEFAULT_AUTO_STAGE_SUFFIX, DEFAULT_PIPELINES_CONFIG_TEXT, DEFAULT_STAGE_SUFFIX };
+// The generated defaults come from the canonical pipeline-yaml/ source tree.
+export { DEFAULT_AUTO_STAGE_SUFFIX, DEFAULT_PIPELINE_FILES, DEFAULT_STAGE_SUFFIX };
 
-export const PIPELINES_FILE_NAME = "pipelines.json";
+export const PIPELINES_FILE_NAME = "pipelines.yaml";
 export const MAX_PIPELINES = 50;
 const MAX_PIPELINE_STAGES = 20;
 const MAX_PIPELINES_CONFIG_CHARS = 200_000;
@@ -170,9 +170,9 @@ export const ThreadPipelineState = Schema.Struct({
 export type ThreadPipelineState = typeof ThreadPipelineState.Type;
 
 /**
- * Top-level shape of pipelines.json: the pipelines plus the optional prompt
- * suffixes appended to every stage prompt. Unknown keys are ignored, so older
- * files (and comments, via lenient parsing) keep working.
+ * Top-level shape of pipelines.yaml: the pipelines plus the optional prompt
+ * suffixes appended to every stage prompt. Unknown keys are ignored so additive
+ * config changes do not invalidate the whole file.
  */
 export const PipelinesFileEnvelope = Schema.Struct({
   pipelines: Schema.Array(Schema.Unknown),
@@ -184,7 +184,7 @@ export type PipelinesFileEnvelope = typeof PipelinesFileEnvelope.Type;
 export const PipelinesSnapshot = Schema.Struct({
   configPath: TrimmedNonEmptyString,
   pipelines: Schema.Array(PipelineDefinition),
-  /** Problems found in pipelines.json; the pipelines without one are still offered. */
+  /** Problems found in pipelines.yaml; the pipelines without one are still offered. */
   issues: Schema.Array(Schema.String),
   threads: Schema.Array(ThreadPipelineState),
   /**
@@ -247,7 +247,7 @@ export type PipelinesEnsureConfigFileResult = typeof PipelinesEnsureConfigFileRe
 export const PipelinesGetConfigTextInput = Schema.Struct({});
 export type PipelinesGetConfigTextInput = typeof PipelinesGetConfigTextInput.Type;
 
-/** What pipelines.json holds right now; `revision` is null while there is no file. */
+/** What pipelines.yaml holds right now; `revision` is null while there is no file. */
 export const PipelinesConfigText = Schema.Struct({
   text: Schema.String,
   revision: Schema.NullOr(Schema.String),
@@ -431,7 +431,7 @@ export const pipelineWsRpcs = [
   WsPipelinesSetAutomationRpc,
 ] as const;
 
-// Writes the starter pipelines.json into the server's home, as keybinding edits do.
+// Writes the starter pipelines.yaml into the server's home, as keybinding edits do.
 export const PIPELINE_CLIENT_GUARDED_RPC_SCOPES = {
   [PIPELINE_WS_METHODS.pipelinesEnsureConfigFile]: AuthSettingsWriteScope,
   [PIPELINE_WS_METHODS.pipelinesSaveConfigText]: AuthSettingsWriteScope,

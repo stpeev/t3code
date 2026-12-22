@@ -74,7 +74,7 @@ export function installPipelines(input: {
   const root = plans.find((plan) => plan.file.path === "pipelines.yaml");
   const alternativeRoots: InstallPlan[] =
     root === undefined || root.current === null
-      ? (["pipelines.yml", "pipelines.json"] as const).flatMap((name) => {
+      ? (["pipelines.yml"] as const).flatMap((name) => {
           const target = NodePath.join(input.targetDir, name);
           if (!fs.existsSync(target)) return [];
           return [

@@ -19,8 +19,6 @@ export const PipelinesConfigFile = Schema.Struct({
   path: Schema.String,
   /** True when the root config reaches this file through !include / !includeText. */
   included: Schema.Boolean,
-  /** Legacy JSON is readable but is not replaced by the YAML file API. */
-  readonly: Schema.Boolean,
 });
 export type PipelinesConfigFile = typeof PipelinesConfigFile.Type;
 

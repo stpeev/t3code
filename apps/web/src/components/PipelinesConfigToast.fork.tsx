@@ -50,21 +50,21 @@ function PipelinesConfigWarning(props: {
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: m(msg("Unable to open pipelines.json")),
+                title: m(msg("Unable to open pipelines.yaml")),
                 description:
                   error instanceof Error ? error.message : m(msg("Unknown error opening file.")),
               }),
             );
           }}
         >
-          <T>Open pipelines.json</T>
+          <T>Open pipelines.yaml</T>
         </Button>
       </span>
     </>
   );
 }
 
-/** Toasts the primary server's pipelines.json problems as they appear. */
+/** Toasts the primary server's pipelines.yaml problems as they appear. */
 export function startPipelinesConfigToasts(m: M): () => void {
   const filter = createPipelinesConfigToastFilter();
   return subscribeAtomChanges(primaryPipelinesConfigAtom, (config) => {

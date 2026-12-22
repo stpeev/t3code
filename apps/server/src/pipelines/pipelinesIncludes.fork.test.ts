@@ -1,9 +1,8 @@
-import { DEFAULT_PIPELINES_CONFIG_TEXT } from "@t3tools/contracts";
-import { decodePipelinesFile, decodePipelinesValue } from "@t3tools/shared/pipelines";
+import { DEFAULT_PIPELINE_FILES } from "@t3tools/contracts";
+import { decodePipelinesValue } from "@t3tools/shared/pipelines";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import { stringify as toYaml } from "yaml";
 
 import {
   parseYamlWithIncludes,
@@ -148,39 +147,25 @@ it.effect("allows the same file twice when it is not on the current path", () =>
   }),
 );
 
-it.effect("reassembles the shipped default after splitting it into files", () =>
+it.effect("reassembles the canonical YAML source tree", () =>
   Effect.gen(function* () {
-    const shipped = JSON.parse(DEFAULT_PIPELINES_CONFIG_TEXT) as {
-      pipelines: ReadonlyArray<{ id: string }>;
-      stageSuffix: string;
-      autoStageSuffix: string;
-    };
-    const split: Record<string, string> = {
-      "/cfg/suffixes/stage.md": shipped.stageSuffix,
-      "/cfg/suffixes/auto.md": shipped.autoStageSuffix,
-    };
-    for (const pipeline of shipped.pipelines) {
-      split[`/cfg/pipelines/${pipeline.id}.yaml`] = toYaml(pipeline);
-    }
-    const rootText = [
-      "stageSuffix: !includeText ./suffixes/stage.md",
-      "autoStageSuffix: !includeText ./suffixes/auto.md",
-      "pipelines:",
-      ...shipped.pipelines.map((pipeline) => `  - !include ./pipelines/${pipeline.id}.yaml`),
-      "",
-    ].join("\n");
-
+    const split = Object.fromEntries(
+      DEFAULT_PIPELINE_FILES.map((file) => [`/cfg/${file.path}`, file.text]),
+    );
     const value = yield* parseYamlWithIncludes({
-      text: rootText,
+      text: split["/cfg/pipelines.yaml"]!,
       dir: "/cfg",
       file: "/cfg/pipelines.yaml",
       host: host(split),
     });
 
-    // Splitting the 4-pipeline default into 6 files must decode to the same config.
+    const state = decodePipelinesValue(value);
+    assert.deepEqual(state.issues, []);
     assert.deepEqual(
-      decodePipelinesValue(value),
-      decodePipelinesFile(DEFAULT_PIPELINES_CONFIG_TEXT),
+      state.pipelines.map((pipeline) => pipeline.id),
+      ["standard", "goal", "epic", "epic-story"],
     );
+    assert.strictEqual(state.stageSuffix, split["/cfg/suffixes/stage.md"]);
+    assert.strictEqual(state.autoStageSuffix, split["/cfg/suffixes/auto.md"]);
   }),
 );

@@ -17,13 +17,16 @@ const fakeFs = (files: Record<string, string> = {}) => {
   const disk = new Map(Object.entries(files));
   const writes: string[] = [];
   const copies: Array<[string, string]> = [];
+  const reads: string[] = [];
   return {
     disk,
     writes,
     copies,
+    reads,
     fs: {
       existsSync: (path: string) => disk.has(path),
       readFileSync: (path: string) => {
+        reads.push(path);
         const content = disk.get(path);
         if (content === undefined) throw new Error(`ENOENT: ${path}`);
         return content;
@@ -112,9 +115,9 @@ describe("installPipelines", () => {
     expect(disk.get(extra)).toBe("EXTRA");
   });
 
-  it("keeps an alternative legacy root unless force is explicit, and never rewrites it", () => {
-    const legacy = target("pipelines.json");
-    const unforced = fakeFs({ [legacy]: "LEGACY" });
+  it("keeps an alternative YAML root unless force is explicit", () => {
+    const alternative = target("pipelines.yml");
+    const unforced = fakeFs({ [alternative]: "ALTERNATIVE" });
     const kept = installPipelines({
       targetDir,
       force: false,
@@ -124,7 +127,7 @@ describe("installPipelines", () => {
     expect(kept.status).toBe("kept");
     expect(unforced.writes).toEqual([]);
 
-    const forced = fakeFs({ [legacy]: "LEGACY" });
+    const forced = fakeFs({ [alternative]: "ALTERNATIVE" });
     const installed = installPipelines({
       targetDir,
       force: true,
@@ -132,9 +135,22 @@ describe("installPipelines", () => {
       fs: forced.fs,
     });
     expect(installed.status).toBe("installed");
-    expect(forced.disk.get(legacy)).toBe("LEGACY");
-    expect(forced.disk.has(`${legacy}.bak`)).toBe(false);
+    expect(forced.disk.get(alternative)).toBe("ALTERNATIVE");
+    expect(forced.disk.has(`${alternative}.bak`)).toBe(false);
     expect(forced.disk.get(target("pipelines.yaml"))).toBe("ROOT");
-    expect(installed.files.find((file) => file.path === "pipelines.json")?.status).toBe("kept");
+    expect(installed.files.find((file) => file.path === "pipelines.yml")?.status).toBe("kept");
+  });
+
+  it("ignores an old JSON file without reading or deleting it", () => {
+    const legacy = target("pipelines.json");
+    const { disk, reads, fs } = fakeFs({ [legacy]: "LEGACY" });
+    const result = installPipelines({ targetDir, force: false, files: fixture, fs });
+
+    expect(result.status).toBe("installed");
+    expect(reads).not.toContain(legacy);
+    expect(disk.get(legacy)).toBe("LEGACY");
+    expect(disk.has(`${legacy}.bak`)).toBe(false);
+    expect(disk.get(target("pipelines.yaml"))).toBe("ROOT");
+    expect(result.files.some((file) => file.path === "pipelines.json")).toBe(false);
   });
 });

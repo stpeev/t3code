@@ -1,13 +1,18 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { DEFAULT_PIPELINES_CONFIG_TEXT, renderPipelineStagePrompt } from "@t3tools/contracts";
+import {
+  DEFAULT_AUTO_STAGE_SUFFIX,
+  DEFAULT_STAGE_SUFFIX,
+  renderPipelineStagePrompt,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { decodePipelinesFile, pipelinesStarterFiles } from "@t3tools/shared/pipelines";
+import { pipelinesStarterFiles } from "@t3tools/shared/pipelines";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import { stringify as toYaml } from "yaml";
 
 import * as ServerConfig from "../config.ts";
 import * as PipelineDefinitions from "./PipelineDefinitions.fork.ts";
@@ -68,9 +73,10 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
 
       assert.deepEqual(result, { path: definitions.configPath, created: true });
       // The seeded tree is exactly the canonical default, suffixes included.
-      assert.deepEqual(state, decodePipelinesFile(DEFAULT_PIPELINES_CONFIG_TEXT));
       assert.deepEqual(pipelineIds(state), ["standard", "goal", "epic", "epic-story"]);
       assert.deepEqual(state.issues, []);
+      assert.strictEqual(state.stageSuffix, DEFAULT_STAGE_SUFFIX);
+      assert.strictEqual(state.autoStageSuffix, DEFAULT_AUTO_STAGE_SUFFIX);
       for (const file of pipelinesStarterFiles()) {
         assert.strictEqual(yield* fs.readFileString(path.join(stateDir, file.path)), file.text);
       }
@@ -81,7 +87,7 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const definitions = yield* PipelineDefinitions.PipelineDefinitions;
-      const contents = JSON.stringify({ pipelines: [pipeline("mine")] });
+      const contents = toYaml({ pipelines: [pipeline("mine")] });
       yield* fs.writeFileString(definitions.configPath, contents);
 
       const result = yield* definitions.ensureConfigFile;
@@ -145,21 +151,32 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
     }).pipe(Effect.provide(layerConfig())),
   );
 
-  it.effect("reports a pipelines.json it can't read as a problem, not a failure", () =>
+  it.effect("ignores an old JSON config and seeds YAML without touching it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const { stateDir } = yield* ServerConfig.ServerConfig;
-      yield* fs.makeDirectory(path.join(stateDir, "pipelines.json"), { recursive: true });
+      const legacyPath = path.join(stateDir, "pipelines.json");
+      const contents = JSON.stringify({ pipelines: [pipeline("legacy")] });
+      yield* fs.writeFileString(legacyPath, contents);
 
       const definitions = yield* PipelineDefinitions.PipelineDefinitions.pipe(
         Effect.provide(PipelineDefinitions.layer),
       );
-      const state = yield* definitions.current;
+      assert.deepEqual(yield* definitions.current, {
+        pipelines: [],
+        issues: [],
+        stageSuffix: null,
+        autoStageSuffix: null,
+      });
+      assert.deepEqual((yield* definitions.listFiles()).files, []);
+      const readError = yield* Effect.flip(definitions.readFile({ path: "pipelines.json" }));
+      assert.match(readError.message, /Not a pipelines config file/);
 
-      assert.deepEqual(state.pipelines, []);
-      assert.lengthOf(state.issues, 1);
-      assert.match(state.issues[0] ?? "", /^Could not read pipelines\.json: /);
+      const ensured = yield* definitions.ensureConfigFile;
+      assert.isTrue(ensured.created);
+      assert.isTrue(yield* fs.exists(path.join(stateDir, "pipelines.yaml")));
+      assert.strictEqual(yield* fs.readFileString(legacyPath), contents);
     }).pipe(Effect.provide(layerConfig())),
   );
 
@@ -167,7 +184,9 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const definitions = yield* PipelineDefinitions.PipelineDefinitions;
-      const valid = JSON.stringify({ pipelines: [pipeline("mine")] });
+      const valid = toYaml({ pipelines: [pipeline("mine")] });
+      const staleText = "pipelines: []\n";
+      const brokenText = "pipelines: [\n";
 
       assert.deepEqual(yield* definitions.readConfigText, { text: "", revision: null });
 
@@ -178,21 +197,21 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
       assert.deepEqual(pipelineIds(yield* definitions.current), ["mine"]);
 
       // Another machine's edit lands first, so this editor's revision is stale.
-      yield* fs.writeFileString(definitions.configPath, `{ "pipelines": [] }`);
+      yield* fs.writeFileString(definitions.configPath, staleText);
       const stale = yield* definitions.saveConfigText({
         text: "mine",
         expectedRevision: first.current.revision,
       });
       assert.isFalse(stale.saved);
-      assert.equal(stale.current.text, `{ "pipelines": [] }`);
-      assert.equal(yield* fs.readFileString(definitions.configPath), `{ "pipelines": [] }`);
+      assert.equal(stale.current.text, staleText);
+      assert.equal(yield* fs.readFileString(definitions.configPath), staleText);
 
       const broken = yield* definitions.saveConfigText({
-        text: "{ not json",
+        text: brokenText,
         expectedRevision: stale.current.revision,
       });
       assert.isTrue(broken.saved);
-      assert.equal(yield* fs.readFileString(definitions.configPath), "{ not json");
+      assert.equal(yield* fs.readFileString(definitions.configPath), brokenText);
       assert.lengthOf((yield* definitions.current).issues, 1);
     }).pipe(Effect.provide(layerDefinitions())),
   );
@@ -230,10 +249,10 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
 
       assert.strictEqual(listed.root, "pipelines.yaml");
       assert.deepEqual(listed.files, [
-        { path: "pipelines.yaml", included: true, readonly: false },
-        { path: "pipelines/draft.yaml", included: false, readonly: false },
-        { path: "pipelines/mine.yaml", included: true, readonly: false },
-        { path: "rule.md", included: true, readonly: false },
+        { path: "pipelines.yaml", included: true },
+        { path: "pipelines/draft.yaml", included: false },
+        { path: "pipelines/mine.yaml", included: true },
+        { path: "rule.md", included: true },
       ]);
     }).pipe(Effect.provide(layerConfig())),
   );
@@ -344,6 +363,7 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         ["pipelines.yaml"],
       );
       for (const candidate of [
+        "pipelines.json",
         "logs/secret.yaml",
         "themes/theme.yaml",
         "settings.json",
@@ -356,49 +376,6 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         );
         assert.match(writeError.message, /Not a pipelines config file/);
       }
-    }).pipe(Effect.provide(layerConfig())),
-  );
-
-  it.effect("keeps legacy JSON readable and read-only", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const { stateDir } = yield* ServerConfig.ServerConfig;
-      const contents = JSON.stringify({ pipelines: [pipeline("legacy")] });
-      const legacyPath = path.join(stateDir, "pipelines.json");
-      yield* fs.writeFileString(legacyPath, contents);
-
-      const definitions = yield* PipelineDefinitions.PipelineDefinitions.pipe(
-        Effect.provide(PipelineDefinitions.layer),
-      );
-      assert.strictEqual(path.basename(definitions.configPath), "pipelines.json");
-      assert.deepEqual(yield* definitions.ensureConfigFile, {
-        path: definitions.configPath,
-        created: false,
-      });
-      assert.deepEqual(yield* definitions.listFiles(), {
-        root: "pipelines.json",
-        configDir: stateDir,
-        homeDir: (yield* ServerConfig.ServerConfig).baseDir,
-        files: [{ path: "pipelines.json", included: true, readonly: true }],
-      });
-
-      const found = yield* definitions.readFile({ path: "pipelines.json" });
-      assert.strictEqual(found.text, contents);
-      const writeError = yield* Effect.flip(
-        definitions.writeFile({
-          path: "pipelines.json",
-          text: "{}",
-          expectedRevision: found.revision,
-        }),
-      );
-      assert.match(writeError.message, /legacy read-only/);
-      const saveError = yield* Effect.flip(
-        definitions.saveConfigText({ text: "{}", expectedRevision: found.revision }),
-      );
-      assert.match(saveError.message, /legacy read-only/);
-      assert.isFalse(yield* fs.exists(path.join(stateDir, "pipelines.yaml")));
-      assert.strictEqual(yield* fs.readFileString(legacyPath), contents);
     }).pipe(Effect.provide(layerConfig())),
   );
 

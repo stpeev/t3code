@@ -1,5 +1,4 @@
 import { msg, type M } from "gt-i18n";
-import * as Schema from "effect/Schema";
 import type {
   EnvironmentId,
   PipelineAutomation,
@@ -17,10 +16,10 @@ import type {
   ThreadPipelineState,
 } from "@t3tools/contracts";
 
-/** A thread's saved stage, read against the pipelines.json the server has now. */
+/** A thread's saved stage, read against the pipelines.yaml the server has now. */
 export interface ThreadPipelineProgress {
   readonly state: ThreadPipelineState;
-  /** Null once pipelines.json no longer defines the thread's pipeline. */
+  /** Null once pipelines.yaml no longer defines the thread's pipeline. */
   readonly pipeline: PipelineDefinition | null;
   /** Null once the pipeline no longer has the thread's stage. */
   readonly stage: PipelineStage | null;
@@ -96,7 +95,7 @@ export function planPipelineCommand(
   if (pipeline === undefined || stage === undefined) {
     return {
       ok: false,
-      message: m(msg`There is no pipeline "${{ id: pipelineId }}" in pipelines.json.`),
+      message: m(msg`There is no pipeline "${{ id: pipelineId }}" in pipelines.yaml.`),
     };
   }
   if (input.newThread && task === "") {
@@ -117,13 +116,13 @@ export interface PipelineStageLabels {
   readonly pipelineId: PipelineId;
   readonly stageName: string;
   /**
-   * The stage's own `color` from pipelines.json, else the position gradient:
+   * The stage's own `color` from pipelines.yaml, else the position gradient:
    * amber early, cool blues later;
-   * position; null only when the stage left pipelines.json (chip falls back to
+   * position; null only when the stage left pipelines.yaml (chip falls back to
    * the pipeline hue).
    */
   readonly color: string | null;
-  /** 1-based; 0 once the stage left pipelines.json. */
+  /** 1-based; 0 once the stage left pipelines.yaml. */
   readonly position: number;
   readonly stageCount: number;
   /**
@@ -150,7 +149,7 @@ function progressColor(position: number, stageCount: number): string {
   return `hsl(${Math.round(hue)} 70% 45%)`;
 }
 
-/** A stage pipelines.json no longer lists keeps its saved id and loses its place. */
+/** A stage pipelines.yaml no longer lists keeps its saved id and loses its place. */
 export function labelThreadPipelineStage(progress: ThreadPipelineProgress): PipelineStageLabels {
   const { pipeline, stage, state } = progress;
   const pipelineName = pipeline?.name ?? state.pipelineId;
@@ -170,7 +169,7 @@ export function labelThreadPipelineStage(progress: ThreadPipelineProgress): Pipe
     return {
       ...base,
       short: state.stageId,
-      spoken: `pipeline ${pipelineName}, stage ${state.stageId}, no longer in pipelines.json`,
+      spoken: `pipeline ${pipelineName}, stage ${state.stageId}, no longer in pipelines.yaml`,
     };
   }
   return {
@@ -183,13 +182,7 @@ export function labelThreadPipelineStage(progress: ThreadPipelineProgress): Pipe
   };
 }
 
-export type PipelinesCopyFileStatus =
-  | "saved"
-  | "up-to-date"
-  | "changed"
-  | "read-only"
-  | "no-access"
-  | "failed";
+export type PipelinesCopyFileStatus = "saved" | "up-to-date" | "changed" | "no-access" | "failed";
 
 export interface PipelinesCopyMachine {
   readonly environmentId: EnvironmentId;
@@ -222,13 +215,6 @@ export interface PipelinesCopyAdapter {
   ) => Promise<PipelinesSaveConfigTextResult>;
 }
 
-export class PipelinesCopyReadOnlyError extends Schema.TaggedError<PipelinesCopyReadOnlyError>()(
-  "PipelinesCopyReadOnlyError",
-  { message: Schema.String },
-) {}
-
-const isPipelinesCopyReadOnlyError = Schema.is(PipelinesCopyReadOnlyError);
-
 const copyErrorDetail = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
@@ -251,10 +237,6 @@ export async function copyPipelinesTree(
   const sourceList = await adapter.listFiles(source.environmentId);
   const sourceFiles: PipelinesCopySourceFile[] = [];
   for (const file of sourceList.files) {
-    if (file.readonly) {
-      sourceFiles.push({ file, text: null, error: null });
-      continue;
-    }
     try {
       const current = await adapter.readFile(source.environmentId, file.path);
       if (current.revision === null) {
@@ -269,38 +251,19 @@ export async function copyPipelinesTree(
   const targetsOutcomes: PipelinesCopyTargetOutcome[] = [];
   for (const machine of targets) {
     const files: PipelinesCopyFileOutcome[] = [];
-    const blocked = (
-      sourceFile: PipelinesCopySourceFile,
-      status: "no-access" | "failed",
-      detail: string | null,
-    ) =>
-      ({
-        path: sourceFile.file.path,
-        status: sourceFile.file.readonly ? "read-only" : status,
-        detail: sourceFile.file.readonly ? null : detail,
-      }) satisfies PipelinesCopyFileOutcome;
-
     if (!adapter.canWrite(machine.environmentId)) {
-      files.push(...sourceFiles.map((sourceFile) => blocked(sourceFile, "no-access", null)));
-      targetsOutcomes.push({ machine, files });
-      continue;
-    }
-
-    let targetList: PipelinesListFilesResult;
-    try {
-      targetList = await adapter.listFiles(machine.environmentId);
-    } catch (error) {
-      const detail = copyErrorDetail(error);
-      files.push(...sourceFiles.map((sourceFile) => blocked(sourceFile, "failed", detail)));
+      files.push(
+        ...sourceFiles.map((sourceFile) => ({
+          path: sourceFile.file.path,
+          status: "no-access" as const,
+          detail: null,
+        })),
+      );
       targetsOutcomes.push({ machine, files });
       continue;
     }
 
     for (const sourceFile of sourceFiles) {
-      if (sourceFile.file.readonly) {
-        files.push(blocked(sourceFile, "failed", null));
-        continue;
-      }
       if (sourceFile.error !== null || sourceFile.text === null) {
         files.push({
           path: sourceFile.file.path,
@@ -309,15 +272,6 @@ export async function copyPipelinesTree(
         });
         continue;
       }
-      if (targetList.files.some((file) => file.path === sourceFile.file.path && file.readonly)) {
-        files.push({
-          path: sourceFile.file.path,
-          status: "read-only",
-          detail: null,
-        });
-        continue;
-      }
-
       try {
         const current = await adapter.readFile(machine.environmentId, sourceFile.file.path);
         if (current.revision !== null && current.text === sourceFile.text) {
@@ -337,7 +291,7 @@ export async function copyPipelinesTree(
       } catch (error) {
         files.push({
           path: sourceFile.file.path,
-          status: isPipelinesCopyReadOnlyError(error) ? "read-only" : "failed",
+          status: "failed",
           detail: copyErrorDetail(error),
         });
       }

@@ -3032,7 +3032,7 @@
   "b1b6544a2908aef6": "이슈",
   "883cb1fd1467ce6f": "사용량",
   "c2254d7eddf469ff": "Name a pipeline: /pipeline <id> <task>",
-  "dd5df3cf7c6c2c81": ["There is no pipeline \"", ["id"], "\" in pipelines.json."],
+  "cb176dc53fe1fd56": ["There is no pipeline \"", ["id"], "\" in pipelines.yaml."],
   "97cca0fe76bf0213": ["Add the task after the pipeline: /pipeline ", ["id"], " '<task>'"],
   "a4656c0da1840e7b": [["names"], "을(를) 사용하려면 ", ["providerName"], " ", ["version"], " 이상이 필요하지만 Homebrew claude-code cask에는 ", ["latestVersion"], "까지만 있습니다. claude-code@latest cask로 전환하세요: ", ["command"]],
   "20538d70a2b66a9f": [

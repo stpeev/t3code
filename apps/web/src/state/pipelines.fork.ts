@@ -10,7 +10,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
 
-/** The primary server's pipelines.json and its problems, null until its pipelines load. */
+/** The primary server's pipelines.yaml and its problems, null until its pipelines load. */
 export const primaryPipelinesConfigAtom = Atom.make((get) => {
   const environmentId = get(primaryEnvironmentIdAtom);
   if (environmentId === null) return null;

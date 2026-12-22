@@ -1,6 +1,5 @@
 import {
   copyPipelinesTree,
-  PipelinesCopyReadOnlyError,
   type PipelinesCopyAdapter,
   type PipelinesCopyFileStatus,
   type PipelinesCopyMachine,
@@ -54,11 +53,7 @@ function reportFailure(title: string, error: unknown, m: M) {
 function unwrapCopyCommand<A, E>(result: AtomCommandResult<A, E>): A {
   if (result._tag === "Success") return result.value;
   const failure = squashAtomCommandFailure(result);
-  const error = failure instanceof Error ? failure : new Error(String(failure));
-  if (/read-only/i.test(error.message)) {
-    throw new PipelinesCopyReadOnlyError({ message: error.message });
-  }
-  throw error;
+  throw failure instanceof Error ? failure : new Error(String(failure));
 }
 
 function CopyFileStatusLabel(props: { readonly status: PipelinesCopyFileStatus }) {
@@ -69,8 +64,6 @@ function CopyFileStatusLabel(props: { readonly status: PipelinesCopyFileStatus }
       return <T>Already up to date</T>;
     case "changed":
       return <T>Changed before write</T>;
-    case "read-only":
-      return <T>Read-only</T>;
     case "no-access":
       return <T>No access</T>;
     case "failed":
@@ -205,11 +198,6 @@ function PipelineFileRow(props: {
           <Badge variant={file.included ? "success" : "outline"} size="sm">
             {file.included ? <T>Included</T> : <T>Not included</T>}
           </Badge>
-          {file.readonly ? (
-            <Badge variant="warning" size="sm">
-              <T>Legacy read-only</T>
-            </Badge>
-          ) : null}
         </Button>
         <Button
           variant="outline"
@@ -281,9 +269,8 @@ function PipelinesSettingsBody() {
   const [starting, setStarting] = useState(false);
   const [copying, setCopying] = useState(false);
   const [copyReport, setCopyReport] = useState<PipelinesCopyReport | null>(null);
-  const legacy = fileList?.root === "pipelines.json";
   const hasRoot = fileList?.files.some((file) => file.path === fileList.root) ?? false;
-  const showStarter = fileList !== null && !legacy && !hasRoot;
+  const showStarter = fileList !== null && !hasRoot;
 
   const refreshFiles = () => {
     filesQuery.refresh();
@@ -405,14 +392,6 @@ function PipelinesSettingsBody() {
               <T>Refresh</T>
             </Button>
           </div>
-          {legacy ? (
-            <div className="rounded-md border border-warning/40 p-3 text-sm text-warning-foreground">
-              <T>
-                pipelines.json is a legacy read-only fallback. Add pipelines.yaml in your editor to
-                switch to YAML; the JSON file will not be overwritten.
-              </T>
-            </div>
-          ) : null}
           {showStarter ? (
             <div className="flex flex-wrap items-center gap-2 rounded-md border border-border p-3">
               <p className="min-w-48 flex-1 text-sm text-muted-foreground">

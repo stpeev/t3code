@@ -3052,7 +3052,7 @@
   "b1b6544a2908aef6": "課題",
   "883cb1fd1467ce6f": "使用量",
   "c2254d7eddf469ff": "Name a pipeline: /pipeline <id> <task>",
-  "dd5df3cf7c6c2c81": ["There is no pipeline \"", ["id"], "\" in pipelines.json."],
+  "cb176dc53fe1fd56": ["There is no pipeline \"", ["id"], "\" in pipelines.yaml."],
   "97cca0fe76bf0213": ["Add the task after the pipeline: /pipeline ", ["id"], " '<task>'"],
   "a4656c0da1840e7b": [["names"], " を使うには ", ["providerName"], " ", ["version"], " 以降が必要ですが、Homebrew の claude-code cask には ", ["latestVersion"], " までしかありません。claude-code@latest cask に切り替えてください: ", ["command"]],
   "20538d70a2b66a9f": [

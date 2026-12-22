@@ -3024,7 +3024,7 @@
   "b1b6544a2908aef6": "问题",
   "883cb1fd1467ce6f": "用量",
   "c2254d7eddf469ff": "Name a pipeline: /pipeline <id> <task>",
-  "dd5df3cf7c6c2c81": ["There is no pipeline \"", ["id"], "\" in pipelines.json."],
+  "cb176dc53fe1fd56": ["There is no pipeline \"", ["id"], "\" in pipelines.yaml."],
   "97cca0fe76bf0213": ["Add the task after the pipeline: /pipeline ", ["id"], " '<task>'"],
   "a4656c0da1840e7b": ["使用 ", ["names"], " 需要 ", ["providerName"], " ", ["version"], " 或更高版本，但 Homebrew 的 claude-code cask 只有 ", ["latestVersion"], "。请切换到 claude-code@latest cask：", ["command"]],
   "20538d70a2b66a9f": [

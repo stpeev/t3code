@@ -29,6 +29,7 @@ import * as Path from "effect/Path";
 import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
+import { stringify as toYaml } from "yaml";
 
 import * as ServerConfig from "../config.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -136,7 +137,7 @@ const withService = <A, E, R>(
     const path = yield* Path.Path;
     yield* fs.writeFileString(
       path.join(stateDir, PIPELINES_FILE_NAME),
-      JSON.stringify({ pipelines: definitions.pipelines }),
+      toYaml({ pipelines: definitions.pipelines }),
     );
     const sent: Array<ThreadManagementService.ThreadManagementSendInput> = [];
     const sentQueue = yield* Queue.unbounded<ThreadManagementService.ThreadManagementSendInput>();
@@ -326,7 +327,7 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
       }).pipe(Effect.provide(layerConfig())),
   );
 
-  it.effect("refuses pipelines and stages that pipelines.json doesn't define", () =>
+  it.effect("refuses pipelines and stages that pipelines.yaml doesn't define", () =>
     withService(makeThread(), (service, sent) =>
       Effect.gen(function* () {
         const unknownPipeline = yield* Effect.flip(
@@ -341,7 +342,7 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
           }),
         );
 
-        assert.equal(unknownPipeline.message, 'There is no pipeline "bugfix" in pipelines.json.');
+        assert.equal(unknownPipeline.message, 'There is no pipeline "bugfix" in pipelines.yaml.');
         assert.equal(unknownStage.message, 'Pipeline "Ticket" has no stage "deploy".');
         assert.lengthOf(sent, 0);
         assert.deepEqual(yield* savedStages(service), []);

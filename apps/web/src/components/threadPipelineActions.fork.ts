@@ -37,7 +37,7 @@ export interface PipelineMenuEntry {
 
 export interface ThreadPipelineMenuState {
   readonly pipelines: ReadonlyArray<PipelineMenuEntry>;
-  /** Null while the thread is in no pipeline; no stages once pipelines.json drops its pipeline. */
+  /** Null while the thread is in no pipeline; no stages once pipelines.yaml drops its pipeline. */
   readonly current: {
     readonly stages: ReadonlyArray<PipelineMenuEntry>;
     readonly next: PipelineMenuEntry | null;

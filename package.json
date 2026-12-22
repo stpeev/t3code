@@ -64,7 +64,8 @@
     "clip:whats-new": "node scripts/whats-new-clip.ts",
     "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules apps/*/dist apps/*/dist-electron packages/*/dist .vite-plus apps/*/.vite-plus packages/*/.vite-plus",
     "sync:repos": "node scripts/sync-reference-repos.ts",
-    "pipelines:install": "node scripts/install-pipelines.fork.ts"
+    "pipelines:install": "node scripts/install-pipelines.fork.ts",
+    "pipelines:sync": "node scripts/sync-pipelines-default.fork.ts"
   },
   "devDependencies": {
     "@coderabbitai/config": "1.2.0",

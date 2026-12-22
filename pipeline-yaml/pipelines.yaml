@@ -1,0 +1,9 @@
+# Canonical default pipeline configuration, split by pipeline.
+# !include splices a parsed YAML document; !includeText splices a raw file.
+stageSuffix: !includeText ./suffixes/stage.md
+autoStageSuffix: !includeText ./suffixes/auto.md
+pipelines:
+  - !include ./pipelines/standard.yaml
+  - !include ./pipelines/goal.yaml
+  - !include ./pipelines/epic.yaml
+  - !include ./pipelines/epic-story.yaml

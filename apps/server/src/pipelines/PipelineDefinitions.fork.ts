@@ -15,11 +15,7 @@ import {
 } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import {
-  decodePipelinesFile,
-  decodePipelinesValue,
-  pipelinesStarterFiles,
-} from "@t3tools/shared/pipelines";
+import { decodePipelinesValue, pipelinesStarterFiles } from "@t3tools/shared/pipelines";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Duration from "effect/Duration";
@@ -40,7 +36,7 @@ import {
   type IncludeHost,
 } from "./pipelinesIncludes.fork.ts";
 
-const YAML_FILE_NAMES = ["pipelines.yaml", "pipelines.yml"] as const;
+const YAML_FILE_NAMES = [PIPELINES_FILE_NAME, "pipelines.yml"] as const;
 const CONFIG_FILE_EXTENSIONS = new Set([".yaml", ".yml", ".md"]);
 const CONFIG_GLOB_PATTERNS = [
   "*.yaml",
@@ -52,7 +48,6 @@ const CONFIG_GLOB_PATTERNS = [
   "suffixes/**/*.yaml",
   "suffixes/**/*.yml",
   "suffixes/**/*.md",
-  PIPELINES_FILE_NAME,
 ];
 const PIPELINE_DIRECTORIES = new Set(["pipelines", "suffixes"]);
 
@@ -60,7 +55,6 @@ interface PipelineRoot {
   readonly path: string;
   readonly dir: string;
   readonly name: string;
-  readonly yaml: boolean;
 }
 
 export interface PipelineDefinitionsState {
@@ -115,13 +109,7 @@ const make = Effect.gen(function* () {
     ) {
       return false;
     }
-    if (
-      normalized === PIPELINES_FILE_NAME ||
-      normalized === YAML_FILE_NAMES[0] ||
-      normalized === YAML_FILE_NAMES[1]
-    ) {
-      return true;
-    }
+    if (YAML_FILE_NAMES.some((name) => normalized === name)) return true;
     if (!CONFIG_FILE_EXTENSIONS.has(path.extname(normalized))) return false;
     return segments.length === 1 || PIPELINE_DIRECTORIES.has(segments[0]!);
   };
@@ -135,7 +123,6 @@ const make = Effect.gen(function* () {
     path: path.join(configDir, YAML_FILE_NAMES[0]),
     dir: configDir,
     name: YAML_FILE_NAMES[0],
-    yaml: true,
   };
 
   const exists = (candidate: string) =>
@@ -261,23 +248,13 @@ const make = Effect.gen(function* () {
     for (const name of YAML_FILE_NAMES) {
       const candidate = path.join(configDir, name);
       if (yield* exists(candidate)) {
-        return { path: candidate, dir: configDir, name, yaml: true } as PipelineRoot;
+        return { path: candidate, dir: configDir, name } as PipelineRoot;
       }
-    }
-    const legacy = path.join(configDir, PIPELINES_FILE_NAME);
-    if (yield* exists(legacy)) {
-      return {
-        path: legacy,
-        dir: configDir,
-        name: PIPELINES_FILE_NAME,
-        yaml: false,
-      } as PipelineRoot;
     }
     return {
       path: path.join(configDir, YAML_FILE_NAMES[0]),
       dir: configDir,
       name: YAML_FILE_NAMES[0],
-      yaml: true,
     } as PipelineRoot;
   });
 
@@ -372,9 +349,7 @@ const make = Effect.gen(function* () {
         canonical === null
           ? Effect.succeed(EMPTY_STATE)
           : fs.readFileString(canonical).pipe(
-              Effect.flatMap((text) =>
-                root.yaml ? stateFromYaml(root, text) : Effect.succeed(decodePipelinesFile(text)),
-              ),
+              Effect.flatMap((text) => stateFromYaml(root, text)),
               Effect.catchTags({
                 PlatformError: (error) =>
                   Effect.succeed(
@@ -504,17 +479,11 @@ const make = Effect.gen(function* () {
     "PipelineDefinitions.saveConfigText",
   )(function* (input) {
     const root = yield* rootNow();
-    if (!root.yaml) {
-      return yield* new PipelineError({ message: "pipelines.json is legacy read-only." });
-    }
     const found = yield* readRootText(root);
     if (found.revision !== input.expectedRevision) {
       return { saved: false, current: found } satisfies PipelinesSaveConfigTextResult;
     }
     const destination = yield* canonicalWritePath(root, root.path, root.name);
-    if (pathIdentity(destination) === PIPELINES_FILE_NAME) {
-      return yield* new PipelineError({ message: "pipelines.json is legacy read-only." });
-    }
     yield* writeFileStringAtomically({ filePath: destination, contents: input.text }).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, path),
@@ -533,7 +502,6 @@ const make = Effect.gen(function* () {
     root: PipelineRoot,
   ) {
     const seen = new Set<string>([pathIdentity(yield* canonicalPath(root.path))]);
-    if (!root.yaml) return seen;
     const text = yield* Effect.option(readRootText(root));
     if (Option.isNone(text) || text.value.revision === null) return seen;
     yield* parseYamlWithIncludes({
@@ -566,7 +534,6 @@ const make = Effect.gen(function* () {
       .map(({ absolute, relative }) => ({
         path: relative.split(path.sep).join("/"),
         included: included.has(pathIdentity(absolute)),
-        readonly: pathIdentity(absolute) === PIPELINES_FILE_NAME,
       }));
     files.sort((a, b) => {
       if (a.path === b.path) return 0;
@@ -617,9 +584,6 @@ const make = Effect.gen(function* () {
     "PipelineDefinitions.writeFile",
   )(function* (input) {
     const root = yield* rootNow();
-    if (input.path.replaceAll("\\", "/").replace(/^\.\//, "") === PIPELINES_FILE_NAME) {
-      return yield* new PipelineError({ message: "pipelines.json is legacy read-only." });
-    }
     const absolute = yield* resolveConfigFile(root, input.path);
     if (!isPipelineConfigPath(input.path)) {
       return yield* new PipelineError({ message: `Not a pipelines config file: ${input.path}` });
@@ -629,9 +593,6 @@ const make = Effect.gen(function* () {
       return { saved: false, current: found } satisfies PipelinesSaveConfigTextResult;
     }
     const destination = yield* canonicalWritePath(root, absolute, input.path);
-    if (path.relative(root.dir, destination).replaceAll("\\", "/") === PIPELINES_FILE_NAME) {
-      return yield* new PipelineError({ message: "pipelines.json is legacy read-only." });
-    }
     yield* fs
       .makeDirectory(path.dirname(destination), { recursive: true })
       .pipe(

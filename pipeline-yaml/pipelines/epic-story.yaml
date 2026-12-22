@@ -1,0 +1,36 @@
+id: epic-story
+name: Epic story
+automation: auto
+maxContinuations: 2
+stages:
+  - id: plan
+    name: Plan
+    prompt: /analyze-ask {input}
+  - id: develop
+    name: Develop
+    prompt: The plan is approved now. Dispatch normally launches this thread in its own worktree already on the story's branch — implement there; only if this thread is still at the project root, run /create-branch with 'Worktree + enter' first (create the branch from the base branch named in "{input}", not from HEAD) and continue in that worktree. Commit locally; don't push or open a PR yet. Tests first, then the change, then run the tests you added.
+  - id: code-review
+    name: Code review
+    prompt: Review this change using an independent reviewer and fix what it finds. Commit locally.
+  - id: test
+    name: Test
+    prompt: Run all affected tests of every module this change touches in the foreground and wait for each to finish. Fix what fails and run them again until all pass, then give the passed, failed and skipped counts per suite.
+  - id: local-done
+    name: Local done
+    prompt: 'All local deliverables are done (code reviewed, tests green). t3_thread_send the epic thread named in "{input}": "Story <key> local-done. Branch: <branch>. Worktree: <absolute path>. Thread: <this thread''s id>. Stories depending on or stacked on it can start on this branch now. Run the Dispatch check again." Then end your reply with `PIPELINE: DONE`.'
+  - id: pr
+    name: PR
+    prompt: /pr-push with the PR's base set to the base branch named in "{input}", so a stacked story's PR shows only its own changes.
+  - id: testing-done
+    name: Testing done
+    prompt: /pr-testing-done
+  - id: ready
+    name: Ready
+    prompt: "Call watch_pull_request on this story's PR. The story is ready as soon as the PR is open — end with DONE then; checks don't need to be green, approved, or merged first. Keep watching afterwards: on each wake-up handle failed checks and review comments, pushing fixes. Until the PR is open, end with WAITING."
+  - id: report
+    name: Report
+    prompt: 't3_thread_send the epic thread named in "{input}" this message, filled in: "Story <key> is ready. PR: <url> (<state>). Branch: <branch>, base: <base branch>. Worktree: <absolute path>. Thread: <this thread''s id>. Stories that depend on it can stack on this branch. Run the Dispatch check again and end with a PIPELINE verdict line." Keep watching the PR: if it gets new comments or checks fail later, fix them and push.'
+    approval: true
+  - id: done
+    name: Done
+    prompt: "Nothing to do here — every stage before this one is finished. Just end your reply with `PIPELINE: DONE` and stop."

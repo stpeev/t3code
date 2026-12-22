@@ -117,7 +117,7 @@ const findStage = (
 ) => {
   const pipeline = pipelines.find((entry) => entry.id === pipelineId);
   if (pipeline === undefined) {
-    return Effect.fail(failure(`There is no pipeline "${pipelineId}" in pipelines.json.`));
+    return Effect.fail(failure(`There is no pipeline "${pipelineId}" in pipelines.yaml.`));
   }
   const stage = pipeline.stages.find((entry) => entry.id === stageId);
   return stage === undefined
