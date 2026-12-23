@@ -3,7 +3,7 @@ import { resolveThreadPipelineProgress } from "@t3tools/client-runtime/pipelines
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { FileJsonIcon, WorkflowIcon } from "lucide-react";
+import { FileCodeIcon, WorkflowIcon } from "lucide-react";
 
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { useServerConfigs } from "../state/entities";
@@ -26,7 +26,7 @@ import { msg, useMessages } from "gt-react";
 
 const SEARCH_TERMS = ["pipeline", "stage", "workflow"];
 
-/** The open thread's pipeline commands, and pipelines.json for the thread's server or the primary. */
+/** The open thread's pipeline commands, and pipelines.yaml for the thread's server or the primary. */
 export function useCommandPalettePipelineItems(input: {
   readonly activeThread: EnvironmentThreadShell | null;
   readonly primaryEnvironmentId: EnvironmentId | null;
@@ -159,9 +159,9 @@ export function useCommandPalettePipelineItems(input: {
     items.push({
       kind: "action",
       value: "action:open-pipelines-config",
-      searchTerms: [...SEARCH_TERMS, "pipelines.json", "config", "define", "edit"],
-      title: m(msg("Open pipelines.json")),
-      icon: <FileJsonIcon className={ITEM_ICON_CLASS} />,
+      searchTerms: [...SEARCH_TERMS, "pipelines.yaml", "config", "define", "edit"],
+      title: m(msg("Open pipelines.yaml")),
+      icon: <FileCodeIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         const ensured = await ensureConfigFile({ environmentId: configEnvironmentId, input: {} });
         if (ensured._tag === "Failure") throw squashAtomCommandFailure(ensured);
@@ -170,8 +170,10 @@ export function useCommandPalettePipelineItems(input: {
         if (ensured.value.created) {
           toastManager.add({
             type: "success",
-            title: m(msg("Created pipelines.json")),
-            description: m(msg("It starts with an example pipeline. Saving the file reloads it.")),
+            title: m(msg("Created pipelines.yaml")),
+            description: m(
+              msg("It starts with example YAML files. Saving them reloads the pipelines."),
+            ),
           });
         }
       },

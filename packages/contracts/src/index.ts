@@ -76,6 +76,7 @@ export * from "./workflow.ts";
 export * from "./pipeline.ts";
 export * from "./git.fork.ts";
 export * from "./ipc.fork.ts";
+export * from "./pipelineFiles.fork.ts";
 export * from "./worktreeMcp.ts";
 export * from "./resourceTelemetry.ts";
 export * from "./rpc.ts";

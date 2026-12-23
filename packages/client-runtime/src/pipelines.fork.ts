@@ -1,19 +1,25 @@
 import { msg, type M } from "gt-i18n";
 import type {
+  EnvironmentId,
   PipelineAutomation,
   PipelineDefinition,
   PipelineId,
   PipelineStage,
   PipelineStageStatus,
+  PipelinesConfigFile,
+  PipelinesConfigText,
+  PipelinesListFilesResult,
+  PipelinesSaveConfigTextResult,
   PipelinesSnapshot,
+  PipelinesWriteFileInput,
   ThreadId,
   ThreadPipelineState,
 } from "@t3tools/contracts";
 
-/** A thread's saved stage, read against the pipelines.json the server has now. */
+/** A thread's saved stage, read against the pipelines.yaml the server has now. */
 export interface ThreadPipelineProgress {
   readonly state: ThreadPipelineState;
-  /** Null once pipelines.json no longer defines the thread's pipeline. */
+  /** Null once pipelines.yaml no longer defines the thread's pipeline. */
   readonly pipeline: PipelineDefinition | null;
   /** Null once the pipeline no longer has the thread's stage. */
   readonly stage: PipelineStage | null;
@@ -89,7 +95,7 @@ export function planPipelineCommand(
   if (pipeline === undefined || stage === undefined) {
     return {
       ok: false,
-      message: m(msg`There is no pipeline "${{ id: pipelineId }}" in pipelines.json.`),
+      message: m(msg`There is no pipeline "${{ id: pipelineId }}" in pipelines.yaml.`),
     };
   }
   if (input.newThread && task === "") {
@@ -110,13 +116,13 @@ export interface PipelineStageLabels {
   readonly pipelineId: PipelineId;
   readonly stageName: string;
   /**
-   * The stage's own `color` from pipelines.json, else the position gradient:
+   * The stage's own `color` from pipelines.yaml, else the position gradient:
    * amber early, cool blues later;
-   * position; null only when the stage left pipelines.json (chip falls back to
+   * position; null only when the stage left pipelines.yaml (chip falls back to
    * the pipeline hue).
    */
   readonly color: string | null;
-  /** 1-based; 0 once the stage left pipelines.json. */
+  /** 1-based; 0 once the stage left pipelines.yaml. */
   readonly position: number;
   readonly stageCount: number;
   /**
@@ -143,7 +149,7 @@ function progressColor(position: number, stageCount: number): string {
   return `hsl(${Math.round(hue)} 70% 45%)`;
 }
 
-/** A stage pipelines.json no longer lists keeps its saved id and loses its place. */
+/** A stage pipelines.yaml no longer lists keeps its saved id and loses its place. */
 export function labelThreadPipelineStage(progress: ThreadPipelineProgress): PipelineStageLabels {
   const { pipeline, stage, state } = progress;
   const pipelineName = pipeline?.name ?? state.pipelineId;
@@ -163,7 +169,7 @@ export function labelThreadPipelineStage(progress: ThreadPipelineProgress): Pipe
     return {
       ...base,
       short: state.stageId,
-      spoken: `pipeline ${pipelineName}, stage ${state.stageId}, no longer in pipelines.json`,
+      spoken: `pipeline ${pipelineName}, stage ${state.stageId}, no longer in pipelines.yaml`,
     };
   }
   return {
@@ -174,4 +180,123 @@ export function labelThreadPipelineStage(progress: ThreadPipelineProgress): Pipe
         ? `pipeline ${pipelineName}, stage ${stage.name}, waiting: ${state.detail}`
         : `pipeline ${pipelineName}, stage ${stage.name}, ${progress.position} of ${count}`,
   };
+}
+
+export type PipelinesCopyFileStatus = "saved" | "up-to-date" | "changed" | "no-access" | "failed";
+
+export interface PipelinesCopyMachine {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}
+
+export interface PipelinesCopyFileOutcome {
+  readonly path: string;
+  readonly status: PipelinesCopyFileStatus;
+  readonly detail: string | null;
+}
+
+export interface PipelinesCopyTargetOutcome {
+  readonly machine: PipelinesCopyMachine;
+  readonly files: ReadonlyArray<PipelinesCopyFileOutcome>;
+}
+
+export interface PipelinesCopyReport {
+  readonly source: PipelinesCopyMachine;
+  readonly targets: ReadonlyArray<PipelinesCopyTargetOutcome>;
+}
+
+export interface PipelinesCopyAdapter {
+  readonly canWrite: (environmentId: EnvironmentId) => boolean;
+  readonly listFiles: (environmentId: EnvironmentId) => Promise<PipelinesListFilesResult>;
+  readonly readFile: (environmentId: EnvironmentId, path: string) => Promise<PipelinesConfigText>;
+  readonly writeFile: (
+    environmentId: EnvironmentId,
+    input: PipelinesWriteFileInput,
+  ) => Promise<PipelinesSaveConfigTextResult>;
+}
+
+const copyErrorDetail = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+interface PipelinesCopySourceFile {
+  readonly file: PipelinesConfigFile;
+  readonly text: string | null;
+  readonly error: string | null;
+}
+
+/**
+ * Copies the listed tree without flattening paths or deleting files that exist only on a target.
+ * Source files are read once; every target is re-read immediately before its revision-checked write.
+ */
+export async function copyPipelinesTree(
+  source: PipelinesCopyMachine,
+  targets: ReadonlyArray<PipelinesCopyMachine>,
+  adapter: PipelinesCopyAdapter,
+): Promise<PipelinesCopyReport> {
+  if (targets.length === 0) return { source, targets: [] };
+  const sourceList = await adapter.listFiles(source.environmentId);
+  const sourceFiles: PipelinesCopySourceFile[] = [];
+  for (const file of sourceList.files) {
+    try {
+      const current = await adapter.readFile(source.environmentId, file.path);
+      if (current.revision === null) {
+        throw new Error("The source file disappeared before it could be read.");
+      }
+      sourceFiles.push({ file, text: current.text, error: null });
+    } catch (error) {
+      sourceFiles.push({ file, text: null, error: copyErrorDetail(error) });
+    }
+  }
+
+  const targetsOutcomes: PipelinesCopyTargetOutcome[] = [];
+  for (const machine of targets) {
+    const files: PipelinesCopyFileOutcome[] = [];
+    if (!adapter.canWrite(machine.environmentId)) {
+      files.push(
+        ...sourceFiles.map((sourceFile) => ({
+          path: sourceFile.file.path,
+          status: "no-access" as const,
+          detail: null,
+        })),
+      );
+      targetsOutcomes.push({ machine, files });
+      continue;
+    }
+
+    for (const sourceFile of sourceFiles) {
+      if (sourceFile.error !== null || sourceFile.text === null) {
+        files.push({
+          path: sourceFile.file.path,
+          status: "failed",
+          detail: sourceFile.error,
+        });
+        continue;
+      }
+      try {
+        const current = await adapter.readFile(machine.environmentId, sourceFile.file.path);
+        if (current.revision !== null && current.text === sourceFile.text) {
+          files.push({ path: sourceFile.file.path, status: "up-to-date", detail: null });
+          continue;
+        }
+        const saved = await adapter.writeFile(machine.environmentId, {
+          path: sourceFile.file.path,
+          text: sourceFile.text,
+          expectedRevision: current.revision,
+        });
+        files.push({
+          path: sourceFile.file.path,
+          status: saved.saved ? "saved" : "changed",
+          detail: null,
+        });
+      } catch (error) {
+        files.push({
+          path: sourceFile.file.path,
+          status: "failed",
+          detail: copyErrorDetail(error),
+        });
+      }
+    }
+    targetsOutcomes.push({ machine, files });
+  }
+  return { source, targets: targetsOutcomes };
 }

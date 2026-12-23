@@ -1,29 +1,38 @@
-import { MAX_PIPELINES, PipelineDefinition } from "@t3tools/contracts";
+import { MAX_PIPELINES, PipelineDefinition, PipelinesFileEnvelope } from "@t3tools/contracts";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import { fromLenientJson } from "./schemaJson.ts";
+export const PIPELINE_DEFAULTS_DIRECTORY = "pipeline-yaml";
 
 export interface PipelinesFileState {
   readonly pipelines: ReadonlyArray<PipelineDefinition>;
   readonly issues: ReadonlyArray<string>;
+  /** Top-level "stageSuffix" from the file, appended to every stage prompt; null: the default. */
+  readonly stageSuffix: string | null;
+  /** Top-level "autoStageSuffix", appended only in auto mode; null: the default. */
+  readonly autoStageSuffix: string | null;
 }
 
-const decodeFile = Schema.decodeUnknownResult(
-  fromLenientJson(Schema.Struct({ pipelines: Schema.Array(Schema.Unknown) })),
-);
+const decodeEnvelope = Schema.decodeUnknownResult(PipelinesFileEnvelope);
 const decodeDefinition = Schema.decodeUnknownResult(PipelineDefinition);
 
 const firstDuplicate = (values: ReadonlyArray<string>) =>
   values.find((value, index) => values.indexOf(value) !== index);
 
 /** Checks each pipeline on its own, so a mistake skips only the pipeline it is in. */
-export function decodePipelinesFile(raw: string): PipelinesFileState {
-  const file = decodeFile(raw);
+export function decodePipelinesValue(
+  value: unknown,
+  options?: { readonly file?: string },
+): PipelinesFileState {
+  const file = decodeEnvelope(value);
   if (Result.isFailure(file)) {
     return {
       pipelines: [],
-      issues: [`pipelines.json must be { "pipelines": [ … ] }: ${file.failure.message}`],
+      issues: [
+        `${options?.file ?? "pipelines.yaml"} must contain a pipelines list: ${file.failure.message}`,
+      ],
+      stageSuffix: null,
+      autoStageSuffix: null,
     };
   }
   const pipelines: PipelineDefinition[] = [];
@@ -49,5 +58,15 @@ export function decodePipelinesFile(raw: string): PipelinesFileState {
       pipelines.push(pipeline);
     }
   }
-  return { pipelines, issues };
+  return {
+    pipelines,
+    issues,
+    stageSuffix: file.success.stageSuffix ?? null,
+    autoStageSuffix: file.success.autoStageSuffix ?? null,
+  };
+}
+
+export interface PipelinesStarterFile {
+  readonly path: string;
+  readonly text: string;
 }

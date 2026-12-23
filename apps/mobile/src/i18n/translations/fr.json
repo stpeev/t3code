@@ -3039,7 +3039,7 @@
   "b1b6544a2908aef6": "Tickets",
   "883cb1fd1467ce6f": "Utilisation",
   "c2254d7eddf469ff": "Name a pipeline: /pipeline <id> <task>",
-  "dd5df3cf7c6c2c81": ["There is no pipeline \"", ["id"], "\" in pipelines.json."],
+  "cb176dc53fe1fd56": ["There is no pipeline \"", ["id"], "\" in pipelines.yaml."],
   "97cca0fe76bf0213": ["Add the task after the pipeline: /pipeline ", ["id"], " '<task>'"],
   "a4656c0da1840e7b": [["names"], " nécessite ", ["providerName"], " ", ["version"], " ou une version plus récente, mais le cask Homebrew claude-code ne propose que ", ["latestVersion"], ". Passe au cask claude-code@latest : ", ["command"]],
   "20538d70a2b66a9f": [

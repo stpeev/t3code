@@ -97,9 +97,9 @@ export function useComposerPipelineBanner(
     title: `${pipelineName}: ${stage?.name ?? state.stageId}`,
     description:
       pipeline === null
-        ? m(msg("pipelines.json no longer has this pipeline."))
+        ? m(msg("pipelines.yaml no longer has this pipeline."))
         : stage === null
-          ? m(msg("pipelines.json no longer has this stage."))
+          ? m(msg("pipelines.yaml no longer has this stage."))
           : state.status === "waiting_input"
             ? state.detail === null
               ? m(msg("Waiting"))

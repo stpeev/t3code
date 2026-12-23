@@ -1,0 +1,3 @@
+# Raw includeText suffix whitespace is prompt behavior, not formatting.
+pipeline-yaml/pipelines/stage.md
+pipeline-yaml/pipelines/auto.md

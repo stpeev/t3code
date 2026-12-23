@@ -9,12 +9,17 @@ import {
 } from "./pipeline.ts";
 
 describe("renderPipelineStagePrompt", () => {
-  it("replaces {input} and appends the verdict and reports rule", () => {
-    const rendered = renderPipelineStagePrompt(
-      "Plan {input}.",
-      "Fix the login bug",
-      PipelineStageId.make("plan"),
-    );
+  const suffixes = {
+    stageSuffix:
+      "Reports: .pipeline-reports/{stageId}.md. PIPELINE: DONE PIPELINE: FAILED: <why> PIPELINE: WAITING: <what you're waiting for",
+    autoStageSuffix:
+      "auto mode autonomously already authorized the pushes and PRs this stage's prompt calls for; anything past that still needs their go-ahead. fair judgement skip it PIPELINE: DONE",
+  };
+  const render = (prompt: string, input: string, stageId?: PipelineStageId, auto = false) =>
+    renderPipelineStagePrompt(prompt, input, stageId, auto, suffixes);
+
+  it("replaces {input} and appends the configured verdict and reports rule", () => {
+    const rendered = render("Plan {input}.", "Fix the login bug", PipelineStageId.make("plan"));
     expect(rendered.startsWith("Plan Fix the login bug.\n")).toBe(true);
     expect(rendered).toContain(".pipeline-reports/plan.md");
     expect(rendered).toContain("PIPELINE: DONE");
@@ -23,42 +28,80 @@ describe("renderPipelineStagePrompt", () => {
   });
 
   it("replaces every {input} occurrence", () => {
-    expect(renderPipelineStagePrompt("{input} then {input}", "X")).toContain("X then X");
+    expect(render("{input} then {input}", "X")).toContain("X then X");
   });
 
-  it("appends the autonomy instruction only in auto mode", () => {
-    const manual = renderPipelineStagePrompt("Plan {input}.", "X", PipelineStageId.make("plan"));
+  it("appends the configured autonomy instruction only in auto mode", () => {
+    const manual = render("Plan {input}.", "X", PipelineStageId.make("plan"));
     expect(manual).not.toContain("autonomously");
-    const auto = renderPipelineStagePrompt(
-      "Plan {input}.",
-      "X",
-      PipelineStageId.make("plan"),
-      true,
-    );
+    const auto = render("Plan {input}.", "X", PipelineStageId.make("plan"), true);
     expect(auto).toContain("auto mode");
     expect(auto).toContain("autonomously");
   });
 
   it("tells auto-mode stages that the pipeline's own pushes and PRs are already authorized", () => {
-    const manual = renderPipelineStagePrompt("/pr-push", "X", PipelineStageId.make("pr"));
+    const manual = render("/pr-push", "X", PipelineStageId.make("pr"));
     expect(manual).not.toContain("already authorized");
-    const auto = renderPipelineStagePrompt("/pr-push", "X", PipelineStageId.make("pr"), true);
+    const auto = render("/pr-push", "X", PipelineStageId.make("pr"), true);
     expect(auto).toContain("already authorized the pushes and PRs this stage's prompt calls for");
     expect(auto).toContain("anything past that still needs their go-ahead");
   });
 
   it("tells auto-mode stages to skip inapplicable steps instead of failing, never in manual mode", () => {
-    const manual = renderPipelineStagePrompt("Plan {input}.", "X", PipelineStageId.make("plan"));
+    const manual = render("Plan {input}.", "X", PipelineStageId.make("plan"));
     expect(manual).not.toContain("fair judgement");
-    const auto = renderPipelineStagePrompt(
-      "Plan {input}.",
-      "X",
-      PipelineStageId.make("plan"),
-      true,
-    );
+    const auto = render("Plan {input}.", "X", PipelineStageId.make("plan"), true);
     expect(auto).toContain("fair judgement");
     expect(auto).toContain("skip it");
     expect(auto).toContain("PIPELINE: DONE");
+  });
+});
+
+describe("renderPipelineStagePrompt suffixes", () => {
+  it("uses the config's stageSuffix, filling {input} and {stageId}", () => {
+    const rendered = renderPipelineStagePrompt(
+      "Plan {input}.",
+      "X",
+      PipelineStageId.make("plan"),
+      false,
+      {
+        stageSuffix: "CUSTOM RULE for {stageId} on {input}.",
+        autoStageSuffix: null,
+      },
+    );
+    expect(rendered).toBe("Plan X.\nCUSTOM RULE for plan on X.");
+  });
+
+  it("appends the config's autoStageSuffix only in auto mode", () => {
+    const suffixes = { stageSuffix: null, autoStageSuffix: "AUTO {stageId}" };
+    const manual = renderPipelineStagePrompt(
+      "P.",
+      "X",
+      PipelineStageId.make("plan"),
+      false,
+      suffixes,
+    );
+    const auto = renderPipelineStagePrompt("P.", "X", PipelineStageId.make("plan"), true, suffixes);
+    expect(manual).toBe("P.\n");
+    expect(auto).toBe("P.\nAUTO plan");
+  });
+
+  it("treats an empty suffix as deliberate: nothing is appended", () => {
+    const rendered = renderPipelineStagePrompt("P.", "X", PipelineStageId.make("plan"), true, {
+      stageSuffix: "",
+      autoStageSuffix: "",
+    });
+    expect(rendered).toBe("P.\n");
+  });
+
+  it("appends nothing when suffixes are absent or null", () => {
+    const stageId = PipelineStageId.make("plan");
+    for (const suffixes of [undefined, {}, { stageSuffix: null, autoStageSuffix: null }]) {
+      expect(renderPipelineStagePrompt("P.", "X", stageId, false, suffixes)).toBe("P.\n");
+      expect(renderPipelineStagePrompt("P.", "X", stageId, true, suffixes)).toBe("P.\n");
+    }
+    expect(renderPipelineStagePrompt("P.", "X", stageId)).toBe("P.\n");
+    expect(renderPipelineStagePrompt("P.", "X", stageId, true)).toBe("P.\n");
   });
 });
 

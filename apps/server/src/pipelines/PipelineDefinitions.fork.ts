@@ -2,14 +2,21 @@ import {
   PIPELINES_FILE_NAME,
   type PipelineDefinition,
   PipelineError,
-  DEFAULT_PIPELINES_CONFIG_TEXT,
   type PipelinesConfigText,
   type PipelinesEnsureConfigFileResult,
   type PipelinesSaveConfigTextInput,
   type PipelinesSaveConfigTextResult,
 } from "@t3tools/contracts";
+import {
+  type PipelinesConfigFile,
+  type PipelinesListFilesResult,
+  type PipelinesReadFileInput,
+  type PipelinesWriteFileInput,
+} from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import { decodePipelinesFile } from "@t3tools/shared/pipelines";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { decodePipelinesValue } from "@t3tools/shared/pipelines";
+import { pipelinesStarterFiles } from "@t3tools/shared/pipelinesNode";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Duration from "effect/Duration";
@@ -17,16 +24,42 @@ import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ServerConfig from "../config.ts";
+import {
+  parseYamlWithIncludes,
+  PipelinesIncludeError,
+  type IncludeHost,
+} from "./pipelinesIncludes.fork.ts";
+
+const YAML_FILE_NAMES = [PIPELINES_FILE_NAME, "pipelines.yml"] as const;
+const CONFIG_FILE_EXTENSIONS = new Set([".yaml", ".yml", ".md"]);
+const CONFIG_GLOB_PATTERNS = [
+  "*.yaml",
+  "*.yml",
+  "*.md",
+  "pipelines/**/*.yaml",
+  "pipelines/**/*.yml",
+  "pipelines/**/*.md",
+];
+const PIPELINE_DIRECTORIES = new Set(["pipelines"]);
+
+interface PipelineRoot {
+  readonly path: string;
+  readonly dir: string;
+  readonly name: string;
+}
 
 export interface PipelineDefinitionsState {
   readonly pipelines: ReadonlyArray<PipelineDefinition>;
   readonly issues: ReadonlyArray<string>;
+  readonly stageSuffix: string | null;
+  readonly autoStageSuffix: string | null;
 }
 
 export class PipelineDefinitions extends Context.Service<
@@ -34,54 +67,339 @@ export class PipelineDefinitions extends Context.Service<
   {
     readonly configPath: string;
     readonly current: Effect.Effect<PipelineDefinitionsState>;
-    /** The current definitions, then the definitions after each change to pipelines.json. */
     readonly changes: Stream.Stream<PipelineDefinitionsState>;
-    /** Writes the starter file when there is none, so there is always one to open. */
     readonly ensureConfigFile: Effect.Effect<PipelinesEnsureConfigFileResult, PipelineError>;
-    /** The file as written, even when it has problems, for an editor to start from. */
     readonly readConfigText: Effect.Effect<PipelinesConfigText, PipelineError>;
-    /** Replaces the file, valid or not, unless it changed since the editor's revision. */
     readonly saveConfigText: (
       input: PipelinesSaveConfigTextInput,
+    ) => Effect.Effect<PipelinesSaveConfigTextResult, PipelineError>;
+    readonly listFiles: () => Effect.Effect<PipelinesListFilesResult, PipelineError>;
+    readonly readFile: (
+      input: PipelinesReadFileInput,
+    ) => Effect.Effect<PipelinesConfigText, PipelineError>;
+    readonly writeFile: (
+      input: PipelinesWriteFileInput,
     ) => Effect.Effect<PipelinesSaveConfigTextResult, PipelineError>;
   }
 >()("t3/pipelines/PipelineDefinitions.fork/PipelineDefinitions") {}
 
-const EMPTY_STATE: PipelineDefinitionsState = { pipelines: [], issues: [] };
+const EMPTY_STATE: PipelineDefinitionsState = {
+  pipelines: [],
+  issues: [],
+  stageSuffix: null,
+  autoStageSuffix: null,
+};
 
 const make = Effect.gen(function* () {
-  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const { stateDir, baseDir } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
   const digest = yield* Digest.Digest;
-  const revisionOf = (text: string) =>
+  const configDir = stateDir;
+  const isPipelineConfigPath = (relative: string) => {
+    const normalized = relative.replaceAll("\\", "/").replace(/^\.\//, "");
+    const segments = normalized.split("/");
+    if (
+      normalized.length === 0 ||
+      normalized.startsWith("/") ||
+      segments.some((segment) => segment.length === 0 || segment.startsWith("."))
+    ) {
+      return false;
+    }
+    if (YAML_FILE_NAMES.some((name) => normalized === name)) return true;
+    if (!CONFIG_FILE_EXTENSIONS.has(path.extname(normalized))) return false;
+    return segments.length === 1 || PIPELINE_DIRECTORIES.has(segments[0]!);
+  };
+  const canonicalPath = (absolute: string) =>
+    fs.realPath(absolute).pipe(Effect.orElseSucceed(() => path.resolve(absolute)));
+  const pathIdentity = (absolute: string) => {
+    const relative = path.relative(configDir, absolute).split(path.sep).join("/");
+    return platform === "darwin" || platform === "win32" ? relative.toLowerCase() : relative;
+  };
+  let currentRoot: PipelineRoot = {
+    path: path.join(configDir, YAML_FILE_NAMES[0]),
+    dir: configDir,
+    name: YAML_FILE_NAMES[0],
+  };
+
+  const exists = (candidate: string) =>
+    fs
+      .exists(candidate)
+      .pipe(
+        Effect.mapError(
+          (cause) => new PipelineError({ message: `Could not inspect ${candidate}.`, cause }),
+        ),
+      );
+
+  const resolveConfigFile = (root: PipelineRoot, relative: string) =>
+    Effect.fromOption(
+      path.resolveWithin(root.dir, relative),
+      () =>
+        new PipelineError({
+          message: `Refusing to access a file outside the pipelines config directory: ${relative}`,
+        }),
+    );
+
+  const outsideConfigError = (inputPath: string) =>
+    new PipelineError({
+      message: `Refusing to access a file outside the pipelines config directory: ${inputPath}`,
+    });
+
+  const validateCanonicalPath = Effect.fn("PipelineDefinitions.validateCanonicalPath")(function* (
+    root: PipelineRoot,
+    absolute: string,
+    inputPath: string,
+  ) {
+    const relative = path.relative(root.dir, absolute);
+    if (Option.isNone(path.resolveWithin(root.dir, relative))) {
+      return yield* outsideConfigError(inputPath);
+    }
+    if (!isPipelineConfigPath(relative)) {
+      return yield* new PipelineError({
+        message: `Not a pipelines config file: ${inputPath}`,
+      });
+    }
+    return absolute;
+  });
+
+  const realPathOrNull = (
+    absolute: string,
+    inputPath: string,
+  ): Effect.Effect<string | null, PipelineError> =>
+    fs.realPath(absolute).pipe(
+      Effect.map((value): string | null => value),
+      Effect.catchTags({
+        PlatformError: (error) =>
+          error.reason._tag === "NotFound"
+            ? Effect.succeed<string | null>(null)
+            : Effect.fail(
+                new PipelineError({ message: `Could not access ${inputPath}.`, cause: error }),
+              ),
+      }),
+    );
+
+  const isDanglingSymlink = (
+    absolute: string,
+    inputPath: string,
+  ): Effect.Effect<boolean, PipelineError> =>
+    fs.lstat(absolute).pipe(
+      Effect.map((stat) => stat.type === "SymbolicLink"),
+      Effect.catchTags({
+        PlatformError: (error) =>
+          error.reason._tag === "NotFound"
+            ? Effect.succeed(false)
+            : Effect.fail(
+                new PipelineError({ message: `Could not access ${inputPath}.`, cause: error }),
+              ),
+      }),
+    );
+
+  // Resolve the nearest existing parent so a new file cannot be written through a symlinked directory.
+  const canonicalWritePath = Effect.fn("PipelineDefinitions.canonicalWritePath")(function* (
+    root: PipelineRoot,
+    absolute: string,
+    inputPath: string,
+  ) {
+    const existing = yield* realPathOrNull(absolute, inputPath);
+    if (existing !== null) {
+      return yield* validateCanonicalPath(root, existing, inputPath);
+    }
+    if (yield* isDanglingSymlink(absolute, inputPath)) {
+      return yield* outsideConfigError(inputPath);
+    }
+    let parent = path.dirname(absolute);
+    const missingSegments: string[] = [];
+    while (true) {
+      const parentRelative = path.relative(root.dir, parent);
+      if (Option.isNone(path.resolveWithin(root.dir, parentRelative))) {
+        return yield* outsideConfigError(inputPath);
+      }
+      const canonicalParent = yield* realPathOrNull(parent, inputPath);
+      if (canonicalParent !== null) {
+        const candidate = path.join(canonicalParent, ...missingSegments, path.basename(absolute));
+        return yield* validateCanonicalPath(root, candidate, inputPath);
+      }
+      if (yield* isDanglingSymlink(parent, inputPath)) {
+        return yield* outsideConfigError(inputPath);
+      }
+      missingSegments.unshift(path.basename(parent));
+      const next = path.dirname(parent);
+      if (next === parent) return yield* outsideConfigError(inputPath);
+      parent = next;
+    }
+  });
+
+  const canonicalRootPath = Effect.fn("PipelineDefinitions.canonicalRootPath")(function* (
+    root: PipelineRoot,
+  ) {
+    const canonical = yield* realPathOrNull(root.path, root.name);
+    if (canonical === null) return null;
+    const safe = yield* validateCanonicalPath(root, canonical, root.name);
+    if (pathIdentity(safe) !== pathIdentity(root.path)) {
+      return yield* outsideConfigError(root.name);
+    }
+    return safe;
+  });
+
+  const selectRoot = Effect.fn("PipelineDefinitions.selectRoot")(function* () {
+    for (const name of YAML_FILE_NAMES) {
+      const candidate = path.join(configDir, name);
+      if (yield* exists(candidate)) {
+        return { path: candidate, dir: configDir, name } as PipelineRoot;
+      }
+    }
+    return {
+      path: path.join(configDir, YAML_FILE_NAMES[0]),
+      dir: configDir,
+      name: YAML_FILE_NAMES[0],
+    } as PipelineRoot;
+  });
+
+  const rootNow = Effect.fn("PipelineDefinitions.rootNow")(function* () {
+    const root = yield* selectRoot();
+    currentRoot = root;
+    return root;
+  });
+
+  const revisionOf = (root: PipelineRoot, text: string) =>
     digest.digest(Digest.sha256, new TextEncoder().encode(text)).pipe(
       Effect.map(Hex.encode),
       Effect.mapError(
-        (cause) => new PipelineError({ message: "Could not read pipelines.json.", cause }),
+        (cause) => new PipelineError({ message: `Could not read ${root.name}.`, cause }),
       ),
     );
-  const configPath = path.join(stateDir, PIPELINES_FILE_NAME);
 
-  const load = fs.readFileString(configPath).pipe(
-    Effect.map(decodePipelinesFile),
-    Effect.catchTags({
-      PlatformError: (error) =>
-        Effect.succeed(
-          error.reason._tag === "NotFound"
-            ? EMPTY_STATE
-            : { pipelines: [], issues: [`Could not read pipelines.json: ${error.message}`] },
+  const includeHost = (root: PipelineRoot, onRead?: (target: string) => void): IncludeHost => ({
+    readFile: (target): Effect.Effect<string, PipelinesIncludeError> => {
+      const absolute = path.resolve(target);
+      const relative = path.relative(root.dir, absolute);
+      if (Option.isNone(path.resolveWithin(root.dir, relative))) {
+        return Effect.fail(
+          new PipelinesIncludeError({
+            message: `Refusing to include a file outside the pipelines config directory: ${target}`,
+          }),
+        );
+      }
+      if (!isPipelineConfigPath(relative)) {
+        return Effect.fail(
+          new PipelinesIncludeError({
+            message: `Refusing to include a non-pipeline file: ${target}`,
+          }),
+        );
+      }
+      return fs.realPath(absolute).pipe(
+        Effect.mapError(
+          (error) =>
+            new PipelinesIncludeError({
+              message: `Could not read ${absolute}: ${error.message}`,
+            }),
         ),
-    }),
-  );
-  const stateRef = yield* SubscriptionRef.make(yield* load);
-  const reload = load.pipe(Effect.flatMap((state) => SubscriptionRef.set(stateRef, state)));
+        Effect.flatMap((canonical) => {
+          const canonicalRelative = path.relative(root.dir, canonical);
+          if (
+            Option.isNone(path.resolveWithin(root.dir, canonicalRelative)) ||
+            !isPipelineConfigPath(canonicalRelative)
+          ) {
+            return Effect.fail(
+              new PipelinesIncludeError({
+                message: `Refusing to include a file outside the pipelines config directory: ${target}`,
+              }),
+            );
+          }
+          onRead?.(canonical);
+          return fs.readFileString(canonical).pipe(
+            Effect.mapError(
+              (error) =>
+                new PipelinesIncludeError({
+                  message: `Could not read ${canonical}: ${error.message}`,
+                }),
+            ),
+          );
+        }),
+      );
+    },
+    resolve: (fromDir, target) => path.resolve(fromDir, target),
+    dirname: (target) => path.dirname(target),
+  });
 
-  // Saves emit several events, and fs.watch can fire before the content is flushed.
-  yield* fs.watch(stateDir).pipe(
-    Stream.filter((event) => path.resolve(stateDir, event.path) === path.resolve(configPath)),
+  const stateFromYaml = (root: PipelineRoot, text: string) =>
+    parseYamlWithIncludes({
+      text,
+      dir: root.dir,
+      file: root.path,
+      host: includeHost(root),
+    }).pipe(
+      Effect.map((value) => decodePipelinesValue(value, { file: root.name })),
+      Effect.catch((error) =>
+        Effect.succeed({
+          pipelines: [],
+          issues: [error.message],
+          stageSuffix: null,
+          autoStageSuffix: null,
+        } satisfies PipelineDefinitionsState),
+      ),
+    );
+
+  const loadRoot = (root: PipelineRoot) =>
+    canonicalRootPath(root).pipe(
+      Effect.flatMap((canonical) =>
+        canonical === null
+          ? Effect.succeed(EMPTY_STATE)
+          : fs.readFileString(canonical).pipe(
+              Effect.flatMap((text) => stateFromYaml(root, text)),
+              Effect.catchTags({
+                PlatformError: (error) =>
+                  Effect.succeed(
+                    error.reason._tag === "NotFound"
+                      ? EMPTY_STATE
+                      : {
+                          pipelines: [],
+                          issues: [`Could not read ${root.name}: ${error.message}`],
+                          stageSuffix: null,
+                          autoStageSuffix: null,
+                        },
+                  ),
+              }),
+            ),
+      ),
+      Effect.catch((error) =>
+        Effect.succeed({
+          pipelines: [],
+          issues: [error.message],
+          stageSuffix: null,
+          autoStageSuffix: null,
+        } satisfies PipelineDefinitionsState),
+      ),
+    );
+
+  const initialRoot = yield* rootNow();
+  const stateRef = yield* SubscriptionRef.make(yield* loadRoot(initialRoot));
+  const reload = Effect.fn("PipelineDefinitions.reload")(function* () {
+    const root = yield* rootNow();
+    const state = yield* loadRoot(root);
+    yield* SubscriptionRef.set(stateRef, state);
+  });
+
+  yield* fs.watch(configDir, { recursive: true }).pipe(
+    Stream.filterEffect((event) => {
+      const absolute = path.resolve(configDir, event.path);
+      if (!isPipelineConfigPath(path.relative(configDir, absolute))) {
+        return Effect.succeed(false);
+      }
+      return fs.realPath(absolute).pipe(
+        Effect.map((canonical) => {
+          const relative = path.relative(configDir, canonical);
+          return (
+            Option.isSome(path.resolveWithin(configDir, relative)) && isPipelineConfigPath(relative)
+          );
+        }),
+        // Deleted files no longer have a real path; their lexical path still needs a reload.
+        Effect.orElseSucceed(() => true),
+      );
+    }),
     Stream.debounce(Duration.millis(100)),
-    Stream.runForEach(() => reload),
+    Stream.runForEach(() => reload()),
     Effect.ignoreCause({ log: true }),
     Effect.forkScoped,
   );
@@ -89,64 +407,223 @@ const make = Effect.gen(function* () {
   const writeLock = yield* Semaphore.make(1);
   const ensureConfigFile = writeLock.withPermits(1)(
     Effect.gen(function* () {
-      if (yield* fs.exists(configPath)) return { path: configPath, created: false };
-      yield* writeFileStringAtomically({
-        filePath: configPath,
-        contents: DEFAULT_PIPELINES_CONFIG_TEXT,
-      });
-      yield* reload;
-      return { path: configPath, created: true };
+      const root = yield* rootNow();
+      if (yield* exists(root.path)) {
+        return { path: root.path, created: false };
+      }
+      const yamlPath = path.join(configDir, YAML_FILE_NAMES[0]);
+      const starterFiles = pipelinesStarterFiles();
+      const [rootFile, ...includeFiles] = starterFiles;
+      if (rootFile === undefined) {
+        return yield* new PipelineError({ message: "The pipelines starter has no root file." });
+      }
+      const destinations = new Map<string, string>();
+      for (const file of starterFiles) {
+        const absolute = path.join(configDir, file.path);
+        destinations.set(file.path, yield* canonicalWritePath(root, absolute, file.path));
+      }
+      // Write the root last so a watcher never loads a partially written starter tree.
+      for (const file of [...includeFiles, rootFile]) {
+        const destination = destinations.get(file.path);
+        if (destination === undefined) {
+          return yield* new PipelineError({ message: `Missing starter destination: ${file.path}` });
+        }
+        if (yield* exists(destination)) continue;
+        yield* fs.makeDirectory(path.dirname(destination), { recursive: true });
+        yield* writeFileStringAtomically({ filePath: destination, contents: file.text }).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path),
+        );
+      }
+      yield* reload();
+      return { path: yamlPath, created: true };
     }).pipe(
-      Effect.provideService(FileSystem.FileSystem, fs),
-      Effect.provideService(Path.Path, path),
       Effect.mapError(
-        (cause) => new PipelineError({ message: "Could not create pipelines.json.", cause }),
+        (cause) =>
+          new PipelineError({ message: "Could not create the pipelines YAML files.", cause }),
       ),
     ),
   );
 
-  const readConfigText = fs.readFileString(configPath).pipe(
-    Effect.flatMap((text) =>
-      revisionOf(text).pipe(Effect.map((revision): PipelinesConfigText => ({ text, revision }))),
-    ),
-    Effect.catchTags({
-      PlatformError: (error) =>
-        error.reason._tag === "NotFound"
+  const readRootText = (root: PipelineRoot) =>
+    canonicalRootPath(root).pipe(
+      Effect.flatMap((canonical) =>
+        canonical === null
           ? Effect.succeed<PipelinesConfigText>({ text: "", revision: null })
-          : Effect.fail(
-              new PipelineError({ message: "Could not read pipelines.json.", cause: error }),
+          : fs.readFileString(canonical).pipe(
+              Effect.flatMap((text) =>
+                revisionOf(root, text).pipe(
+                  Effect.map((revision): PipelinesConfigText => ({ text, revision })),
+                ),
+              ),
+              Effect.catchTags({
+                PlatformError: (error) =>
+                  error.reason._tag === "NotFound"
+                    ? Effect.succeed<PipelinesConfigText>({ text: "", revision: null })
+                    : Effect.fail(
+                        new PipelineError({
+                          message: `Could not read ${root.name}.`,
+                          cause: error,
+                        }),
+                      ),
+              }),
             ),
-    }),
-  );
+      ),
+    );
+
+  const readConfigText = Effect.flatMap(rootNow(), (root) => readRootText(root));
 
   const saveConfigText: PipelineDefinitions["Service"]["saveConfigText"] = Effect.fn(
     "PipelineDefinitions.saveConfigText",
   )(function* (input) {
-    const found = yield* readConfigText;
+    const root = yield* rootNow();
+    const found = yield* readRootText(root);
     if (found.revision !== input.expectedRevision) {
       return { saved: false, current: found } satisfies PipelinesSaveConfigTextResult;
     }
-    yield* writeFileStringAtomically({ filePath: configPath, contents: input.text }).pipe(
+    const destination = yield* canonicalWritePath(root, root.path, root.name);
+    yield* writeFileStringAtomically({ filePath: destination, contents: input.text }).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, path),
       Effect.mapError(
-        (cause) => new PipelineError({ message: "Could not save pipelines.json.", cause }),
+        (cause) => new PipelineError({ message: `Could not save ${root.name}.`, cause }),
       ),
     );
-    yield* reload;
+    yield* reload();
     return {
       saved: true,
-      current: { text: input.text, revision: yield* revisionOf(input.text) },
+      current: { text: input.text, revision: yield* revisionOf(root, input.text) },
+    } satisfies PipelinesSaveConfigTextResult;
+  }, writeLock.withPermits(1));
+
+  const includedPaths = Effect.fn("PipelineDefinitions.includedPaths")(function* (
+    root: PipelineRoot,
+  ) {
+    const seen = new Set<string>([pathIdentity(yield* canonicalPath(root.path))]);
+    const text = yield* Effect.option(readRootText(root));
+    if (Option.isNone(text) || text.value.revision === null) return seen;
+    yield* parseYamlWithIncludes({
+      text: text.value.text,
+      dir: root.dir,
+      file: root.path,
+      host: includeHost(root, (target) => seen.add(pathIdentity(target))),
+    }).pipe(Effect.ignore);
+    return seen;
+  });
+
+  const listFiles: PipelineDefinitions["Service"]["listFiles"] = Effect.fn(
+    "PipelineDefinitions.listFiles",
+  )(function* () {
+    const root = yield* rootNow();
+    const included = yield* includedPaths(root);
+    const matches = yield* fs
+      .glob(CONFIG_GLOB_PATTERNS, { root: configDir })
+      .pipe(
+        Effect.mapError(
+          (cause) => new PipelineError({ message: `Could not list ${configDir}.`, cause }),
+        ),
+      );
+    const absolutes = yield* Effect.forEach(matches, (match) =>
+      canonicalPath(path.resolve(configDir, match)),
+    );
+    const files: PipelinesConfigFile[] = absolutes
+      .map((absolute) => ({ absolute, relative: path.relative(configDir, absolute) }))
+      .filter(({ relative }) => isPipelineConfigPath(relative))
+      .map(({ absolute, relative }) => ({
+        path: relative.split(path.sep).join("/"),
+        included: included.has(pathIdentity(absolute)),
+      }));
+    files.sort((a, b) => {
+      if (a.path === b.path) return 0;
+      if (a.path === root.name) return -1;
+      if (b.path === root.name) return 1;
+      return a.path < b.path ? -1 : 1;
+    });
+    return {
+      root: root.name,
+      configDir,
+      homeDir: baseDir,
+      files,
+    } satisfies PipelinesListFilesResult;
+  });
+
+  const readFileAt = Effect.fn("PipelineDefinitions.readFileAt")(function* (
+    root: PipelineRoot,
+    input: PipelinesReadFileInput,
+  ) {
+    const absolute = yield* resolveConfigFile(root, input.path);
+    if (!isPipelineConfigPath(input.path)) {
+      return yield* new PipelineError({ message: `Not a pipelines config file: ${input.path}` });
+    }
+    const canonical = yield* realPathOrNull(absolute, input.path);
+    if (canonical === null) {
+      yield* canonicalWritePath(root, absolute, input.path);
+      return { text: "", revision: null };
+    }
+    const safePath = yield* validateCanonicalPath(root, canonical, input.path);
+    const text = yield* fs
+      .readFileString(safePath)
+      .pipe(
+        Effect.mapError(
+          (cause) => new PipelineError({ message: `Could not read ${input.path}.`, cause }),
+        ),
+      );
+    return { text, revision: yield* revisionOf(root, text) };
+  });
+
+  const readFile: PipelineDefinitions["Service"]["readFile"] = Effect.fn(
+    "PipelineDefinitions.readFile",
+  )(function* (input) {
+    const root = yield* rootNow();
+    return yield* readFileAt(root, input);
+  });
+
+  const writeFile: PipelineDefinitions["Service"]["writeFile"] = Effect.fn(
+    "PipelineDefinitions.writeFile",
+  )(function* (input) {
+    const root = yield* rootNow();
+    const absolute = yield* resolveConfigFile(root, input.path);
+    if (!isPipelineConfigPath(input.path)) {
+      return yield* new PipelineError({ message: `Not a pipelines config file: ${input.path}` });
+    }
+    const found = yield* readFileAt(root, { path: input.path });
+    if (found.revision !== input.expectedRevision) {
+      return { saved: false, current: found } satisfies PipelinesSaveConfigTextResult;
+    }
+    const destination = yield* canonicalWritePath(root, absolute, input.path);
+    yield* fs
+      .makeDirectory(path.dirname(destination), { recursive: true })
+      .pipe(
+        Effect.mapError(
+          (cause) => new PipelineError({ message: `Could not save ${input.path}.`, cause }),
+        ),
+      );
+    yield* writeFileStringAtomically({ filePath: destination, contents: input.text }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+      Effect.mapError(
+        (cause) => new PipelineError({ message: `Could not save ${input.path}.`, cause }),
+      ),
+    );
+    yield* reload();
+    return {
+      saved: true,
+      current: { text: input.text, revision: yield* revisionOf(root, input.text) },
     } satisfies PipelinesSaveConfigTextResult;
   }, writeLock.withPermits(1));
 
   return PipelineDefinitions.of({
-    configPath,
+    get configPath() {
+      return currentRoot.path;
+    },
     current: SubscriptionRef.get(stateRef),
     changes: SubscriptionRef.changes(stateRef),
     ensureConfigFile,
     readConfigText,
     saveConfigText,
+    listFiles,
+    readFile,
+    writeFile,
   });
 });
 

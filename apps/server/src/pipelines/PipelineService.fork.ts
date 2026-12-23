@@ -117,7 +117,7 @@ const findStage = (
 ) => {
   const pipeline = pipelines.find((entry) => entry.id === pipelineId);
   if (pipeline === undefined) {
-    return Effect.fail(failure(`There is no pipeline "${pipelineId}" in pipelines.json.`));
+    return Effect.fail(failure(`There is no pipeline "${pipelineId}" in pipelines.yaml.`));
   }
   const stage = pipeline.stages.find((entry) => entry.id === stageId);
   return stage === undefined
@@ -221,7 +221,7 @@ const make = Effect.gen(function* () {
     readonly automation?: PipelineAutomation;
   }) {
     const previous = (yield* SubscriptionRef.get(statesRef)).get(input.threadId);
-    const { pipelines } = yield* definitions.current;
+    const { pipelines, stageSuffix, autoStageSuffix } = yield* definitions.current;
     const pipeline = pipelines.find((entry) => entry.id === input.pipelineId);
     // Effective mode: the per-thread override wins, then the pipeline's own default.
     const effectiveAutomation =
@@ -242,6 +242,7 @@ const make = Effect.gen(function* () {
           input.input,
           input.stage.id,
           effectiveAutomation === "auto",
+          { stageSuffix, autoStageSuffix },
         ),
         attachments: [],
         ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
@@ -737,13 +738,20 @@ const make = Effect.gen(function* () {
   );
 
   const snapshotOf = (
-    { pipelines, issues }: PipelineDefinitions.PipelineDefinitionsState,
+    {
+      pipelines,
+      issues,
+      stageSuffix,
+      autoStageSuffix,
+    }: PipelineDefinitions.PipelineDefinitionsState,
     states: ThreadStates,
   ): PipelinesSnapshot => ({
     configPath: definitions.configPath,
     pipelines,
     issues,
     threads: [...states.values()],
+    stageSuffix,
+    autoStageSuffix,
   });
 
   // Stage reports land in .pipeline-reports/ inside whatever repo the thread

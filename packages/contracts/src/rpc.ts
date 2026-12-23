@@ -506,6 +506,7 @@ import {
   HomeWidgetListResult,
 } from "./homeWidget.ts";
 import { PIPELINE_WS_METHODS, pipelineWsRpcs } from "./pipeline.ts";
+import { FORK_PIPELINE_FILES_WS_METHODS, forkPipelineFilesWsRpcs } from "./pipelineFiles.fork.ts";
 import { FORK_GIT_WS_METHODS, forkGitWsRpcs } from "./git.fork.ts";
 import {
   SecretRequestAnswerInput,
@@ -826,6 +827,7 @@ export const WS_METHODS = {
   subscribeAuthAccess: "subscribeAuthAccess",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
   ...PIPELINE_WS_METHODS,
+  ...FORK_PIPELINE_FILES_WS_METHODS,
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -3085,4 +3087,5 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribeCommandOutputRpc,
   WsOrchestrationV2SubscribePromptSuggestionRpc,
   ...pipelineWsRpcs,
+  ...forkPipelineFilesWsRpcs,
 ).middleware(RpcScopeAuthorization);

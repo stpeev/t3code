@@ -16,6 +16,7 @@ import {
   RuntimeRequestId,
   ThreadId,
 } from "@t3tools/contracts";
+import { pipelinesStarterFiles } from "@t3tools/shared/pipelinesNode";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -29,6 +30,7 @@ import * as Path from "effect/Path";
 import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
+import { stringify as toYaml } from "yaml";
 
 import * as ServerConfig from "../config.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -49,7 +51,13 @@ const dispatch = PipelineStageId.make("dispatch");
 const autoFlow = PipelineId.make("auto-flow");
 const stepA = PipelineStageId.make("step-a");
 const stepB = PipelineStageId.make("step-b");
+const starterFiles = pipelinesStarterFiles();
+const suffixes = {
+  stageSuffix: starterFiles.find((file) => file.path === "pipelines/stage.md")!.text,
+  autoStageSuffix: starterFiles.find((file) => file.path === "pipelines/auto.md")!.text,
+};
 const definitions: PipelineDefinitions.PipelineDefinitionsState = {
+  ...suffixes,
   pipelines: [
     {
       id: ticket,
@@ -134,7 +142,7 @@ const withService = <A, E, R>(
     const path = yield* Path.Path;
     yield* fs.writeFileString(
       path.join(stateDir, PIPELINES_FILE_NAME),
-      JSON.stringify({ pipelines: definitions.pipelines }),
+      toYaml({ ...suffixes, pipelines: definitions.pipelines }),
     );
     const sent: Array<ThreadManagementService.ThreadManagementSendInput> = [];
     const sentQueue = yield* Queue.unbounded<ThreadManagementService.ThreadManagementSendInput>();
@@ -226,19 +234,37 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
           })),
           [
             {
-              text: renderPipelineStagePrompt("Plan {input}.", "Fix the login bug", plan),
+              text: renderPipelineStagePrompt(
+                "Plan {input}.",
+                "Fix the login bug",
+                plan,
+                false,
+                suffixes,
+              ),
               mode: "queue",
               createdBy: "user",
               modelSelection: undefined,
             },
             {
-              text: renderPipelineStagePrompt("Build {input}.", "Fix the login bug", develop),
+              text: renderPipelineStagePrompt(
+                "Build {input}.",
+                "Fix the login bug",
+                develop,
+                false,
+                suffixes,
+              ),
               mode: "queue",
               createdBy: "user",
               modelSelection: composerModel,
             },
             {
-              text: renderPipelineStagePrompt("Plan {input}.", "Ship the signup flow", plan),
+              text: renderPipelineStagePrompt(
+                "Plan {input}.",
+                "Ship the signup flow",
+                plan,
+                false,
+                suffixes,
+              ),
               mode: "queue",
               createdBy: "user",
               modelSelection: undefined,
@@ -324,7 +350,7 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
       }).pipe(Effect.provide(layerConfig())),
   );
 
-  it.effect("refuses pipelines and stages that pipelines.json doesn't define", () =>
+  it.effect("refuses pipelines and stages that pipelines.yaml doesn't define", () =>
     withService(makeThread(), (service, sent) =>
       Effect.gen(function* () {
         const unknownPipeline = yield* Effect.flip(
@@ -339,7 +365,7 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
           }),
         );
 
-        assert.equal(unknownPipeline.message, 'There is no pipeline "bugfix" in pipelines.json.');
+        assert.equal(unknownPipeline.message, 'There is no pipeline "bugfix" in pipelines.yaml.');
         assert.equal(unknownStage.message, 'Pipeline "Ticket" has no stage "deploy".');
         assert.lengthOf(sent, 0);
         assert.deepEqual(yield* savedStages(service), []);

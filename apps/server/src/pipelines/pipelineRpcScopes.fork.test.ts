@@ -11,7 +11,7 @@ import { requiredScopeForRpcMethod } from "../auth/RpcAuthorization.ts";
 // Pipeline RPC scopes, kept out of RpcAuthorization.test.ts so that upstream
 // test file stays untouched by the fork.
 describe("pipeline RPC authorization scopes", () => {
-  it("lets readers see pipelines but keeps writing pipelines.json behind settings write", () => {
+  it("lets readers see pipelines but keeps writing pipelines.yaml behind settings write", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.pipelinesSubscribe)).toBe(
       AuthOrchestrationReadScope,
     );
@@ -19,8 +19,16 @@ describe("pipeline RPC authorization scopes", () => {
       AuthOrchestrationReadScope,
     );
     for (const method of [
+      WS_METHODS.pipelinesListFiles,
+      WS_METHODS.pipelinesSubscribeFiles,
+      WS_METHODS.pipelinesReadFile,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
+    }
+    for (const method of [
       WS_METHODS.pipelinesEnsureConfigFile,
       WS_METHODS.pipelinesSaveConfigText,
+      WS_METHODS.pipelinesWriteFile,
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
     }

@@ -1,0 +1,61 @@
+id: standard
+name: Standard
+automation: manual
+maxContinuations: 1
+stages:
+  - id: plan
+    name: Plan
+    prompt: /analyze-ask {input}
+    approval: false
+  - id: create-worktree
+    name: Create worktree
+    prompt: The design should have been created by now. Move it in a worktree following the /create-branch instructions.
+    approval: false
+  - id: challenge-design
+    name: Challenge design
+    prompt: /challenge-design on the spec written by the previous stage
+    approval: true
+  - id: design-review
+    name: Design review
+    prompt: /review-spec of the same spec
+    approval: false
+  - id: in-progress
+    name: In progress
+    prompt: The plan is approved now. Implement . Commit locally; don't push or open a PR yet.
+    approval: false
+  - id: code-review
+    name: Code review
+    prompt: Review this change using independent reviewer
+    approval: false
+  - id: test
+    name: Test
+    prompt: Propose conducting local experiments in attempt to replicate the conditions being address with the change and then verify the change itself using the same experimental setup. Also evaluate whether new tests (e2e, integration, unit) are needed. If so, propose to write some. Run all `affected tests` (including e2e) of every module this change touches, and wait for each to finish. Fix what fails and run them again until all pass, then give me the passed, failed and skipped counts per suite.
+    approval: false
+  - id: pr
+    name: PR
+    prompt: /pr-push
+    approval: false
+  - id: testing-done
+    name: Testing done
+    prompt: /pr-testing-done
+    approval: false
+  - id: screenshots
+    name: Screenshots
+    prompt: /annotated-screenshots, then upload the PNGs and add them to this PR's description (the command itself only writes files; update the PR body here)
+    approval: false
+  - id: babysit-pr
+    name: Babysit PR
+    prompt: /babysit-pr
+    approval: false
+  - id: ready-to-merge
+    name: Merge
+    prompt: Watch this thread's PR with watch_pull_request; on each wake-up check `gh pr view --json state` for MERGED.
+    approval: false
+  - id: followups
+    name: Follow-ups
+    prompt: Inspect the spec once more for leftovers or follow-up records and take a decisions on those
+    approval: false
+  - id: done
+    name: Done
+    prompt: "Nothing to do here — every stage before this one is finished. Just end your reply with `PIPELINE: DONE` and stop."
+    approval: false

@@ -1,0 +1,171 @@
+import { pipelinesStarterFiles } from "@t3tools/shared/pipelinesNode";
+import { decodePipelinesValue } from "@t3tools/shared/pipelines";
+import { assert, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
+
+import {
+  parseYamlWithIncludes,
+  PipelinesIncludeError,
+  type IncludeHost,
+} from "./pipelinesIncludes.fork.ts";
+
+const normalize = (path: string) => {
+  const parts: string[] = [];
+  for (const part of path.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") parts.pop();
+    else parts.push(part);
+  }
+  return `/${parts.join("/")}`;
+};
+
+const host = (files: Record<string, string>): IncludeHost => ({
+  readFile: (path) => {
+    const content = files[path];
+    return content === undefined
+      ? Effect.fail(new PipelinesIncludeError({ message: `cannot read ${path}` }))
+      : Effect.succeed(content);
+  },
+  resolve: (fromDir, target) => normalize(`${fromDir}/${target}`),
+  dirname: (path) => path.slice(0, path.lastIndexOf("/")) || "/",
+});
+
+const stage = (id: string, prompt: string) =>
+  `  - id: ${id}\n    name: ${id}\n    prompt: ${prompt}\n    approval: false`;
+
+const files = {
+  "/cfg/pipelines.yaml": [
+    "stageSuffix: !includeText ./pipelines/stage.md",
+    "autoStageSuffix: !includeText ./pipelines/auto.md",
+    "pipelines:",
+    "  - !include ./pipelines/standard.yaml",
+    "  - !include ./pipelines/goal.yaml",
+    "",
+  ].join("\n"),
+  "/cfg/pipelines/stage.md": "Pipeline rule: report progress for {stageId}.",
+  "/cfg/pipelines/auto.md": "Auto stages may push.",
+  "/cfg/pipelines/standard.yaml": [
+    "id: standard",
+    "name: Standard",
+    "automation: manual",
+    "maxContinuations: 1",
+    "stages:",
+    stage("plan", "/plan {input}"),
+    stage("done", "Summarize what changed."),
+    "",
+  ].join("\n"),
+  "/cfg/pipelines/goal.yaml": [
+    "id: goal",
+    "name: Goal",
+    "automation: manual",
+    "maxContinuations: 1",
+    "stages:",
+    "  - !include ./stages/plan.yaml",
+    stage("done", "Summarize the goal."),
+    "",
+  ].join("\n"),
+  "/cfg/pipelines/stages/plan.yaml": [
+    "id: plan",
+    "name: Plan",
+    "prompt: /goal {input}",
+    "approval: false",
+    "",
+  ].join("\n"),
+};
+
+it.effect("resolves nested includes relative to each file, and text includes as raw strings", () =>
+  Effect.gen(function* () {
+    const value = yield* parseYamlWithIncludes({
+      text: files["/cfg/pipelines.yaml"]!,
+      dir: "/cfg",
+      host: host(files),
+    });
+
+    const state = decodePipelinesValue(value);
+    assert.deepEqual(state.issues, []);
+    assert.deepEqual(
+      state.pipelines.map((pipeline) => pipeline.id),
+      ["standard", "goal"],
+    );
+    assert.strictEqual(state.pipelines[1]!.stages[0]!.prompt, "/goal {input}");
+    assert.strictEqual(state.stageSuffix, "Pipeline rule: report progress for {stageId}.");
+    assert.strictEqual(state.autoStageSuffix, "Auto stages may push.");
+  }),
+);
+
+it.effect("names the file it could not read", () =>
+  Effect.gen(function* () {
+    const result = yield* Effect.result(
+      parseYamlWithIncludes({
+        text: "pipelines:\n  - !include ./missing.yaml\n",
+        dir: "/cfg",
+        host: host({}),
+      }),
+    );
+    assert.isTrue(Result.isFailure(result));
+    if (Result.isFailure(result)) {
+      assert.isTrue(result.failure.message.includes("/cfg/missing.yaml"));
+    }
+  }),
+);
+
+it.effect("reports the include cycle instead of recursing", () =>
+  Effect.gen(function* () {
+    const cyclic = {
+      "/cfg/a.yaml": "value: !include ./b.yaml\n",
+      "/cfg/b.yaml": "value: !include ./a.yaml\n",
+    };
+    const result = yield* Effect.result(
+      parseYamlWithIncludes({
+        text: cyclic["/cfg/a.yaml"]!,
+        dir: "/cfg",
+        file: "/cfg/a.yaml",
+        host: host(cyclic),
+      }),
+    );
+    assert.isTrue(Result.isFailure(result));
+    if (Result.isFailure(result)) {
+      assert.isTrue(result.failure.message.includes("/cfg/a.yaml -> /cfg/b.yaml -> /cfg/a.yaml"));
+      assert.isTrue(result.failure.message.includes("include cycle"));
+    }
+  }),
+);
+
+it.effect("allows the same file twice when it is not on the current path", () =>
+  Effect.gen(function* () {
+    const shared = {
+      "/cfg/root.yaml": "first: !include ./shared.yaml\nsecond: !include ./shared.yaml\n",
+      "/cfg/shared.yaml": "id: shared\n",
+    };
+    const value = yield* parseYamlWithIncludes({
+      text: shared["/cfg/root.yaml"]!,
+      dir: "/cfg",
+      host: host(shared),
+    });
+    assert.deepEqual(value, { first: { id: "shared" }, second: { id: "shared" } });
+  }),
+);
+
+it.effect("reassembles the canonical YAML source tree", () =>
+  Effect.gen(function* () {
+    const split = Object.fromEntries(
+      pipelinesStarterFiles().map((file) => [`/cfg/${file.path}`, file.text]),
+    );
+    const value = yield* parseYamlWithIncludes({
+      text: split["/cfg/pipelines.yaml"]!,
+      dir: "/cfg",
+      file: "/cfg/pipelines.yaml",
+      host: host(split),
+    });
+
+    const state = decodePipelinesValue(value);
+    assert.deepEqual(state.issues, []);
+    assert.deepEqual(
+      state.pipelines.map((pipeline) => pipeline.id),
+      ["standard", "goal", "epic", "epic-story"],
+    );
+    assert.strictEqual(state.stageSuffix, split["/cfg/pipelines/stage.md"]);
+    assert.strictEqual(state.autoStageSuffix, split["/cfg/pipelines/auto.md"]);
+  }),
+);

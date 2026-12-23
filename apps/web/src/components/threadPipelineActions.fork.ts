@@ -37,7 +37,7 @@ export interface PipelineMenuEntry {
 
 export interface ThreadPipelineMenuState {
   readonly pipelines: ReadonlyArray<PipelineMenuEntry>;
-  /** Null while the thread is in no pipeline; no stages once pipelines.json drops its pipeline. */
+  /** Null while the thread is in no pipeline; no stages once pipelines.yaml drops its pipeline. */
   readonly current: {
     readonly stages: ReadonlyArray<PipelineMenuEntry>;
     readonly next: PipelineMenuEntry | null;
@@ -238,19 +238,22 @@ export async function stagePipelineAsDraft(
   const input = progress?.state.pipelineId === pipeline.id ? progress.state.input : thread.title;
   const recorded = await recordThreadPipelineStage(thread, pipeline.id, stage, input, m);
   if (!recorded) return false;
-  useComposerDraftStore
-    .getState()
-    .setPrompt(
-      { environmentId: thread.environmentId, threadId: thread.id },
-      renderPipelineStagePrompt(
-        stage.prompt,
-        input,
-        stage.id,
-        ((progress?.state.pipelineId === pipeline.id ? progress.state.automation : undefined) ??
-          pipeline.automation ??
-          "manual") === "auto",
-      ),
-    );
+  const snapshot = readPipelinesSnapshot(thread.environmentId);
+  useComposerDraftStore.getState().setPrompt(
+    { environmentId: thread.environmentId, threadId: thread.id },
+    renderPipelineStagePrompt(
+      stage.prompt,
+      input,
+      stage.id,
+      ((progress?.state.pipelineId === pipeline.id ? progress.state.automation : undefined) ??
+        pipeline.automation ??
+        "manual") === "auto",
+      {
+        stageSuffix: snapshot?.stageSuffix ?? null,
+        autoStageSuffix: snapshot?.autoStageSuffix ?? null,
+      },
+    ),
+  );
   onDrafted?.();
   return true;
 }

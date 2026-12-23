@@ -37,7 +37,7 @@ const handlers = {
         if (stageId === undefined) {
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
-            message: `There is no pipeline "${input.pipelineId}" in pipelines.json.`,
+            message: `There is no pipeline "${input.pipelineId}" in pipelines.yaml.`,
           });
         }
         // An agent starts from where the thread is now; the stale-view guard is for clients.
