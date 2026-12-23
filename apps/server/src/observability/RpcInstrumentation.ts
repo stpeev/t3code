@@ -1,5 +1,6 @@
 import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import { PIPELINE_RPC_AGGREGATES } from "@t3tools/contracts/pipeline";
+import { FORK_PIPELINE_FILES_RPC_AGGREGATES } from "@t3tools/contracts/pipelineFiles.fork";
 import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -302,6 +303,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeServerLifecycle]: "server",
   [WS_METHODS.subscribeAuthAccess]: "auth",
   ...PIPELINE_RPC_AGGREGATES,
+  ...FORK_PIPELINE_FILES_RPC_AGGREGATES,
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 /** Every RPC method name. A method tag outside this set is not a name from the code. */

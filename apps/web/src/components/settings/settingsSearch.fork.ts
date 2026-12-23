@@ -124,6 +124,6 @@ export const SETTINGS_SEARCH_ITEMS_FORK = [
     title: msg("Pipelines"),
     to: "/settings/pipelines",
     scope: "environment",
-    searchTerms: ["pipelines.json stages workflow prompts /pipeline define edit sync"],
+    searchTerms: ["pipelines.yaml stages workflow prompts /pipeline define edit sync"],
   },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;

@@ -110,6 +110,10 @@ export async function resolveComposerPipeline(input: {
             : undefined) ??
             start.pipeline.automation ??
             "manual") === "auto",
+          {
+            stageSuffix: snapshot.stageSuffix ?? null,
+            autoStageSuffix: snapshot.autoStageSuffix ?? null,
+          },
         ),
       );
     }

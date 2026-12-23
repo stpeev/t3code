@@ -43,7 +43,7 @@ const storyState: ThreadPipelineState = {
 };
 
 const snapshot: PipelinesSnapshot = {
-  configPath: "/unused/pipelines.json",
+  configPath: "/unused/pipelines.yaml",
   pipelines: [
     {
       id: story,

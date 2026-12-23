@@ -28,6 +28,11 @@ export function createPipelinesAtoms<R, E>(
   },
 ) {
   const { configScheduler, configConcurrency } = deps;
+  const pipelinesFilesLive = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:server:pipelines:files-live",
+    tag: WS_METHODS.pipelinesSubscribeFiles,
+    idleTtlMs: 0,
+  });
   return {
     pipelinesLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:pipelines:live",
@@ -39,6 +44,18 @@ export function createPipelinesAtoms<R, E>(
       tag: WS_METHODS.pipelinesGetConfigText,
       staleTimeMs: 0,
       idleTtlMs: 0,
+    }),
+    pipelinesFilesLive,
+    listPipelinesFiles: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:pipelines:list-files",
+      tag: WS_METHODS.pipelinesListFiles,
+    }),
+    pipelinesFile: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:pipelines:file",
+      tag: WS_METHODS.pipelinesReadFile,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+      refreshTrigger: ({ environmentId }) => pipelinesFilesLive({ environmentId, input: {} }),
     }),
     // Off the config lane: a start waits until the stage's message is sent. A double click
     // joins the start in flight instead of being refused as stale.
@@ -70,6 +87,16 @@ export function createPipelinesAtoms<R, E>(
     savePipelinesConfigText: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:pipelines:save-config-text",
       tag: WS_METHODS.pipelinesSaveConfigText,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    readPipelinesFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:pipelines:read-file",
+      tag: WS_METHODS.pipelinesReadFile,
+    }),
+    writePipelinesFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:pipelines:write-file",
+      tag: WS_METHODS.pipelinesWriteFile,
       scheduler: configScheduler,
       concurrency: configConcurrency,
     }),

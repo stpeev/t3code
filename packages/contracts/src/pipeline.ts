@@ -17,10 +17,8 @@ import {
 } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { OrchestrationV2CreationSource } from "./orchestrationV2.ts";
-import { DEFAULT_STAGE_SUFFIX, DEFAULT_AUTO_STAGE_SUFFIX } from "./pipelines.default.ts";
-export { DEFAULT_PIPELINES_CONFIG_TEXT } from "./pipelines.default.ts";
 
-export const PIPELINES_FILE_NAME = "pipelines.json";
+export const PIPELINES_FILE_NAME = "pipelines.yaml";
 export const MAX_PIPELINES = 50;
 const MAX_PIPELINE_STAGES = 20;
 const MAX_PIPELINES_CONFIG_CHARS = 200_000;
@@ -163,12 +161,32 @@ export const ThreadPipelineState = Schema.Struct({
 });
 export type ThreadPipelineState = typeof ThreadPipelineState.Type;
 
+/**
+ * Top-level shape of pipelines.yaml: the pipelines plus the optional prompt
+ * suffixes appended to every stage prompt. Unknown keys are ignored so additive
+ * config changes do not invalidate the whole file.
+ */
+export const PipelinesFileEnvelope = Schema.Struct({
+  pipelines: Schema.Array(Schema.Unknown),
+  stageSuffix: Schema.optional(Schema.String),
+  autoStageSuffix: Schema.optional(Schema.String),
+});
+export type PipelinesFileEnvelope = typeof PipelinesFileEnvelope.Type;
+
 export const PipelinesSnapshot = Schema.Struct({
   configPath: TrimmedNonEmptyString,
   pipelines: Schema.Array(PipelineDefinition),
-  /** Problems found in pipelines.json; the pipelines without one are still offered. */
+  /** Problems found in pipelines.yaml; the pipelines without one are still offered. */
   issues: Schema.Array(Schema.String),
   threads: Schema.Array(ThreadPipelineState),
+  /**
+   * The config file's top-level "stageSuffix", appended to every stage prompt;
+   * null/absent: no rule is appended. Optional so older servers and test fixtures
+   * that predate the field still decode.
+   */
+  stageSuffix: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Same for "autoStageSuffix", appended only in auto mode. */
+  autoStageSuffix: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type PipelinesSnapshot = typeof PipelinesSnapshot.Type;
 
@@ -221,7 +239,7 @@ export type PipelinesEnsureConfigFileResult = typeof PipelinesEnsureConfigFileRe
 export const PipelinesGetConfigTextInput = Schema.Struct({});
 export type PipelinesGetConfigTextInput = typeof PipelinesGetConfigTextInput.Type;
 
-/** What pipelines.json holds right now; `revision` is null while there is no file. */
+/** What pipelines.yaml holds right now; `revision` is null while there is no file. */
 export const PipelinesConfigText = Schema.Struct({
   text: Schema.String,
   revision: Schema.NullOr(Schema.String),
@@ -247,16 +265,24 @@ export class PipelineError extends Schema.TaggedError<PipelineError>()("Pipeline
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
+/** Prompt suffixes from the config file; absent/null fields append no rule. */
+export interface PipelineStageSuffixes {
+  readonly stageSuffix?: string | null | undefined;
+  readonly autoStageSuffix?: string | null | undefined;
+}
+
 export function renderPipelineStagePrompt(
   prompt: string,
   input: string,
   stageId?: PipelineStageId,
   auto?: boolean,
+  suffixes?: PipelineStageSuffixes,
 ): string {
+  const fill = (text: string) =>
+    text.replaceAll("{input}", input).replaceAll("{stageId}", stageId ?? "");
   const body = prompt.replaceAll("{input}", input);
-  const rule = DEFAULT_STAGE_SUFFIX.replaceAll("{stageId}", stageId ?? "");
-  const autoRule = auto === true ? DEFAULT_AUTO_STAGE_SUFFIX : "";
-
+  const rule = fill(suffixes?.stageSuffix ?? "");
+  const autoRule = auto === true ? fill(suffixes?.autoStageSuffix ?? "") : "";
   return `${body}\n${rule}${autoRule}`;
 }
 
@@ -396,7 +422,7 @@ export const pipelineWsRpcs = [
   WsPipelinesSetAutomationRpc,
 ] as const;
 
-// Writes the starter pipelines.json into the server's home, as keybinding edits do.
+// Writes the starter pipelines.yaml into the server's home, as keybinding edits do.
 export const PIPELINE_CLIENT_GUARDED_RPC_SCOPES = {
   [PIPELINE_WS_METHODS.pipelinesEnsureConfigFile]: AuthSettingsWriteScope,
   [PIPELINE_WS_METHODS.pipelinesSaveConfigText]: AuthSettingsWriteScope,

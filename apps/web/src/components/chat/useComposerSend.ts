@@ -1322,6 +1322,10 @@ export function useComposerSend(input: ComposerSendInput) {
               pipelineStart.task,
               pipelineStart.stage.id,
               (pipelineStart.pipeline.automation ?? "manual") === "auto",
+              {
+                stageSuffix: pipelinesSnapshot?.stageSuffix ?? null,
+                autoStageSuffix: pipelinesSnapshot?.autoStageSuffix ?? null,
+              },
             )
           : messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
     });

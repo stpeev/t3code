@@ -14,6 +14,7 @@ import { WeightedShardSequencer } from "./src/testUtils/weightedShardSequencer.t
 
 // NSIS install time tracks file count, not bytes.
 import { cliAssets } from "../../scripts/lib/cli-assets.ts";
+import { pipelineDefaultsPlugins } from "../../scripts/lib/pipeline-defaults.fork.ts";
 import {
   isExternalCliDependency,
   shouldBundleCliDependency,
@@ -33,13 +34,13 @@ const readServerAssets = () =>
         NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
       ]),
   );
+const repoRoot = NodePath.join(import.meta.dirname, "../..");
 
 const repoEnv = loadRepoEnv();
 const serverManifestPath = NodePath.join(import.meta.dirname, "package.json");
 // The desktop packager passes APP_VERSION; it can equal the manifest at a commit tagged otherwise.
 const buildVersion =
-  process.env.APP_VERSION?.trim() ||
-  resolveTaggedSourceVersion(NodePath.join(import.meta.dirname, "../.."), packageJson.version);
+  process.env.APP_VERSION?.trim() || resolveTaggedSourceVersion(repoRoot, packageJson.version);
 const cliBuildChannel = /^[^-+]+-(?:nightly|preview)\./.test(buildVersion) ? "nightly" : "latest";
 // Official release workflows set the telemetry channel; local builds and forks use "dev".
 const TELEMETRY_CHANNELS = ["stable", "nightly", "preview", "dev"];
@@ -57,6 +58,7 @@ const packBootstrap = packMode === "1";
 const packExecutable = packBootstrap || packMode === "bundle";
 const cliAssetDir = process.env.T3CODE_CLI_ASSET_DIR ?? "";
 if (packExecutable && !cliAssetDir) throw new Error("Build the executable with build:exe.");
+const packOutDir = packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist";
 const bundledOfficeEngines = new Set<string>();
 const SEA_TARGETS = {
   "darwin-arm64": { platform: "darwin", arch: "arm64" },
@@ -148,6 +150,11 @@ export default mergeConfig(
               this.error("BetterOffice changed how it locates its engines.");
           },
         },
+        ...pipelineDefaultsPlugins({
+          repoRoot,
+          outDir: NodePath.join(import.meta.dirname, packOutDir),
+          embeddedCli: packExecutable && !packBootstrap,
+        }),
       ],
       // SEA embeds one entry; expose the workers as hidden subcommands.
       // Desktop precompiles server.mjs. Shared chunks can also be named server-<hash>.mjs.
@@ -156,7 +163,7 @@ export default mergeConfig(
         : packExecutable
           ? ["src/binMain.ts"]
           : ["src/bin.ts", "src/claude-history-worker.ts", "src/server.ts"],
-      outDir: packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
+      outDir: packOutDir,
       sourcemap: !packExecutable,
       // V8 keeps every loaded module's source resident.
       minify: true,

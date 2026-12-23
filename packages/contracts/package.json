@@ -54,6 +54,7 @@
     "./orchestratorMcp": "./src/orchestratorMcp.ts",
     "./peerLink": "./src/peerLink.ts",
     "./pipeline": "./src/pipeline.ts",
+    "./pipelineFiles.fork": "./src/pipelineFiles.fork.ts",
     "./preview": "./src/preview.ts",
     "./previewAutomation": "./src/previewAutomation.ts",
     "./previewCapture": "./src/previewCapture.ts",

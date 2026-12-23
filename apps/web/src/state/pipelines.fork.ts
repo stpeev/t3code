@@ -5,12 +5,13 @@ import {
   resolveThreadPipelineProgress,
   type PipelineStageLabels,
 } from "@t3tools/client-runtime/pipelines";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
 
-/** The primary server's pipelines.json and its problems, null until its pipelines load. */
+/** The primary server's pipelines.yaml and its problems, null until its pipelines load. */
 export const primaryPipelinesConfigAtom = Atom.make((get) => {
   const environmentId = get(primaryEnvironmentIdAtom);
   if (environmentId === null) return null;

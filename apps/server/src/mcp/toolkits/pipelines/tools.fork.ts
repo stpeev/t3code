@@ -25,7 +25,7 @@ const dependencies = [
 
 const PipelineStatusTool = Tool.make("pipeline_status", {
   description:
-    "List the pipelines in pipelines.json with their stage ids, and where threads are in them: stage, status, history. `threadIds` narrows the threads.",
+    "List the pipelines in pipelines.yaml with their stage ids, and where threads are in them: stage, status, history. `threadIds` narrows the threads.",
   parameters: Schema.Struct({
     threadIds: Schema.optional(Schema.Array(ThreadId).check(Schema.isMaxLength(100))),
   }),
