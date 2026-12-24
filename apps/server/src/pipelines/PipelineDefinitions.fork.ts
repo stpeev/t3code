@@ -9,6 +9,9 @@ import {
 } from "@t3tools/contracts";
 import {
   type PipelinesConfigFile,
+  type PipelinesCopyToSourceFile,
+  type PipelinesCopyToSourceInput,
+  type PipelinesCopyToSourceResult,
   type PipelinesListFilesResult,
   type PipelinesReadFileInput,
   type PipelinesWriteFileInput,
@@ -36,6 +39,12 @@ import {
   PipelinesIncludeError,
   type IncludeHost,
 } from "./pipelinesIncludes.fork.ts";
+import {
+  detectPipelineSourceRoot,
+  gitStatusPorcelain,
+  planPipelineCopyToSource,
+  type PipelineCopySourceFile,
+} from "./pipelineCopyToSource.fork.ts";
 
 const YAML_FILE_NAMES = [PIPELINES_FILE_NAME, "pipelines.yml"] as const;
 const CONFIG_FILE_EXTENSIONS = new Set([".yaml", ".yml", ".md"]);
@@ -80,6 +89,11 @@ export class PipelineDefinitions extends Context.Service<
     readonly writeFile: (
       input: PipelinesWriteFileInput,
     ) => Effect.Effect<PipelinesSaveConfigTextResult, PipelineError>;
+    /** Absolute source checkout path, or null when not started from one. */
+    readonly sourceRoot: string | null;
+    readonly copyToSource: (
+      input: PipelinesCopyToSourceInput,
+    ) => Effect.Effect<PipelinesCopyToSourceResult, PipelineError>;
   }
 >()("t3/pipelines/PipelineDefinitions.fork/PipelineDefinitions") {}
 
@@ -90,12 +104,23 @@ const EMPTY_STATE: PipelineDefinitionsState = {
   autoStageSuffix: null,
 };
 
-const make = Effect.gen(function* () {
+const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride?: string | null) {
   const { stateDir, baseDir } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const digest = yield* Digest.Digest;
+  const detectedSourceRoot =
+    sourceRootOverride === undefined
+      ? yield* detectPipelineSourceRoot(
+          path.dirname(yield* path.fromFileUrl(new URL(import.meta.url))),
+        ).pipe(Effect.orElseSucceed(() => null))
+      : sourceRootOverride;
+  // Resolve symlinks (macOS /var -> /private/var): the path guards compare real paths.
+  const sourceRoot: string | null =
+    detectedSourceRoot === null
+      ? null
+      : yield* fs.realPath(detectedSourceRoot).pipe(Effect.orElseSucceed(() => detectedSourceRoot));
   const configDir = stateDir;
   const isPipelineConfigPath = (relative: string) => {
     const normalized = relative.replaceAll("\\", "/").replace(/^\.\//, "");
@@ -426,7 +451,9 @@ const make = Effect.gen(function* () {
       for (const file of [...includeFiles, rootFile]) {
         const destination = destinations.get(file.path);
         if (destination === undefined) {
-          return yield* new PipelineError({ message: `Missing starter destination: ${file.path}` });
+          return yield* new PipelineError({
+            message: `Missing starter destination: ${file.path}`,
+          });
         }
         if (yield* exists(destination)) continue;
         yield* fs.makeDirectory(path.dirname(destination), { recursive: true });
@@ -543,6 +570,7 @@ const make = Effect.gen(function* () {
       root: root.name,
       configDir,
       homeDir: baseDir,
+      sourceRoot,
       files,
     } satisfies PipelinesListFilesResult;
   });
@@ -612,6 +640,169 @@ const make = Effect.gen(function* () {
     } satisfies PipelinesSaveConfigTextResult;
   }, writeLock.withPermits(1));
 
+  const copyToSource: PipelineDefinitions["Service"]["copyToSource"] = Effect.fn(
+    "PipelineDefinitions.copyToSource",
+  )(function* (input) {
+    if (sourceRoot === null) {
+      return yield* new PipelineError({
+        message:
+          "This server was not started from a source checkout, so there is no pipeline-yaml/ to copy into.",
+      });
+    }
+    const force = input.force ?? false;
+    const sourceDir = path.join(sourceRoot, "pipeline-yaml");
+    const sourceTreeRoot: PipelineRoot = {
+      path: path.join(sourceDir, YAML_FILE_NAMES[0]),
+      dir: sourceDir,
+      name: YAML_FILE_NAMES[0],
+    };
+    const liveRoot = yield* rootNow();
+
+    // Reads a tree with the same path rules listFiles and the watcher use.
+    const readTree = Effect.fn("PipelineDefinitions.readTree")(function* (root: PipelineRoot) {
+      const matches = yield* fs
+        .glob(CONFIG_GLOB_PATTERNS, { root: root.dir })
+        .pipe(
+          Effect.mapError(
+            (cause) => new PipelineError({ message: `Could not list ${root.dir}.`, cause }),
+          ),
+        );
+      const files: PipelineCopySourceFile[] = [];
+      for (const match of matches) {
+        const canonical = yield* canonicalPath(path.resolve(root.dir, match));
+        const relative = path.relative(root.dir, canonical);
+        if (
+          Option.isNone(path.resolveWithin(root.dir, relative)) ||
+          !isPipelineConfigPath(relative)
+        ) {
+          continue;
+        }
+        const safe = yield* validateCanonicalPath(root, canonical, relative);
+        const text = yield* fs
+          .readFileString(safe)
+          .pipe(
+            Effect.mapError(
+              (cause) => new PipelineError({ message: `Could not read ${relative}.`, cause }),
+            ),
+          );
+        files.push({ path: relative.split(path.sep).join("/"), text });
+      }
+      return files;
+    });
+
+    const liveFiles = yield* readTree(liveRoot);
+
+    // Validate the live tree exactly the way the server loads it.
+    const rootText = yield* readRootText(liveRoot);
+    const state =
+      rootText.revision === null
+        ? {
+            pipelines: [],
+            issues: [`Could not read ${liveRoot.name}.`],
+            stageSuffix: null,
+            autoStageSuffix: null,
+          }
+        : yield* stateFromYaml(liveRoot, rootText.text);
+    if (state.issues.length > 0 && !force) {
+      return {
+        status: "refused",
+        sourceRoot,
+        reason: "The live pipeline files have configuration problems; fix them or copy with force.",
+        issues: state.issues,
+        files: [],
+        regenerationNeeded: false,
+      } satisfies PipelinesCopyToSourceResult;
+    }
+
+    // Never overwrite uncommitted work in the source tree without force.
+    const git = yield* gitStatusPorcelain(fs, path, sourceRoot, "pipeline-yaml");
+    if (!git.ok && !force) {
+      return {
+        status: "refused",
+        sourceRoot,
+        reason: `Could not run git status in ${sourceRoot} to verify pipeline-yaml/ is clean; copy with force to proceed anyway.`,
+        issues: state.issues,
+        files: [],
+        regenerationNeeded: false,
+      } satisfies PipelinesCopyToSourceResult;
+    }
+    if (git.ok && git.output.trim() !== "" && !force) {
+      return {
+        status: "refused",
+        sourceRoot,
+        reason: `pipeline-yaml/ in ${sourceRoot} has uncommitted changes; commit them or copy with force.`,
+        issues: state.issues,
+        files: [],
+        regenerationNeeded: false,
+      } satisfies PipelinesCopyToSourceResult;
+    }
+
+    const canonicalFiles = (yield* exists(sourceDir)) ? yield* readTree(sourceTreeRoot) : [];
+    const plan = planPipelineCopyToSource(liveFiles, canonicalFiles, input.deleteMissing ?? false);
+
+    const files: PipelinesCopyToSourceFile[] = [];
+    for (const file of plan) {
+      switch (file.status) {
+        case "unchanged":
+        case "kept": {
+          files.push({ path: file.path, status: file.status });
+          break;
+        }
+        case "deleted": {
+          const destination = yield* canonicalWritePath(
+            sourceTreeRoot,
+            path.join(sourceDir, ...file.path.split("/")),
+            file.path,
+          );
+          yield* fs
+            .remove(destination)
+            .pipe(
+              Effect.mapError(
+                (cause) => new PipelineError({ message: `Could not delete ${file.path}.`, cause }),
+              ),
+            );
+          files.push({ path: file.path, status: "deleted" });
+          break;
+        }
+        case "added":
+        case "updated": {
+          const destination = yield* canonicalWritePath(
+            sourceTreeRoot,
+            path.join(sourceDir, ...file.path.split("/")),
+            file.path,
+          );
+          yield* fs
+            .makeDirectory(path.dirname(destination), { recursive: true })
+            .pipe(
+              Effect.mapError(
+                (cause) => new PipelineError({ message: `Could not create ${file.path}.`, cause }),
+              ),
+            );
+          yield* writeFileStringAtomically({ filePath: destination, contents: file.text }).pipe(
+            Effect.provideService(FileSystem.FileSystem, fs),
+            Effect.provideService(Path.Path, path),
+            Effect.mapError(
+              (cause) => new PipelineError({ message: `Could not write ${file.path}.`, cause }),
+            ),
+          );
+          files.push({ path: file.path, status: file.status });
+          break;
+        }
+      }
+    }
+
+    return {
+      status: "copied",
+      sourceRoot,
+      reason: null,
+      issues: state.issues,
+      files,
+      regenerationNeeded: files.some(
+        (file) => file.status === "added" || file.status === "updated" || file.status === "deleted",
+      ),
+    } satisfies PipelinesCopyToSourceResult;
+  }, writeLock.withPermits(1));
+
   return PipelineDefinitions.of({
     get configPath() {
       return currentRoot.path;
@@ -624,7 +815,13 @@ const make = Effect.gen(function* () {
     listFiles,
     readFile,
     writeFile,
+    sourceRoot,
+    copyToSource,
   });
 });
 
-export const layer = Layer.effect(PipelineDefinitions, make);
+export const layer = Layer.effect(PipelineDefinitions, make());
+
+/** Test seam: pin the source root instead of auto-detecting it from the module location. */
+export const layerWithSourceRoot = (sourceRoot: string | null) =>
+  Layer.effect(PipelineDefinitions, make(sourceRoot));

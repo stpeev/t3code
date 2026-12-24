@@ -182,6 +182,7 @@ describe("copyPipelinesTree", () => {
     root: "pipelines.yaml",
     configDir: "/config",
     homeDir: "/home",
+    sourceRoot: null,
     files,
   });
 

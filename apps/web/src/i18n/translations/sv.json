@@ -12683,5 +12683,15 @@
   "01a419e11bbdf6df": "Lägg till maskin",
   "db97f5806fa2df30": "Rapporterat namn",
   "d271a3ed793f702f": "Stage model not found",
-  "e71bf5bfd466cce1": ["No listed model matches ", ["arg0"], " on this provider; the stage runs on the current selection."]
+  "e71bf5bfd466cce1": ["No listed model matches ", ["arg0"], " on this provider; the stage runs on the current selection."],
+  "198fc672abe4823a": "Could not copy pipeline files to the source tree",
+  "80017b7c691fca72": ["Run vp run pipelines:sync in ", ["path"], " to regenerate the defaults, then review git diff pipeline-yaml/ and commit."],
+  "19d4b890532a5103": "Added",
+  "94493230e3966179": "Updated",
+  "7307e981ff455b53": "Only in source, kept",
+  "d6c8fad26b565faa": "Deleted",
+  "26277c5acfe925ca": "Copy to source",
+  "d90ebd65a11795d6": "Copy to source is unavailable: this server was not started from a source checkout.",
+  "1c475a5395ced4ca": "Copy to source results",
+  "5e19fbfde7949640": ["Copy live pipeline files to ", ["path"], "? Different files are replaced; files found only in the source tree are kept."]
 }

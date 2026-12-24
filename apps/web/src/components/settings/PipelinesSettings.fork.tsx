@@ -16,6 +16,8 @@ import {
   type EditorId,
   type EnvironmentId,
   type PipelinesConfigFile,
+  type PipelinesCopyToSourceFile,
+  type PipelinesCopyToSourceResult,
   type PipelinesSnapshot,
   renderPipelineStagePrompt,
 } from "@t3tools/contracts";
@@ -35,6 +37,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
@@ -68,6 +71,21 @@ function CopyFileStatusLabel(props: { readonly status: PipelinesCopyFileStatus }
       return <T>No access</T>;
     case "failed":
       return <T>Failed</T>;
+  }
+}
+
+function CopyToSourceStatusLabel(props: { readonly status: PipelinesCopyToSourceFile["status"] }) {
+  switch (props.status) {
+    case "added":
+      return <T>Added</T>;
+    case "updated":
+      return <T>Updated</T>;
+    case "unchanged":
+      return <T>Already up to date</T>;
+    case "kept":
+      return <T>Only in source, kept</T>;
+    case "deleted":
+      return <T>Deleted</T>;
   }
 }
 
@@ -252,6 +270,7 @@ function PipelinesSettingsBody() {
   const machine = environment?.label ?? "this machine";
   const configDir = fileList?.configDir ?? null;
   const homeDir = fileList?.homeDir ?? null;
+  const sourceRoot = fileList?.sourceRoot ?? null;
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const ensureStarter = useAtomCommand(serverEnvironment.ensurePipelinesConfigFile, {
     reportFailure: false,
@@ -259,6 +278,9 @@ function PipelinesSettingsBody() {
   const listFiles = useAtomCommand(serverEnvironment.listPipelinesFiles, { reportFailure: false });
   const readFile = useAtomCommand(serverEnvironment.readPipelinesFile, { reportFailure: false });
   const writeFile = useAtomCommand(serverEnvironment.writePipelinesFile, { reportFailure: false });
+  const copyToSource = useAtomCommand(serverEnvironment.copyPipelinesToSource, {
+    reportFailure: false,
+  });
   const { environments } = useEnvironments();
   const otherMachines = environments.filter(
     (candidate) =>
@@ -269,6 +291,10 @@ function PipelinesSettingsBody() {
   const [starting, setStarting] = useState(false);
   const [copying, setCopying] = useState(false);
   const [copyReport, setCopyReport] = useState<PipelinesCopyReport | null>(null);
+  const [copyingToSource, setCopyingToSource] = useState(false);
+  const [copyToSourceReport, setCopyToSourceReport] = useState<PipelinesCopyToSourceResult | null>(
+    null,
+  );
   const hasRoot = fileList?.files.some((file) => file.path === fileList.root) ?? false;
   const showStarter = fileList !== null && !hasRoot;
 
@@ -345,6 +371,39 @@ function PipelinesSettingsBody() {
     if (confirmed) {
       await runCopy({ environmentId, label: machine }, targets);
     }
+  };
+
+  const runCopyToSource = async () => {
+    if (environmentId === null) return null;
+    // The single confirm dialog is the only gate; it consents to replacing files.
+    const result = await copyToSource({ environmentId, input: { force: true } });
+    if (result._tag === "Success") return result.value;
+    if (!isAtomCommandInterrupted(result)) {
+      reportFailure(
+        m(msg("Could not copy pipeline files to the source tree")),
+        squashAtomCommandFailure(result),
+        m,
+      );
+    }
+    return null;
+  };
+
+  const copyToSourceRun = async () => {
+    if (environmentId === null || sourceRoot === null || copyingToSource) return;
+    const target = `${sourceRoot}/pipeline-yaml`;
+    const confirmed = await ensureLocalApi().dialogs.confirm(
+      m(
+        msg`Copy live pipeline files to ${{ path: target }}? Different files are replaced; files found only in the source tree are kept.`,
+      ),
+    );
+    if (!confirmed) return;
+    setCopyingToSource(true);
+    setCopyToSourceReport(null);
+    // Promise.finally, not try/finally: the React Compiler bails out on TryStatement.
+    await (async () => {
+      const report = await runCopyToSource();
+      if (report !== null) setCopyToSourceReport(report);
+    })().finally(() => setCopyingToSource(false));
   };
 
   const openHome = async () => {
@@ -492,6 +551,21 @@ function PipelinesSettingsBody() {
               >
                 <T>Copy to all connected machines</T>
               </Button>
+              {sourceRoot !== null ? (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!canWrite || copyingToSource}
+                      onClick={() => void copyToSourceRun()}
+                    >
+                      {copyingToSource ? <T>Copying…</T> : <T>Copy to source</T>}
+                    </Button>
+                  }
+                  label={<span className="font-mono text-xs">{sourceRoot}/pipeline-yaml</span>}
+                />
+              ) : null}
               {copying ? (
                 <span className="text-sm text-muted-foreground">
                   <T>Copying…</T>
@@ -500,6 +574,53 @@ function PipelinesSettingsBody() {
             </div>
           ) : null}
           {copyReport === null ? null : <CopyReportView report={copyReport} />}
+          {connected && fileList !== null && sourceRoot === null ? (
+            <p className="text-xs text-muted-foreground">
+              <T>
+                Copy to source is unavailable: this server was not started from a source checkout.
+              </T>
+            </p>
+          ) : null}
+          {copyToSourceReport === null ? null : (
+            <div
+              className="flex flex-col gap-2 rounded-md border border-border p-3 text-sm"
+              aria-live="polite"
+            >
+              <p className="font-medium">
+                <T>Copy to source results</T>
+              </p>
+              <p className="font-mono text-xs text-muted-foreground">
+                {copyToSourceReport.sourceRoot}/pipeline-yaml
+              </p>
+              {copyToSourceReport.reason !== null ? (
+                <p className="text-warning-foreground">{copyToSourceReport.reason}</p>
+              ) : null}
+              {copyToSourceReport.issues.length > 0 ? (
+                <ul className="flex list-disc flex-col gap-1 ps-4 text-warning-foreground">
+                  {copyToSourceReport.issues.map((issue) => (
+                    <li key={issue} className="whitespace-pre-wrap">
+                      {issue}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <ul className="flex flex-col gap-1">
+                {copyToSourceReport.files.map((file) => (
+                  <li key={file.path} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span className="font-mono text-xs">{file.path}</span>
+                    <CopyToSourceStatusLabel status={file.status} />
+                  </li>
+                ))}
+              </ul>
+              {copyToSourceReport.regenerationNeeded ? (
+                <p className="text-muted-foreground">
+                  {m(
+                    msg`Run vp run pipelines:sync in ${{ path: copyToSourceReport.sourceRoot }} to regenerate the defaults, then review git diff pipeline-yaml/ and commit.`,
+                  )}
+                </p>
+              ) : null}
+            </div>
+          )}
         </div>
       </SettingsSection>
     </SettingsPageContainer>

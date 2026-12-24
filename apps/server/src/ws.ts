@@ -3710,6 +3710,7 @@ const layerWsRpc = (
             ),
           [WS_METHODS.pipelinesReadFile]: (input) => pipelineDefinitions.readFile(input),
           [WS_METHODS.pipelinesWriteFile]: (input) => pipelineDefinitions.writeFile(input),
+          [WS_METHODS.pipelinesCopyToSource]: (input) => pipelineDefinitions.copyToSource(input),
           [WS_METHODS.pipelinesStartStage]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(pipelines.startStage(input)),

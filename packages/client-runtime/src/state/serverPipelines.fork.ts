@@ -100,6 +100,12 @@ export function createPipelinesAtoms<R, E>(
       scheduler: configScheduler,
       concurrency: configConcurrency,
     }),
+    copyPipelinesToSource: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:pipelines:copy-to-source",
+      tag: WS_METHODS.pipelinesCopyToSource,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
     ensurePipelinesConfigFile: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:pipelines:ensure-config-file",
       tag: WS_METHODS.pipelinesEnsureConfigFile,
