@@ -24,17 +24,18 @@ import {
   CheckpointId,
   EnvironmentId,
   MessageId,
-  type ModelSelection,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   RunId,
   ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
   type OrchestrationV2ProviderThread,
   type OrchestrationV2TurnItem,
   type OrchestrationV2UserInputQuestion,
-  type ProviderUserInputAnswers,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { type ProviderUserInputAnswers } from "@t3tools/contracts/providerPolicy";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -107,6 +108,10 @@ const OPENCODE_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
 
 const GENERIC_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
   agentId: "generic-choice-agent",
+});
+
+const VIBE_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
+  agentId: "mistral-vibe",
 });
 
 const layerHost = TestProviderHost.layer().pipe(
@@ -1979,9 +1984,8 @@ describe("AcpAdapterV2", () => {
     }).pipe(Effect.provide(layerTest));
   });
 
-  // Agents without a bespoke form parser (e.g. Mistral Vibe's ask_user_question)
-  // describe choices as oneOf choice objects; the generic form fallback must
-  // surface them as choices instead of an empty list.
+  // Generic agents describe choices as oneOf choice objects; the generic fallback must surface
+  // them as choices. Vibe's dedicated flavor also accepts typed answers for those choices.
   const genericChoice = {
     type: "string",
     title: "Direction",
@@ -2000,12 +2004,12 @@ describe("AcpAdapterV2", () => {
       { const: "tests", title: "Tests" },
     ],
   };
-  const genericQuestions = [
+  const genericQuestions = (customAnswers: boolean) => [
     {
       id: "direction",
       header: "Direction",
       question: "Which direction?",
-      allowCustomAnswer: false,
+      ...(customAnswers ? {} : { allowCustomAnswer: false }),
       options: [
         { label: "Go left", description: "Go left", value: "left" },
         { label: "Go right", description: "Go right", value: "right" },
@@ -2015,15 +2019,20 @@ describe("AcpAdapterV2", () => {
       id: "extras",
       header: "Extras",
       question: "Which extra?",
-      allowCustomAnswer: false,
+      ...(customAnswers ? {} : { allowCustomAnswer: false }),
       options: [
         { label: "Docs", description: "Docs", value: "docs" },
         { label: "Tests", description: "Tests", value: "tests" },
       ],
     },
   ];
-  it.live("surfaces oneOf choices in generic form fallbacks", () =>
+  it.live.each([
+    { name: "generic", settings: GENERIC_SETTINGS, customAnswers: false },
+    { name: "Vibe", settings: VIBE_SETTINGS, customAnswers: true },
+  ])("surfaces oneOf choices in $name form fallbacks", ({ settings, customAnswers }) =>
     Effect.gen(function* () {
+      const directionAnswer = customAnswers ? "I need more context first" : "left";
+      const extrasAnswer = customAnswers ? "I need more context first" : "docs";
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-generic-form-" });
@@ -2090,7 +2099,7 @@ describe("AcpAdapterV2", () => {
                 method: "elicitation/create",
                 result: {
                   action: "accept",
-                  content: { direction: "left", extras: "docs" },
+                  content: { direction: directionAnswer, extras: extrasAnswer },
                 },
               },
             },
@@ -2111,7 +2120,7 @@ describe("AcpAdapterV2", () => {
       const adapter = yield* makeAcpRegistryAdapter({
         instanceId,
         selfInvocation: yield* resolveSelfInvocation(),
-        settings: GENERIC_SETTINGS,
+        settings,
         environment: {},
         makeRuntime: makeAcpReplayRuntime({
           transcript,
@@ -2161,10 +2170,10 @@ describe("AcpAdapterV2", () => {
       );
       if (item.type !== "turn_item.updated" || item.turnItem.type !== "user_input_request")
         return yield* Effect.die("Expected generic question");
-      assert.deepEqual(item.turnItem.questions, genericQuestions);
+      assert.deepEqual(item.turnItem.questions, genericQuestions(customAnswers));
       yield* runtime.respondToRuntimeRequest({
         requestId: item.turnItem.requestId,
-        answers: { direction: "left", extras: "docs" },
+        answers: { direction: directionAnswer, extras: extrasAnswer },
       });
       const terminal = yield* runtime.events.pipe(
         Stream.filter((event) => event.type === "turn.terminal"),
