@@ -1,5 +1,5 @@
 import { WS_METHODS } from "@t3tools/contracts/rpc";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 
 import type * as EnvironmentRegistry from "../connection/registry.ts";
 import type * as Persistence from "../platform/persistence.ts";
@@ -97,6 +97,12 @@ export function createPipelinesAtoms<R, E>(
     writePipelinesFile: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:pipelines:write-file",
       tag: WS_METHODS.pipelinesWriteFile,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    copyPipelinesToSource: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:pipelines:copy-to-source",
+      tag: WS_METHODS.pipelinesCopyToSource,
       scheduler: configScheduler,
       concurrency: configConcurrency,
     }),
