@@ -32,6 +32,7 @@ export default defineConfig({
     exclude: [
       "**/.repos/**",
       "**/.t3/**",
+      "**/.claude/worktrees/**",
       "**/node_modules/**",
       "**/dist/**",
       "**/dist-electron/**",
