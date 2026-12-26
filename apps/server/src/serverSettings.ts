@@ -63,6 +63,7 @@ import {
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
+import { prepareMistralSidecarWrite } from "./speech/MistralCredentialStore.fork.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
@@ -1829,6 +1830,26 @@ const make = Effect.gen(function* () {
             managedBy: managedPolicy?.organization,
           });
         }
+        const mistralSidecar = yield* prepareMistralSidecarWrite(
+          secretStore,
+          patch,
+          new Set(
+            Object.keys(current.secretProviders).filter(
+              (id) => !Object.hasOwn(vettedProviders.settings.secretProviders, id),
+            ),
+          ),
+        ).pipe(
+          Effect.mapError(
+            (cause) =>
+              new ServerSettingsError({
+                settingsPath,
+                operation:
+                  cause._tag === "InvalidMistralSidecarPatchError" ? "normalize" : "read-secret",
+                cause,
+              }),
+          ),
+        );
+        const rollbackMistralSidecar = mistralSidecar.rollback.pipe(Effect.ignore);
         // After vetting, which can keep stored variables a policy hides from clients.
         const persisted = yield* persistSettingsSecrets(
           current,
@@ -1838,10 +1859,24 @@ const make = Effect.gen(function* () {
         const resolved = yield* Effect.uninterruptibleMask(() =>
           Effect.gen(function* () {
             yield* bumpSecretWriteGeneration;
-            const rollbackSecretChanges = yield* applySettingsSecretChanges(persisted.changes);
+            yield* mistralSidecar.write.pipe(
+              Effect.tapError(() => rollbackMistralSidecar),
+              Effect.mapError(
+                (cause) =>
+                  new ServerSettingsError({
+                    settingsPath,
+                    operation: mistralSidecar.operation,
+                    cause,
+                  }),
+              ),
+            );
+            const rollbackSecretChanges = yield* applySettingsSecretChanges(persisted.changes).pipe(
+              Effect.tapError(() => rollbackMistralSidecar),
+            );
             const materializedExit = yield* Effect.exit(materializeSettingsSecrets(next));
             if (Exit.isFailure(materializedExit)) {
               yield* rollbackSecretChanges;
+              yield* rollbackMistralSidecar;
               return yield* Effect.failCause(materializedExit.cause);
             }
             const writeExit = yield* Effect.exit(
@@ -1849,6 +1884,7 @@ const make = Effect.gen(function* () {
             );
             if (Exit.isFailure(writeExit)) {
               yield* rollbackSecretChanges;
+              yield* rollbackMistralSidecar;
               return yield* Effect.failCause(writeExit.cause);
             }
             yield* Cache.set(settingsCache, cacheKey, {

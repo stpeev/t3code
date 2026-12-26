@@ -3,25 +3,38 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { NonBlankString, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  FORK_CLOUD_SPEECH_LABELS,
+  FORK_CLOUD_SPEECH_PROVIDER_NAMES,
+  FORK_CLOUD_SPEECH_PROVIDERS,
+} from "./speech.fork.ts";
 
 export const CloudSpeechApiKey = TrimmedNonEmptyString.check(
   Schema.isMaxLength(4096),
   Schema.isPattern(/^(?![a-z][a-z\d+.-]*:\/\/)[!-~]+$/i),
 );
 
-export const CloudSpeechProvider = Schema.Literals(["openai", "xai", "openrouter", "elevenlabs"]);
+export const CloudSpeechProvider = Schema.Literals([
+  "openai",
+  "xai",
+  "openrouter",
+  "elevenlabs",
+  ...FORK_CLOUD_SPEECH_PROVIDERS,
+]);
 export type CloudSpeechProvider = typeof CloudSpeechProvider.Type;
 export const CLOUD_SPEECH_LABELS = {
   openai: "OpenAI",
   xai: "Grok Voice Transcribe",
   openrouter: "OpenRouter",
   elevenlabs: "ElevenLabs",
+  ...FORK_CLOUD_SPEECH_LABELS,
 } as const;
 export const CLOUD_SPEECH_PROVIDER_NAMES = {
   openai: "OpenAI",
   xai: "xAI",
   openrouter: "OpenRouter",
   elevenlabs: "ElevenLabs",
+  ...FORK_CLOUD_SPEECH_PROVIDER_NAMES,
 } as const;
 /** Servers that predate OpenRouter report only the first two providers. */
 export const CloudSpeechKeys = Schema.Struct({
@@ -29,6 +42,7 @@ export const CloudSpeechKeys = Schema.Struct({
   xai: Schema.Boolean,
   openrouter: Schema.optionalKey(Schema.Boolean),
   elevenlabs: Schema.optionalKey(Schema.Boolean),
+  extensions: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 export type CloudSpeechKeys = typeof CloudSpeechKeys.Type;
 

@@ -3,7 +3,12 @@ import {
   secretRequestReference,
 } from "@t3tools/client-runtime/secret-request";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
-import { getCloudSpeechKeys, setCloudSpeechKey } from "@t3tools/client-runtime/voice-input";
+import {
+  getCloudSpeechKeys,
+  readCloudSpeechKeyPresence,
+  readLegacyCloudSpeechCredential,
+  setCloudSpeechKey,
+} from "@t3tools/client-runtime/voice-input/fork";
 import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import { READ_ALOUD_LABELS, type CloudSpeechSynthesisProvider } from "@t3tools/contracts/readAloud";
 import type { SecretProviderId } from "@t3tools/contracts/secretReference";
@@ -67,8 +72,13 @@ export function ReadAloudKeyDialog({
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const saved = AsyncResult.isSuccess(presence) ? presence.value?.[provider] : undefined;
-  const existing = environment.serverConfig?.settings?.cloudSpeechCredentials?.[provider];
+  const saved = AsyncResult.isSuccess(presence)
+    ? readCloudSpeechKeyPresence(presence.value, provider)
+    : undefined;
+  const existing = readLegacyCloudSpeechCredential(
+    environment.serverConfig?.settings?.cloudSpeechCredentials,
+    provider,
+  );
   const sources =
     hasFeatureFlag(environment.serverConfig, "secretProviders") &&
     environment.serverConfig?.secretReferences
@@ -95,7 +105,7 @@ export function ReadAloudKeyDialog({
     setError("");
     setBusy(true);
     try {
-      await runEnvironmentSpeech(setCloudSpeechKey(prepared, provider, value));
+      await runEnvironmentSpeech(setCloudSpeechKey(prepared, provider, value, "web"));
       refresh();
       if (thenEnable) onEnable();
       close();

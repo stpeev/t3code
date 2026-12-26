@@ -9,15 +9,17 @@ import {
 import {
   getCloudSpeechKeys,
   getCloudSpeechModels,
+  readCloudSpeechKeyPresence,
+  readLegacyCloudSpeechCredential,
   setCloudSpeechKey,
-} from "@t3tools/client-runtime/voice-input";
+  type SpeechAudioDestination,
+} from "@t3tools/client-runtime/voice-input/fork";
 import {
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
 } from "@t3tools/contracts/auth";
 import type { SecretProviderId } from "@t3tools/contracts/secretReference";
-import type { VoiceTranscriptionDestination } from "@t3tools/contracts/settings";
 import {
   isSecretReference,
   type SettingsSecretValue,
@@ -46,7 +48,7 @@ import {
   chooseAudioDestination,
   pendingCloudAudioChoice,
   useAudioChoice,
-} from "../../speech/voiceConsent";
+} from "../../speech/voiceConsent.fork";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
 import { Button } from "../ui/button";
@@ -82,7 +84,7 @@ export function useCloudRead<A, E>(
   return [useAtomValue(current.atom), useAtomRefresh(current.atom)] as const;
 }
 const isApiKey = Schema.is(CloudSpeechApiKey);
-type CloudDestination = Extract<VoiceTranscriptionDestination, { kind: "cloud" }>;
+type CloudDestination = Extract<SpeechAudioDestination, { kind: "cloud" }>;
 
 /** Chooses the OpenRouter model dictation transcribes with. */
 function ModelPicker({
@@ -149,7 +151,7 @@ export function OpenRouterDictationModel({
         disabled={false}
         onChange={(next) => {
           if (next && next !== model)
-            chooseAudioDestination({
+            void chooseAudioDestination({
               kind: "cloud",
               provider: "openrouter",
               environmentId,
@@ -201,8 +203,13 @@ export function CloudVoiceConfiguration({
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const saved = AsyncResult.isSuccess(presence) ? presence.value?.[provider] : undefined;
-  const existing = environment.serverConfig?.settings?.cloudSpeechCredentials?.[provider];
+  const saved = AsyncResult.isSuccess(presence)
+    ? readCloudSpeechKeyPresence(presence.value, provider)
+    : undefined;
+  const existing = readLegacyCloudSpeechCredential(
+    environment.serverConfig?.settings?.cloudSpeechCredentials,
+    provider,
+  );
   const sources =
     canUseReferences &&
     hasFeatureFlag(environment.serverConfig, "secretProviders") &&
@@ -242,7 +249,13 @@ export function CloudVoiceConfiguration({
           environmentId: id,
           model: currentModel ?? DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
         }
-      : { kind: "cloud", provider: provider as "openai" | "xai", environmentId: id };
+      : provider === "mistral"
+        ? { kind: "cloud", provider: "mistral", environmentId: id }
+        : {
+            kind: "cloud",
+            provider: provider as "openai" | "xai" | "elevenlabs",
+            environmentId: id,
+          };
   const enable = () => chooseAudioDestination(destination());
   const canSubmit = routed ? keyReady && (!active || keyChanged) : credential !== undefined;
 
@@ -251,10 +264,10 @@ export function CloudVoiceConfiguration({
     setError("");
     setBusy(true);
     try {
-      const commit = thenEnable ? pendingCloudAudioChoice(destination()) : null;
-      await runEnvironmentSpeech(setCloudSpeechKey(prepared, provider, value));
+      const commit = thenEnable ? await pendingCloudAudioChoice(destination()) : null;
+      await runEnvironmentSpeech(setCloudSpeechKey(prepared, provider, value, "web"));
       refresh();
-      commit?.();
+      await commit?.();
       close();
     } catch {
       setError(gt`Couldn’t save this change. Check your connection and try again.`);
@@ -265,7 +278,7 @@ export function CloudVoiceConfiguration({
     if (!canSubmit || busy) return;
     if (credential !== undefined && (!routed || keyChanged))
       return void saveKey(credential, !active);
-    if (!active) enable();
+    if (!active) void enable();
     close();
   };
 
@@ -390,7 +403,7 @@ export function CloudVoiceConfiguration({
                     disabled={busy}
                     onSignedIn={() => {
                       refresh();
-                      if (!active) enable();
+                      if (!active) void enable();
                       close();
                     }}
                   />
@@ -493,7 +506,7 @@ export function CloudVoiceConfiguration({
                 type="button"
                 size="sm"
                 onClick={() => {
-                  enable();
+                  void enable();
                   close();
                 }}
               >

@@ -73,6 +73,7 @@ export function createBrowserVoiceInputPlatform(input: {
                 recordingOptions,
                 input.hasAudioConsent,
                 input.cloudModel,
+                "web",
               )
             : transcribeEnvironmentPcm(
                 input.prepared,
@@ -103,7 +104,7 @@ export function createBrowserVoiceInputPlatform(input: {
           ...translatableMessage(msg("Choose an OpenRouter model in Settings → Voice.")),
         });
       await runEnvironmentSpeech(
-        requireCloudSpeechKey(input.prepared, input.cloudProvider),
+        requireCloudSpeechKey(input.prepared, input.cloudProvider, "web"),
         options,
       );
       throwIfVoiceTranscriptionAborted(options.signal);

@@ -1,5 +1,6 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
+import { CloudSpeechProvider } from "@t3tools/contracts/speech";
 import {
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
@@ -313,6 +314,7 @@ export const make = Effect.gen(function* () {
       npmReleaseLookup: true,
       voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),
       cloudVoiceTranscription: true,
+      extensions: { cloudSpeechProviders: CloudSpeechProvider.literals },
       voicePcm16: true,
       voiceM4a: (yield* findVoiceDecoder) ? "decode" : "passthrough",
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),

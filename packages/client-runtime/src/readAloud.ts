@@ -2,7 +2,6 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   SPEECH_SYNTHESIS_MAX_TEXT,
   speechSpeedAppliedByProvider,
-  type ReadAloudSettings,
   type SpeechSynthesisCatalog,
   type SpeechSynthesisLevel,
   type SpeechSynthesisTimings,
@@ -35,6 +34,11 @@ import {
   type SpeakMath,
 } from "@t3tools/shared/read-aloud";
 import { prepareReadAloudEmoji } from "./readAloudEmoji.ts";
+import type { SpeechReadAloudSettings } from "./readAloudMistral.fork.ts";
+import {
+  isCloudSpeechProviderSupported,
+  type SpeechClientSurface,
+} from "./voice-input/providerAvailability.fork.ts";
 import { mSource, msg, type M } from "gt-i18n";
 
 const WARM_INTERVAL_MS = 4 * 60_000;
@@ -66,7 +70,7 @@ export function createReadAloudWarmup(
   now: () => number = Date.now,
 ) {
   const requested = new Map<string, number>();
-  return (settings: ReadAloudSettings) => {
+  return (settings: SpeechReadAloudSettings) => {
     if (settings.provider !== "local" || !settings.environmentId) return;
     const key = JSON.stringify([settings.environmentId, settings.model]);
     const last = requested.get(key);
@@ -367,7 +371,10 @@ export type RunEnvironmentSpeech = <A, E>(
 export function createEnvironmentReadAloud(options: {
   readonly connection: (environmentId: EnvironmentId) => PreparedConnection | null;
   readonly run: RunEnvironmentSpeech;
+  readonly surface?: SpeechClientSurface;
 }) {
+  const surface = options.surface ?? "mobile";
+  const surfaceArgs = options.surface === undefined ? [] : ([surface] as const);
   // A reply read in chunks asks for the catalog once, keyed by the reading's signal.
   const catalogs = new WeakMap<AbortSignal, Promise<SpeechSynthesisCatalog>>();
   const connected = (environmentId: EnvironmentId | null) => {
@@ -376,14 +383,22 @@ export function createEnvironmentReadAloud(options: {
       throw new Error("Connect to the read-aloud environment selected in Settings → Voice.");
     return prepared;
   };
-  const resolveModel = async (settings: ReadAloudSettings, signal: AbortSignal) => {
+  const resolveModel = async (settings: SpeechReadAloudSettings, signal: AbortSignal) => {
     const { provider } = settings;
     if (provider === "off") throw new Error("Enable read aloud in Settings → Voice.");
     if (provider === "system") throw new Error("System voices are read on this device.");
     const prepared = connected(settings.environmentId);
+    if (
+      provider !== "local" &&
+      !isCloudSpeechProviderSupported(provider, surface, prepared.descriptor?.capabilities)
+    ) {
+      throw new Error(
+        mSource(msg`This speech provider is unavailable on this client or environment.`),
+      );
+    }
     let pending = catalogs.get(signal);
     if (!pending) {
-      pending = options.run(getSpeechSynthesisModels(prepared, provider), signal);
+      pending = options.run(getSpeechSynthesisModels(prepared, provider, ...surfaceArgs), signal);
       catalogs.set(signal, pending);
     }
     const catalog = await pending;
@@ -393,7 +408,7 @@ export function createEnvironmentReadAloud(options: {
     return { prepared, provider, model, catalog };
   };
   return {
-    usesPlayerSpeed: async (settings: ReadAloudSettings, signal: AbortSignal) => {
+    usesPlayerSpeed: async (settings: SpeechReadAloudSettings, signal: AbortSignal) => {
       const { catalog, model } = await resolveModel(settings, signal);
       return !speechSpeedAppliedByProvider(catalog, model);
     },
@@ -405,21 +420,26 @@ export function createEnvironmentReadAloud(options: {
     /** Starts speech for `text` from offset `from`; the player plays `url` at `rate(speed)`. */
     start: async (
       text: string,
-      settings: ReadAloudSettings,
+      settings: SpeechReadAloudSettings,
       signal: AbortSignal,
       from: number | undefined,
     ) => {
       const { prepared, provider, model, catalog } = await resolveModel(settings, signal);
       signal.throwIfAborted();
       const { url, token } = await options.run(
-        startSpeechSynthesis(prepared, provider, {
-          text,
-          model,
-          voice: settings.voice,
-          speed: settings.speed,
-          language: settings.language,
-          ...(from === undefined ? {} : { from }),
-        }),
+        startSpeechSynthesis(
+          prepared,
+          provider,
+          {
+            text,
+            model,
+            voice: settings.voice,
+            speed: settings.speed,
+            language: settings.language,
+            ...(from === undefined ? {} : { from }),
+          },
+          ...surfaceArgs,
+        ),
         signal,
       );
       // Ends a stopped reading at once: tunnels report its closed requests late. Environments
@@ -492,7 +512,7 @@ export function createReadAloudController(
   /** `from` is the offset in `text` where the audio should start, after a spoken lead-in. */
   prepare: (
     text: string,
-    settings: ReadAloudSettings,
+    settings: SpeechReadAloudSettings,
     signal: AbortSignal,
     from?: number,
   ) => Promise<SpeechPlayback>,
@@ -505,7 +525,7 @@ export function createReadAloudController(
     primeAudio?: () => void;
     /** Players that require a complete file prepare short pieces one ahead. */
     bufferedChunkSize?: (
-      settings: ReadAloudSettings,
+      settings: SpeechReadAloudSettings,
       signal: AbortSignal,
     ) => Promise<number | undefined>;
   } = {},
@@ -584,7 +604,7 @@ export function createReadAloudController(
   let reading: {
     readonly id: string;
     readonly markdown: string;
-    readonly settings: ReadAloudSettings;
+    readonly settings: SpeechReadAloudSettings;
     readonly words: ReadAloudWords;
     readonly speech: ReadAloudSpeech;
   } | null = null;
@@ -617,7 +637,7 @@ export function createReadAloudController(
   const start = async (
     id: string,
     markdown: string,
-    settings: ReadAloudSettings,
+    settings: SpeechReadAloudSettings,
     from?: number,
     fromWord = false,
     resumeAt?: number,
@@ -815,7 +835,12 @@ export function createReadAloudController(
     },
     start,
     /** What message `id`'s read-aloud button does; see `readAloudButtonAction`. */
-    async toggle(id: string, markdown: string, settings: ReadAloudSettings, host?: ReadAloudHost) {
+    async toggle(
+      id: string,
+      markdown: string,
+      settings: SpeechReadAloudSettings,
+      host?: ReadAloudHost,
+    ) {
       const action = readAloudButtonAction(state, id);
       if (action === "stop" || action === "cancel") stop();
       else if (action === "resume") await controller.resume();

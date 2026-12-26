@@ -293,6 +293,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   cloudMintKeyManifests: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
+  extensions: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 

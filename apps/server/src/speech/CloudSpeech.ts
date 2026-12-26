@@ -7,7 +7,7 @@ import {
   type SpeechSynthesisWord,
 } from "@t3tools/contracts/readAloud";
 import type { SecretReference } from "@t3tools/contracts/secretReference";
-import type { ServerSettingsError } from "@t3tools/contracts/settings";
+import { ServerSettingsError } from "@t3tools/contracts/settings";
 import { SettingsSecretValue, isSecretReference } from "@t3tools/contracts/settingsSecretValue";
 import {
   CloudSpeechApiKey,
@@ -22,6 +22,7 @@ import {
 } from "@t3tools/contracts/speech";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { splitReadAloudSpans } from "@t3tools/shared/read-aloud";
+import { cloudSpeechCredentialPatch } from "@t3tools/shared/mistralSpeech";
 import {
   cloudSpeechLanguages,
   effectiveSpeechLanguage,
@@ -31,6 +32,7 @@ import * as Context from "effect/Context";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
@@ -42,13 +44,25 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import { isEncodableFormat, MAX_SYNTHESIS_BYTES, streamingMp3Encoder } from "./synthesisAudio.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
+import { readMistralCredential } from "./MistralCredentialStore.fork.ts";
+import {
+  MISTRAL_SYNTHESIS_FALLBACK,
+  MISTRAL_TRANSCRIPTION_MODEL,
+  MISTRAL_TRANSCRIPTION_URL,
+  decodeMistralSpeechResponse,
+  fetchMistralSynthesisModels,
+  mistralAudioBody,
+  mistralSpeechRequest,
+} from "./MistralSpeech.fork.ts";
 import { applySpeechAliases, speechRecognitionWords } from "./customWords.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import { decodeSpeechPcm, SpeechInvalidAudioError } from "./SpeechService.ts";
 import { alignedWords, mp3Duration, type CharacterAlignment } from "./synthesisTimings.ts";
 
 const isSynthesisError = Schema.is(SpeechSynthesisError);
+const isServerSettingsError = Schema.is(ServerSettingsError);
 
 const readSynthesisBody = Effect.fn("CloudSpeech.readSynthesisBody")(function* (
   response: HttpClientResponse.HttpClientResponse,
@@ -142,6 +156,7 @@ const endpoints = {
   xai: { url: "https://api.x.ai/v1/stt", model: "grok-voice-transcribe-2.0" },
   openrouter: { url: "https://openrouter.ai/api/v1/audio/transcriptions" },
   elevenlabs: { url: "https://api.elevenlabs.io/v1/speech-to-text", model: "scribe_v3" },
+  mistral: { url: MISTRAL_TRANSCRIPTION_URL, model: MISTRAL_TRANSCRIPTION_MODEL },
 };
 const ELEVENLABS_API = "https://api.elevenlabs.io";
 // Library voices list every verified language, up to about 28 KB each, so 100 can pass 1 MiB.
@@ -198,6 +213,11 @@ type SynthesisBackend = {
     { readonly audio: Uint8Array; readonly alignment: CharacterAlignment | null },
     unknown
   >;
+  /** Encoded audio events, such as SSE base64 deltas, decoded to the existing byte parts. */
+  sseAudio?: (
+    response: HttpClientResponse.HttpClientResponse,
+  ) => Stream.Stream<Uint8Array, unknown>;
+  fallback?: Pick<SpeechSynthesisCatalog, "defaultModel" | "models">;
 };
 
 /**
@@ -316,9 +336,30 @@ export const layer = Layer.effect(
     const resolver = yield* SecretResolver.SecretResolver;
     const http = yield* HttpClient.HttpClient;
     const scope = yield* Effect.scope;
+    const secretStore = Option.getOrUndefined(
+      yield* Effect.serviceOption(ServerSecretStore.ServerSecretStore),
+    );
     const credentials = settings.getSettings.pipe(
       Effect.map((value) => value.cloudSpeechCredentials),
     );
+    const readCredential: (
+      provider: CloudSpeechProvider,
+    ) => Effect.Effect<
+      SettingsSecretValue | undefined,
+      ServerSettingsError | ServerSecretStore.SecretStoreError | Schema.SchemaError
+    > = Effect.fn("CloudSpeech.readCredential")(function* (provider: CloudSpeechProvider) {
+      if (provider === "mistral") {
+        return secretStore ? yield* readMistralCredential(secretStore) : undefined;
+      }
+      return (yield* credentials)[provider];
+    });
+    const providerCredential = <E>(
+      provider: CloudSpeechProvider,
+      failure: (cause: unknown) => E,
+    ): Effect.Effect<SettingsSecretValue | undefined, E | ServerSettingsError> =>
+      readCredential(provider).pipe(
+        Effect.mapError((cause) => (isServerSettingsError(cause) ? cause : failure(cause))),
+      );
     const resolveKey = Effect.fn("CloudSpeech.resolveKey")(function* <E>(
       source: SettingsSecretValue | undefined,
       failure: (reason: "missing-key" | "unreadable-key", cause?: unknown) => E,
@@ -371,28 +412,45 @@ export const layer = Layer.effect(
         openrouter: Boolean(openrouter),
         elevenlabs: Boolean(elevenlabs),
       };
+      const mistral = secretStore
+        ? yield* readMistralCredential(secretStore).pipe(
+            Effect.map((credential) => Boolean(credential)),
+            Effect.catch(() =>
+              Effect.logWarning("failed to read Mistral credential sidecar").pipe(Effect.as(false)),
+            ),
+          )
+        : undefined;
       // Warm the public ZDR catalog while the user records so stopping does not wait on a cold fetch.
       if (warm === "openrouter" && keys.openrouter) {
         yield* models.pipe(Effect.ignore, Effect.forkIn(scope));
       }
-      return keys;
+      return { ...keys, ...(mistral === undefined ? {} : { extensions: { mistral } }) };
     });
     const loadSynthesisModels = Effect.fn("CloudSpeech.synthesisModels")(
       function* (provider: CloudSpeechSynthesisProvider) {
-        if (provider === "xai" || provider === "elevenlabs") {
-          const source = (yield* credentials)[provider];
+        if (provider === "xai" || provider === "elevenlabs" || provider === "mistral") {
+          const source = yield* providerCredential(
+            provider,
+            (cause) => new SpeechSynthesisError({ provider, reason: "unreadable-key", cause }),
+          );
           const key = yield* resolveKey(
             source,
             (reason, cause) => new SpeechSynthesisError({ provider, reason, cause }),
           );
-          const current = (yield* credentials)[provider];
+          const current = yield* providerCredential(
+            provider,
+            (cause) => new SpeechSynthesisError({ provider, reason: "unreadable-key", cause }),
+          );
           if (!source || !current || !sameCredential(source, current))
             return yield* new SpeechSynthesisError({ provider, reason: "key-changed" });
           const unavailable = (cause?: unknown) =>
             isSynthesisError(cause)
               ? cause
               : new SpeechSynthesisError({ provider, reason: "unavailable", cause });
-          const get = Effect.fn("CloudSpeech.catalogRequest")(function* (url: string) {
+          const get = Effect.fn("CloudSpeech.catalogRequest")(function* (
+            url: string,
+            limit = MAX_ELEVENLABS_CATALOG_BYTES,
+          ) {
             const response = yield* execute(
               HttpClientRequest.get(url).pipe(authorize(provider, key)),
             ).pipe(Effect.mapError(unavailable));
@@ -401,10 +459,9 @@ export const layer = Layer.effect(
                 provider,
                 reason: synthesisErrorReason(response.status),
               });
-            return new TextDecoder().decode(
-              yield* readSynthesisBody(response, provider, MAX_ELEVENLABS_CATALOG_BYTES),
-            );
+            return new TextDecoder().decode(yield* readSynthesisBody(response, provider, limit));
           });
+          if (provider === "mistral") return yield* fetchMistralSynthesisModels(get);
           if (provider === "elevenlabs") {
             const [models, { voices }] = yield* Effect.all([
               get(`${ELEVENLABS_API}/v1/models`).pipe(
@@ -488,6 +545,10 @@ export const layer = Layer.effect(
     const openRouterSpeechModels = yield* Effect.cachedWithTTL(
       loadSynthesisModels("openrouter"),
       (exit) => (Exit.isSuccess(exit) ? "10 minutes" : 0),
+    );
+    const mistralSpeechModels = yield* Effect.cachedWithTTL(
+      loadSynthesisModels("mistral"),
+      (exit) => (Exit.isSuccess(exit) ? "5 minutes" : 0),
     );
     const synthesisBackends = {
       xai: {
@@ -597,11 +658,25 @@ export const layer = Layer.effect(
             })),
           ),
       },
+      mistral: {
+        catalog: {
+          defaultModel: "",
+          apiKeyProvider: "mistral",
+          supportsModelSelection: true,
+          supportsVoiceSelection: true,
+          speedAppliedByProvider: false,
+        },
+        models: mistralSpeechModels,
+        request: (input) => Effect.succeed(mistralSpeechRequest(input)),
+        sseAudio: decodeMistralSpeechResponse,
+        errorReason: synthesisErrorReason,
+        fallback: MISTRAL_SYNTHESIS_FALLBACK,
+      },
     } satisfies Record<CloudSpeechSynthesisProvider, SynthesisBackend>;
     const synthesisModels = Effect.fn("CloudSpeech.synthesisCatalog")(function* (
       provider: CloudSpeechSynthesisProvider,
     ) {
-      const backend = synthesisBackends[provider];
+      const backend: SynthesisBackend = synthesisBackends[provider];
       return yield* backend.models.pipe(
         Effect.map(({ models }) => ({
           ...backend.catalog,
@@ -614,7 +689,12 @@ export const layer = Layer.effect(
         })),
         Effect.catchTags({
           SpeechSynthesisError: (error) =>
-            Effect.succeed({ ...backend.catalog, models: [], error: error.message }),
+            Effect.succeed({
+              ...backend.catalog,
+              ...(backend.fallback ? { defaultModel: backend.fallback.defaultModel } : {}),
+              models: backend.fallback?.models ?? [],
+              error: error.message,
+            }),
         }),
       );
     });
@@ -624,7 +704,10 @@ export const layer = Layer.effect(
           isSynthesisError(cause)
             ? cause
             : new SpeechSynthesisError({ provider, reason: "unavailable", cause });
-        const source = (yield* credentials)[provider];
+        const source = yield* providerCredential(
+          provider,
+          (cause) => new SpeechSynthesisError({ provider, reason: "unreadable-key", cause }),
+        );
         const backend: SynthesisBackend = synthesisBackends[provider];
         const synthesisRequest = yield* backend.request(input);
         // Resolved per piece and after building, which may fetch a catalog, so the key sent is
@@ -633,7 +716,10 @@ export const layer = Layer.effect(
           source,
           (reason, cause) => new SpeechSynthesisError({ provider, reason, cause }),
         );
-        const current = (yield* credentials)[provider];
+        const current = yield* providerCredential(
+          provider,
+          (cause) => new SpeechSynthesisError({ provider, reason: "unreadable-key", cause }),
+        );
         if (!current || !source || !sameCredential(source, current))
           return yield* new SpeechSynthesisError({ provider, reason: "key-changed" });
         const response = yield* execute(synthesisRequest.pipe(authorize(provider, key))).pipe(
@@ -692,24 +778,26 @@ export const layer = Layer.effect(
           );
         }
         const words = alignedWords(input.text);
-        const parts: Stream.Stream<SpeechSynthesisPart, unknown> = backend.alignedAudio
-          ? backend.alignedAudio(response).pipe(
-              Stream.flatMap(({ audio, alignment }) => {
-                const spoken = alignment ? words.push(alignment) : [];
-                return Stream.fromIterable<SpeechSynthesisPart>(
-                  spoken.length ? [{ words: spoken }, audio] : [audio],
-                );
-              }),
-              Stream.concat(
-                Stream.suspend(() => {
-                  const last = words.end();
+        const parts: Stream.Stream<SpeechSynthesisPart, unknown> = backend.sseAudio
+          ? backend.sseAudio(response)
+          : backend.alignedAudio
+            ? backend.alignedAudio(response).pipe(
+                Stream.flatMap(({ audio, alignment }) => {
+                  const spoken = alignment ? words.push(alignment) : [];
                   return Stream.fromIterable<SpeechSynthesisPart>(
-                    last.length ? [{ words: last }] : [],
+                    spoken.length ? [{ words: spoken }, audio] : [audio],
                   );
                 }),
-              ),
-            )
-          : response.stream;
+                Stream.concat(
+                  Stream.suspend(() => {
+                    const last = words.end();
+                    return Stream.fromIterable<SpeechSynthesisPart>(
+                      last.length ? [{ words: last }] : [],
+                    );
+                  }),
+                ),
+              )
+            : response.stream;
         return parts.pipe(
           Stream.mapError(unavailable),
           Stream.mapEffect((part) =>
@@ -793,11 +881,8 @@ export const layer = Layer.effect(
       provider: CloudSpeechProvider,
       key: Redacted.Redacted<string> | SecretReference | null,
     ) {
-      yield* settings.updateSettings({
-        cloudSpeechCredentials: {
-          [provider]: Redacted.isRedacted(key) ? Redacted.value(key) : (key ?? ""),
-        },
-      });
+      const credential = Redacted.isRedacted(key) ? Redacted.value(key) : (key ?? "");
+      yield* settings.updateSettings(cloudSpeechCredentialPatch(provider, credential));
     });
     const transcribe = Effect.fn("CloudSpeech.transcribe")(
       function* (
@@ -807,10 +892,20 @@ export const layer = Layer.effect(
         model?: string,
         encoding: SpeechAudioEncoding | "m4a" = "float32",
       ) {
-        const source = (yield* credentials)[provider];
+        const source = yield* providerCredential(
+          provider,
+          (cause) => new CloudSpeechError({ provider, reason: "unreadable-key", cause }),
+        );
         if (!source) return yield* new CloudSpeechError({ provider, reason: "missing-key" });
         if (provider === "openrouter" && (!model || !isModelId(model)))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
+        if (provider === "mistral" && model !== undefined)
+          return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
+        if (provider === "mistral" && encoding === "m4a")
+          return yield* new SpeechInvalidAudioError({
+            byteLength: pcm.byteLength,
+            message: "Mistral dictation requires WAV or PCM audio.",
+          });
         // PCM16 goes straight into the WAV container without a Float32 widening round-trip.
         const audio =
           encoding === "m4a"
@@ -852,14 +947,19 @@ export const layer = Layer.effect(
           authorize(provider, key),
           provider === "openrouter"
             ? openRouterBody(model!, audio, language, format)
-            : provider === "elevenlabs"
-              ? elevenLabsAudioBody(file(), language, options)
-              : audioBody(provider, file(), language, options),
+            : provider === "mistral"
+              ? mistralAudioBody(file(), language, options)
+              : provider === "elevenlabs"
+                ? elevenLabsAudioBody(file(), language, options)
+                : audioBody(provider, file(), language, options),
         );
         const unavailable = (cause: unknown) =>
           new CloudSpeechError({ provider, reason: "unavailable", cause });
         // A catalog fetch or vault lookup may have outlived the credential it started with.
-        const current = (yield* credentials)[provider];
+        const current = yield* providerCredential(
+          provider,
+          (cause) => new CloudSpeechError({ provider, reason: "unreadable-key", cause }),
+        );
         if (!source || !current || !sameCredential(source, current))
           return yield* new CloudSpeechError({
             provider,
@@ -875,7 +975,7 @@ export const layer = Layer.effect(
                 ? "rate-limit"
                 : [401, 402, 403].includes(response.status)
                   ? "rejected-key"
-                  : response.status === 404 && provider === "openrouter"
+                  : response.status === 404 && (provider === "openrouter" || provider === "mistral")
                     ? "model-unavailable"
                     : "unavailable",
           } as const;

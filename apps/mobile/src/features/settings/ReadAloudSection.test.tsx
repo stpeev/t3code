@@ -5,6 +5,7 @@ import {
   READ_ALOUD_LABELS,
   type ReadAloudSettings,
 } from "@t3tools/contracts/readAloud";
+import type { CloudSpeechKeys, CloudSpeechProvider } from "@t3tools/contracts/speech";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Option from "effect/Option";
 import { act, type ReactNode } from "react";
@@ -108,9 +109,16 @@ vi.mock("../../components/ui/Button", () => ({
 vi.mock("../read-aloud/playback", () => ({
   readAloudController: { subscribe: () => () => {}, getSnapshot: () => mocks.playback, stop() {} },
 }));
-vi.mock("@t3tools/client-runtime/voice-input", () => ({
+vi.mock("@t3tools/client-runtime/voice-input/fork", () => ({
+  cloudSpeechProvidersForSurface: (providers: ReadonlyArray<string>) =>
+    providers.filter((provider) => provider !== "mistral"),
   getSpeechSynthesisModels: () => "catalog",
   getCloudSpeechKeys: () => "keys",
+  readCloudSpeechKeyPresence: (
+    keys: CloudSpeechKeys | null | undefined,
+    provider: CloudSpeechProvider,
+  ) =>
+    provider === "mistral" ? (keys?.extensions?.mistral as boolean | undefined) : keys?.[provider],
   setCloudSpeechKey: () => "key",
 }));
 // Confirms at once, as if the user accepted every dialog.

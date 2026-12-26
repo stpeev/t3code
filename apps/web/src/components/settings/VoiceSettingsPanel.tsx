@@ -4,6 +4,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import {
   cancelEnvironmentSpeechModelDownload,
+  cloudSpeechProvidersForSurface,
   downloadEnvironmentSpeechModel,
   installEnvironmentSpeechModel,
   getEnvironmentSpeechModels,
@@ -15,7 +16,7 @@ import {
   unloadEnvironmentSpeechModel,
   updateEnvironmentSpeechAcceleration,
   updateEnvironmentSpeechModelUnloadTimeout,
-} from "@t3tools/client-runtime/voice-input";
+} from "@t3tools/client-runtime/voice-input/fork";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { AuthFilesystemReadScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
@@ -82,7 +83,8 @@ import {
   chooseTranscriptCleanup,
   useCleanupGrant,
   useRawAudioChoice,
-} from "../../speech/voiceConsent";
+} from "../../speech/voiceConsent.fork";
+import { isMistralSpeechSidecarSupported } from "../../speech/mistralSpeechStorage.fork";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import {
@@ -1518,11 +1520,17 @@ export function VoiceSettingsPanel() {
     )
     .map((environment) => ({
       environment,
-      choices: CloudSpeechProvider.literals.map((provider) => ({
-        environment,
-        provider,
-        value: JSON.stringify(["cloud", environment.environmentId, provider]),
-      })),
+      choices: cloudSpeechProvidersForSurface(
+        CloudSpeechProvider.literals,
+        "web",
+        environment.serverConfig?.environment.capabilities,
+      )
+        .filter((provider) => provider !== "mistral" || isMistralSpeechSidecarSupported())
+        .map((provider) => ({
+          environment,
+          provider,
+          value: JSON.stringify(["cloud", environment.environmentId, provider]),
+        })),
     }));
   const cloudChoices = cloudGroups.flatMap((group) => group.choices);
   const destinationValue = destination.device
@@ -1599,11 +1607,13 @@ export function VoiceSettingsPanel() {
           devicePreference
           title={gt`Transcribe with`}
           description={
-            destination.environmentId && chosenUnsupported
-              ? gt`${{ label: chosenEnvironment.label }} can’t transcribe audio locally. Choose another destination.`
-              : destinationValue === UNSET && localDefaultEnvironment
-                ? gt`Your first dictation uses ${{ label: localDefaultEnvironment.label }}, so audio stays on this computer.`
-                : gt`Where your speech is turned into text.`
+            destination.unsupportedCloudProvider
+              ? gt`This speech provider is unavailable on this client or environment.`
+              : destination.environmentId && chosenUnsupported
+                ? gt`${{ label: chosenEnvironment.label }} can’t transcribe audio locally. Choose another destination.`
+                : destinationValue === UNSET && localDefaultEnvironment
+                  ? gt`Your first dictation uses ${{ label: localDefaultEnvironment.label }}, so audio stays on this computer.`
+                  : gt`Where your speech is turned into text.`
           }
           control={
             <div className="flex w-full min-w-0 items-center gap-1.5 @min-[32rem]/settings-row:w-auto">
@@ -1621,10 +1631,10 @@ export function VoiceSettingsPanel() {
                   }
                   setPendingCloud(null);
                   const chosen = environmentChoices.find((choice) => choice.value === value);
-                  if (value === OFF) chooseAudioDestination(null);
-                  else if (value === DEVICE) chooseAudioDestination({ kind: "device" });
+                  if (value === OFF) void chooseAudioDestination(null);
+                  else if (value === DEVICE) void chooseAudioDestination({ kind: "device" });
                   else if (chosen)
-                    chooseAudioDestination({
+                    void chooseAudioDestination({
                       kind: "environment",
                       environmentId: chosen.environment.environmentId,
                     });

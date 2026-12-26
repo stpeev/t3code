@@ -19,6 +19,8 @@ import {
 import { CLOUD_SPEECH_PROVIDER_NAMES, type CloudSpeechKeys } from "@t3tools/contracts/speech";
 import {
   cancelSpeechSynthesisModelDownload,
+  cloudSpeechProvidersForSurface,
+  readCloudSpeechKeyPresence,
   downloadSpeechSynthesisModel,
   getCloudSpeechKeys,
   getSpeechSynthesisModels,
@@ -26,7 +28,7 @@ import {
   removeSpeechSynthesisModel,
   setCloudSpeechKey,
   speechModelDownloadErrorDetail,
-} from "@t3tools/client-runtime/voice-input";
+} from "@t3tools/client-runtime/voice-input/fork";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -127,7 +129,13 @@ export function ReadAloudSection() {
   }, []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load models and invalidate speech requests when their environment or provider changes.
   useEffect(() => {
-    if (!prepared || settings.provider === "system" || settings.provider === "off") return;
+    if (
+      !prepared ||
+      settings.provider === "system" ||
+      settings.provider === "off" ||
+      (settings.provider as string) === "mistral"
+    )
+      return;
     const abort = new AbortController();
     const keys =
       settings.provider === "local"
@@ -231,7 +239,9 @@ export function ReadAloudSection() {
     (environment) => environment.environmentId === settings.environmentId,
   );
   const keyProvider = catalogState.key === catalogKey ? catalog.apiKeyProvider : null;
-  const keySaved = keyProvider ? catalogState.keys?.[keyProvider] : undefined;
+  const keySaved = keyProvider
+    ? readCloudSpeechKeyPresence(catalogState.keys, keyProvider)
+    : undefined;
   const keyWarning =
     keyProvider && keySaved === false
       ? canManage
@@ -241,6 +251,7 @@ export function ReadAloudSection() {
   // Only the preview's failure belongs here; a reply's shows where it was read.
   const previewError = state.id === "preview" ? state.error : undefined;
   const chooseCloud = (provider: CloudSpeechSynthesisProvider, environmentId: EnvironmentId) => {
+    if (provider === "mistral") return;
     const label = environments.find((entry) => entry.environmentId === environmentId)?.label;
     setSheet(null);
     if (settings.provider === provider && settings.environmentId === environmentId) return;
@@ -252,7 +263,7 @@ export function ReadAloudSection() {
     });
   };
   const removeKey = () => {
-    if (!prepared || !keyProvider) return;
+    if (!prepared || !keyProvider || keyProvider === "mistral") return;
     const requestVersion = ++keyRequestVersion.current;
     setError("");
     void runSpeech(setCloudSpeechKey(prepared, keyProvider, null)).then(
@@ -458,7 +469,7 @@ export function ReadAloudSection() {
               size="compact"
               disabled={!key.trim()}
               onPress={() => {
-                if (!catalog.apiKeyProvider) return;
+                if (!catalog.apiKeyProvider || catalog.apiKeyProvider === "mistral") return;
                 const requestVersion = ++keyRequestVersion.current;
                 setError("");
                 void runSpeech(
@@ -573,7 +584,11 @@ export function ReadAloudSection() {
                     key={environment.environmentId}
                     title={gt`Cloud via ${{ environment: environment.label }}`}
                   >
-                    {CloudSpeechSynthesisProvider.literals.map((provider) => (
+                    {cloudSpeechProvidersForSurface(
+                      CloudSpeechSynthesisProvider.literals,
+                      "mobile",
+                      environment.serverConfig?.environment.capabilities,
+                    ).map((provider) => (
                       <ListChoiceRow
                         key={provider}
                         label={READ_ALOUD_LABELS[provider]}

@@ -106,6 +106,8 @@ export function ProviderIcon(props: ProviderIconProps) {
     );
   }
 
+  if (props.provider === "mistral") return null;
+
   const packageIcon =
     props.provider === "openrouter"
       ? openRouterIcon

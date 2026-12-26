@@ -3,7 +3,7 @@ import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
-import { ReadAloudSettings } from "@t3tools/contracts/readAloud";
+import { DEFAULT_READ_ALOUD_SETTINGS, ReadAloudSettings } from "@t3tools/contracts/readAloud";
 import {
   type DiffColorScheme,
   type SidebarProjectGroupingMode,
@@ -43,6 +43,10 @@ import {
 import * as MobileDatabase from "./mobile-database";
 import * as MobileSecureStorage from "./mobile-secure-storage";
 import { MobileStorageDecodeError, MobileStorageEncodeError } from "./mobile-storage";
+import {
+  hasMistralReadAloudSelection,
+  removeMistralReadAloudSidecar,
+} from "./mobilePreferencesMistral.fork";
 
 const PREFERENCES_KEY = "t3code.preferences";
 const PREFERENCES_FALLBACK_KEY = "t3code.preferences.fallback";
@@ -794,10 +798,15 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
     }
 
     const preferences = parsed === null ? {} : sanitizePreferences(parsed);
+    const legacyProvider = parsed?.readAloud?.provider as string | undefined;
     const fallbackAbsent = fallbackResult._tag === "Success" && fallbackJson === null;
     const freshInstall = databaseAvailable && Option.isNone(storedJson) && legacyAbsent;
     if (fallbackAbsent && (freshInstall || (parsed !== null && parsed === storedPreferences))) {
       clean = preferences;
+    }
+    if (yield* hasMistralReadAloudSelection(preferences, legacyProvider, secureStorage)) {
+      clean = null;
+      return { ...preferences, readAloud: DEFAULT_READ_ALOUD_SETTINGS };
     }
     return preferences;
   });
@@ -822,6 +831,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
               catch: (cause) => new MobilePreferencesSaveError({ cause }),
             });
             const next: Preferences = { ...current, ...patch };
+            yield* removeMistralReadAloudSidecar(patch, secureStorage);
             const payload = yield* encode(PREFERENCES_KEY, next);
             clean = null;
             const savedToDatabase = yield* saveJson(payload, undefined, wasClean);

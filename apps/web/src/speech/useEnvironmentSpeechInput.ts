@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   cancelEnvironmentSpeechModelDownload,
+  isCloudSpeechProviderSupported,
   downloadEnvironmentSpeechModel,
   getEnvironmentSpeechModels,
   getEnvironmentSpeechStatus,
@@ -12,7 +13,7 @@ import {
   VoiceTranscriptionError,
   voiceDestinationDisconnected,
   voiceInputBlocksSubmission,
-} from "@t3tools/client-runtime/voice-input";
+} from "@t3tools/client-runtime/voice-input/fork";
 import type {
   EnvironmentPresentation as BaseEnvironmentPresentation,
   PreparedConnection,
@@ -55,7 +56,8 @@ import {
   chooseAudioDestination,
   useAudioChoice,
   useRawAudioChoice,
-} from "./voiceConsent";
+} from "./voiceConsent.fork";
+import { isMistralSpeechSidecarSupported } from "./mistralSpeechStorage.fork";
 import {
   IDLE_VOICE_STATE,
   presentVoiceOwner,
@@ -199,14 +201,26 @@ export function useVoiceTranscriptionDestination() {
   const cloud = grant?.destination.kind === "cloud" ? grant.destination : undefined;
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
+  const providerSupported = useAtomValue(environmentPresentationAtom, (presentation) =>
+    provider
+      ? isCloudSpeechProviderSupported(
+          provider,
+          "web",
+          presentation?.serverConfig?.environment.capabilities,
+        ) &&
+        (provider !== "mistral" || isMistralSpeechSidecarSupported())
+      : true,
+  );
   const supported = useAtomValue(
     environmentPresentationAtom,
     (presentation) =>
+      providerSupported &&
       presentation?.serverConfig?.environment.capabilities[
         provider ? "cloudVoiceTranscription" : "voiceTranscription"
       ] === true,
   );
   return {
+    ...(provider && !providerSupported ? { unsupportedCloudProvider: provider } : {}),
     ...(hydrated && choice === null ? { offerFirstRunSetup: true } : {}),
     ...(hydrated && choice === null && primaryIsClientHost && primaryTranscribes
       ? { localDefaultEnvironmentId: primaryEnvironmentId }
@@ -660,7 +674,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
           window.setTimeout(() => {
             if (grantedPressRef.current === press) dropGrantedPress();
           }, GRANT_RESUME_WINDOW_MS);
-          chooseAudioDestination({ kind: "environment", environmentId });
+          void chooseAudioDestination({ kind: "environment", environmentId });
         });
         return;
       }

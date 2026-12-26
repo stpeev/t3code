@@ -57,6 +57,7 @@ export const ProviderIcon = memo(function ProviderIcon(props: {
   readonly opacity?: number;
 }) {
   const theme = useTheme();
+  if (props.driver === "mistral") return null;
   const sizeLayout = boxLayout(props.size);
   const opacityStyle =
     props.opacity === undefined || props.opacity === 1

@@ -8,7 +8,7 @@ import {
 import { speakSpeechMath } from "@t3tools/client-runtime/voice-input";
 import { markdownMathRanges } from "@t3tools/shared/markdownMath";
 import type { SpeakMath } from "@t3tools/shared/read-aloud";
-import { getLocale, getMessages } from "gt-react-native";
+import { getLocale, getMessages, msg } from "gt-react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { createAudioPlayer } from "expo-audio";
 import { File, Paths } from "expo-file-system";
@@ -157,6 +157,9 @@ export const readAloudController = createReadAloudController(
         ...settings,
         voice: voices.some((voice) => voice.identifier === settings.voice) ? settings.voice : "",
       });
+    }
+    if (settings.provider === "mistral") {
+      throw new Error((await getMessages())(msg("Mistral read aloud is unavailable on mobile.")));
     }
     const speech = await environmentReadAloud.start(text, settings, signal, from);
     const rate = speech.rate(settings.speed);

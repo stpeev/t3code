@@ -105,6 +105,7 @@ const CLOCK_EVENTS = ["play", "playing", "pause", "seeked", "ratechange", "waiti
 const environmentReadAloud = createEnvironmentReadAloud({
   connection: readPreparedConnection,
   run: (effect, signal) => runEnvironmentSpeech(effect, signal && { signal }),
+  surface: "web",
 });
 
 export const warmReadAloud = environmentReadAloud.warm;

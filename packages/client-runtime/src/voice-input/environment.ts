@@ -42,6 +42,12 @@ import {
 } from "../rpc/http.ts";
 import { executeAuthenticatedEnvironmentHttpRequest } from "../state/environmentHttpAuth.ts";
 import { VoiceTranscriptionError } from "./transcription.ts";
+import {
+  readCloudSpeechKeyPresence,
+  requireCloudSpeechProvider,
+  requireSynthesisProvider,
+  type SpeechClientSurface,
+} from "./providerAvailability.fork.ts";
 
 const INFERENCE_OR_DOWNLOAD_TIMEOUT_MS = 30 * 60_000;
 const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
@@ -122,10 +128,14 @@ export const getCloudSpeechModels = (prepared: PreparedConnection) =>
 export const requireCloudSpeechKey = (
   prepared: PreparedConnection,
   provider: CloudSpeechProvider,
-) =>
-  readCloudSpeechKeys(prepared, provider === "openrouter" ? "openrouter" : undefined).pipe(
+  surface: SpeechClientSurface = "mobile",
+) => {
+  const effect = readCloudSpeechKeys(
+    prepared,
+    provider === "openrouter" ? "openrouter" : undefined,
+  ).pipe(
     Effect.flatMap((keys) =>
-      keys[provider]
+      readCloudSpeechKeyPresence(keys, provider)
         ? Effect.void
         : Effect.fail(
             new VoiceTranscriptionError({
@@ -135,13 +145,16 @@ export const requireCloudSpeechKey = (
           ),
     ),
   );
+  return requireCloudSpeechProvider(prepared, provider, surface).pipe(Effect.andThen(effect));
+};
 
 export const setCloudSpeechKey = (
   prepared: PreparedConnection,
   provider: CloudSpeechProvider,
   key: SettingsSecretValue | null,
-) =>
-  request({
+  surface: SpeechClientSurface = "mobile",
+) => {
+  const effect = request({
     group: "voice",
     prepared,
     method: "POST",
@@ -153,6 +166,8 @@ export const setCloudSpeechKey = (
         payload: { key: typeof key === "string" ? Redacted.make(key) : key },
       }),
   });
+  return requireCloudSpeechProvider(prepared, provider, surface).pipe(Effect.andThen(effect));
+};
 
 /**
  * Starts signing in with OpenRouter on the environment, which creates and saves its key. OpenRouter
@@ -218,9 +233,10 @@ export const transcribeCloudPcm = (
   options: SpeechTranscriptionOptions,
   canSend: () => boolean,
   model?: CloudSpeechModelId,
+  surface: SpeechClientSurface = "mobile",
 ) => {
   const query = model === undefined ? {} : { model };
-  return request({
+  const effect = request({
     group: "voice",
     prepared,
     method: "POST",
@@ -244,6 +260,7 @@ export const transcribeCloudPcm = (
         : error,
     ),
   );
+  return requireCloudSpeechProvider(prepared, provider, surface).pipe(Effect.andThen(effect));
 };
 
 export const getEnvironmentSpeechStreamUrl = (prepared: PreparedConnection) => {
@@ -497,14 +514,17 @@ export const unloadEnvironmentSpeechModel = (prepared: PreparedConnection) =>
 export const getSpeechSynthesisModels = (
   prepared: PreparedConnection,
   provider: SpeechSynthesisProvider,
-) =>
-  request({
+  surface: SpeechClientSurface = "mobile",
+) => {
+  const effect = request({
     group: "voice",
     prepared,
     method: "GET",
     path: (urls) => urls.synthesisModels({ params: { provider } }),
     run: ({ client, headers }) => client.synthesisModels({ headers, params: { provider } }),
   });
+  return requireSynthesisProvider(prepared, provider, surface).pipe(Effect.andThen(effect));
+};
 
 const speechSynthesisAudioUrl = (endpoint: string, token: string) => {
   const url = new URL(SPEECH_SYNTHESIS_AUDIO_PATH, endpoint);
@@ -517,9 +537,10 @@ export const startSpeechSynthesis = (
   prepared: PreparedConnection,
   provider: SpeechSynthesisProvider,
   payload: SpeechSynthesisRequest,
+  surface: SpeechClientSurface = "mobile",
 ) => {
   let endpoint = prepared.httpBaseUrl;
-  return request({
+  const effect = request({
     group: "voice",
     prepared,
     method: "POST",
@@ -537,6 +558,7 @@ export const startSpeechSynthesis = (
     ),
     Effect.map(({ token }) => ({ url: speechSynthesisAudioUrl(endpoint, token), token })),
   );
+  return requireSynthesisProvider(prepared, provider, surface).pipe(Effect.andThen(effect));
 };
 
 /** Ends a started synthesis at once, without waiting for its audio requests to close. */

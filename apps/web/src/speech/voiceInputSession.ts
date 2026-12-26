@@ -42,7 +42,7 @@ import {
   readCleanupGrant,
   readRawAudioChoice,
   useRawAudioChoice,
-} from "./voiceConsent";
+} from "./voiceConsent.fork";
 import { getMessages, msg, useMessages } from "gt-react";
 import { translatableError } from "@t3tools/client-runtime/errors";
 

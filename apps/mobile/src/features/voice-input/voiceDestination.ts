@@ -41,9 +41,10 @@ import { environmentSession, sessionHasScope } from "../../state/session";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { uuidv4 } from "../../lib/uuid";
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
-import { readVoiceGrant, writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
+import { writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
+import { readVoiceGrantWithMistralGuard } from "./mistralSpeechGuard.fork";
 
-const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(Atom.keepAlive);
+const storedGrant = Atom.make(Effect.promise(readVoiceGrantWithMistralGuard)).pipe(Atom.keepAlive);
 const choice = Atom.make<VoiceGrant | null | undefined>(undefined).pipe(Atom.keepAlive);
 export const voiceGrantAtom = Atom.make((get) => {
   const chosen = get(choice);
@@ -60,6 +61,7 @@ function cloudVoiceDestination(
   provider: CloudSpeechProvider,
   model?: CloudSpeechModelId,
 ): CloudDestination | null {
+  if (provider === "mistral") return null;
   if (provider === "openrouter")
     return model ? { kind: "cloud", environmentId, provider, model } : null;
   return { kind: "cloud", environmentId, provider };
@@ -184,6 +186,12 @@ function environmentTranscriber(
   return createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
+      if ((provider as string) === "mistral") {
+        throw new VoiceTranscriptionError({
+          code: "unavailable",
+          ...translatableMessage(msg("Mistral dictation is unavailable on mobile.")),
+        });
+      }
       if (provider) {
         await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
         return "auto";
@@ -212,8 +220,14 @@ function environmentTranscriber(
     },
     readM4a: useM4a ? (uri) => new File(uri).bytes() : undefined,
     decode: decodeRecording,
-    upload: async (pcm, signal) =>
-      (
+    upload: async (pcm, signal) => {
+      if ((provider as string) === "mistral") {
+        throw new VoiceTranscriptionError({
+          code: "unavailable",
+          ...translatableMessage(msg("Mistral dictation is unavailable on mobile.")),
+        });
+      }
+      return (
         await runSpeech(
           provider
             ? transcribeCloudPcm(
@@ -233,7 +247,8 @@ function environmentTranscriber(
           signal,
           canSend,
         )
-      ).text,
+      ).text;
+    },
   });
 }
 

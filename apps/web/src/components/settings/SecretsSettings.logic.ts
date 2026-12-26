@@ -11,6 +11,7 @@ import {
 import { CLOUD_SPEECH_LABELS, CloudSpeechProvider } from "@t3tools/contracts/speech";
 import { getProviderClient } from "@t3tools/client-runtime/provider-clients";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { readLegacyCloudSpeechCredential } from "@t3tools/client-runtime/voice-input/fork";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -117,7 +118,8 @@ export function secretProviderUses(
       uses({ settingsSchema: SimlockDeviceHostConfig }, `simlock:${host.id}`, host.label, host),
     ),
     ...CloudSpeechProvider.literals.flatMap((provider) => {
-      const credential = settings.cloudSpeechCredentials[provider];
+      // The server clears sidecar references when their provider is removed.
+      const credential = readLegacyCloudSpeechCredential(settings.cloudSpeechCredentials, provider);
       return isSecretReference(credential) && credential.provider === providerId
         ? [
             {

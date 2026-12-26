@@ -44,6 +44,7 @@ import {
   normalizeServerBackgroundActivitySettings,
   resolveBackgroundActivitySettings,
 } from "./backgroundActivitySettings.ts";
+import { stripMistralSidecarPatch } from "./mistralSpeech.fork.ts";
 
 // Only observability: a value the server migrates on load elsewhere in the file must not drop it.
 const ServerObservabilitySettingsJson = fromLenientJson(
@@ -434,7 +435,7 @@ export function applyServerSettingsPatch(
   current: ServerSettings,
   rawPatch: ServerSettingsPatch,
 ): ServerSettings {
-  const patch = translateLegacyProjectOverridePatch(current, rawPatch);
+  const patch = translateLegacyProjectOverridePatch(current, stripMistralSidecarPatch(rawPatch));
   const selectionPatch = patch.textGenerationModelSelection;
   const {
     migrateModelPreferences,

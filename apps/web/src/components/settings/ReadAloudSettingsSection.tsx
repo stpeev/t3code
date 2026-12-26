@@ -7,6 +7,8 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   cancelSpeechSynthesisModelDownload,
+  cloudSpeechProvidersForSurface,
+  readCloudSpeechKeyPresence,
   downloadSpeechSynthesisModel,
   getCloudSpeechKeys,
   getSpeechSynthesisModels,
@@ -14,28 +16,29 @@ import {
   linkSpeechSynthesisModels,
   removeSpeechSynthesisModel,
   speechModelDownloadErrorDetail,
-} from "@t3tools/client-runtime/voice-input";
+} from "@t3tools/client-runtime/voice-input/fork";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { AuthFilesystemReadScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SpeechReadAloudSettings } from "@t3tools/client-runtime/read-aloud-mistral";
 import {
   CloudSpeechSynthesisProvider,
   READ_ALOUD_LABELS,
   READ_ALOUD_SPEEDS,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
   WORD_TIMING_MODEL_ID,
-  type ReadAloudSettings,
   type SpeechSynthesisCatalog,
   type SpeechSynthesisModelInstall,
   type SpeechSynthesisProvider,
 } from "@t3tools/contracts/readAloud";
 import { CLOUD_SPEECH_PROVIDER_NAMES } from "@t3tools/contracts/speech";
 import { foldSearchText } from "@t3tools/shared/path";
+import { getClientSettings, updateClientSettings } from "../../hooks/useSettings";
 import {
-  getClientSettings,
-  useClientSettings,
-  updateClientSettings,
-} from "../../hooks/useSettings";
+  updateSpeechReadAloudSettings,
+  useSpeechReadAloudSettings,
+} from "../../speech/readAloudSettings.fork";
+import { isMistralSpeechSidecarSupported } from "../../speech/mistralSpeechStorage.fork";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
@@ -578,7 +581,7 @@ function DeviceSelectionLock({ children }: { children: ReactNode }) {
 export function ReadAloudSettingsSection() {
   const gt = useGT();
   const speedFormat = new Intl.NumberFormat(useFormattingLocale());
-  const settings = useClientSettings((value) => value.readAloud);
+  const settings = useSpeechReadAloudSettings();
   const { environments } = useEnvironments();
 
   const prepared = Option.getOrNull(usePreparedConnection(settings.environmentId));
@@ -620,9 +623,9 @@ export function ReadAloudSettingsSection() {
     readAloudController.getSnapshot,
   );
   const remote = settings.provider !== "off" && settings.provider !== "system";
-  const change = (patch: Partial<ReadAloudSettings>) => {
+  const change = (patch: Partial<SpeechReadAloudSettings>) => {
     readAloudController.stop();
-    void updateClientSettings({ readAloud: { ...settings, ...patch } });
+    void updateSpeechReadAloudSettings({ ...settings, ...patch });
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The browser loads its installed voices asynchronously.
   useEffect(() => {
@@ -637,7 +640,7 @@ export function ReadAloudSettingsSection() {
     if (!remote || !prepared) return;
     const abort = new AbortController();
     void runEnvironmentSpeech(
-      getSpeechSynthesisModels(prepared, settings.provider as SpeechSynthesisProvider),
+      getSpeechSynthesisModels(prepared, settings.provider as SpeechSynthesisProvider, "web"),
       { signal: abort.signal },
     ).then(
       (result) => {
@@ -679,7 +682,7 @@ export function ReadAloudSettingsSection() {
     cloudProvider !== null &&
     AsyncResult.isSuccess(keys) &&
     !keys.waiting &&
-    keys.value?.[cloudProvider] === false;
+    readCloudSpeechKeyPresence(keys.value, cloudProvider) === false;
   const pendingEnvironment = environments.find(
     (entry) => entry.environmentId === pendingCloud?.environmentId,
   );
@@ -822,18 +825,24 @@ export function ReadAloudSettingsSection() {
                             Cloud via <Var>{environment.label}</Var>
                           </T>
                         </SelectGroupLabel>
-                        {CloudSpeechSynthesisProvider.literals.map((provider) => (
-                          <SelectItem
-                            key={provider}
-                            value={`${provider}:${environment.environmentId}`}
-                            aria-label={gt`${{ provider: READ_ALOUD_LABELS[provider] }} via ${{ environment: environment.label }}`}
-                          >
-                            <span className="flex items-center gap-2">
-                              <SpeechProviderIcon provider={provider} />
-                              {READ_ALOUD_LABELS[provider]}
-                            </span>
-                          </SelectItem>
-                        ))}
+                        {cloudSpeechProvidersForSurface(
+                          CloudSpeechSynthesisProvider.literals,
+                          "web",
+                          environment.serverConfig?.environment.capabilities,
+                        ).map((provider) =>
+                          provider === "mistral" && !isMistralSpeechSidecarSupported() ? null : (
+                            <SelectItem
+                              key={provider}
+                              value={`${provider}:${environment.environmentId}`}
+                              aria-label={gt`${{ provider: READ_ALOUD_LABELS[provider] }} via ${{ environment: environment.label }}`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <SpeechProviderIcon provider={provider} />
+                                {READ_ALOUD_LABELS[provider]}
+                              </span>
+                            </SelectItem>
+                          ),
+                        )}
                       </SelectGroup>
                     ))}
                     {remote && !selectedEnvironment && (

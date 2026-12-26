@@ -13,6 +13,7 @@ import { exposeClerkBridge } from "@clerk/electron/preload";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
 import * as IpcChannels from "./ipc/channels.ts";
+import { mistralSpeechSidecarBridge } from "./ipc/mistralSpeechPreload.fork.ts";
 import { mergeLegacyLocalStorage } from "./legacyLocalStorageMerge.ts";
 
 declare const __T3CODE_BUILD_CONNECT_CONFIG__: NonNullable<DesktopBridge["connectConfig"]> | null;
@@ -305,6 +306,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   copyFile: (input) => ipcRenderer.invoke(IpcChannels.COPY_FILE_CHANNEL, input),
   focusRightPanelPopout: () =>
     ipcRenderer.invoke(IpcChannels.FOCUS_RIGHT_PANEL_POPOUT_CHANNEL, undefined),
+  ...mistralSpeechSidecarBridge,
   checkSystemPermission: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.CHECK_SYSTEM_PERMISSION_CHANNEL, pane),
   appleSpeech: {

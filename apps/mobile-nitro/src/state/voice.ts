@@ -40,11 +40,8 @@ import { msg } from "gt-i18n";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";
 import { createEnvironmentTranscriber } from "../features/voice/environmentTranscriber.ts";
-import {
-  readVoiceGrant,
-  type VoiceGrant,
-  writeVoiceGrant,
-} from "../features/voice/voiceGrantStorage.ts";
+import { type VoiceGrant, writeVoiceGrant } from "../features/voice/voiceGrantStorage.ts";
+import { readVoiceGrantWithMistralGuard } from "../features/voice/mistralSpeechGuard.fork.ts";
 import { translatableMessage } from "@t3tools/client-runtime/errors";
 import { onAppStateChange } from "../platform/deviceSignals.ts";
 import { platformFetch } from "../platform/globals.ts";
@@ -57,7 +54,7 @@ import { environmentSession, sessionHasScope } from "./server.ts";
 let nativeVoice: T3Voice | undefined;
 export const getNativeVoice = (): T3Voice => (nativeVoice ??= new T3Voice());
 
-const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(
+const storedGrant = Atom.make(Effect.promise(readVoiceGrantWithMistralGuard)).pipe(
   Atom.keepAlive,
   Atom.withLabel("nitro:voice-stored-grant"),
 );
@@ -81,6 +78,7 @@ function cloudVoiceDestination(
   provider: CloudSpeechProvider,
   model?: CloudSpeechModelId,
 ): CloudVoiceDestination | null {
+  if (provider === "mistral") return null;
   if (provider === "openrouter") {
     return model ? { kind: "cloud", environmentId, provider, model } : null;
   }
@@ -152,6 +150,7 @@ export const dictationEnabledAtom = Atom.make((get) => {
   const destination = get(voiceGrantAtom)?.destination;
   if (!destination) return true;
   if (destination.kind === "cloud") {
+    if ((destination.provider as string) === "mistral") return false;
     const keysAtom = cloudVoiceKeysAtom(destination.environmentId);
     const keys = get(keysAtom);
     if (!AsyncResult.isSuccess(keys) || keys.value?.[destination.provider]) return true;
@@ -222,6 +221,12 @@ function makeEnvironmentTranscriber(
   return createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
+      if ((provider as string) === "mistral") {
+        throw new VoiceTranscriptionError({
+          code: "unavailable",
+          ...translatableMessage(msg("Mistral dictation is unavailable on mobile.")),
+        });
+      }
       if (provider) {
         await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
         return "auto";
@@ -254,8 +259,14 @@ function makeEnvironmentTranscriber(
       ? async (path) => new Uint8Array(await getNativeVoice().readRecording(path))
       : undefined,
     decode: async (path) => new Uint8Array(await getNativeVoice().decodeRecording(path)),
-    upload: async (pcm, signal) =>
-      (
+    upload: async (pcm, signal) => {
+      if ((provider as string) === "mistral") {
+        throw new VoiceTranscriptionError({
+          code: "unavailable",
+          ...translatableMessage(msg("Mistral dictation is unavailable on mobile.")),
+        });
+      }
+      return (
         await runSpeech(
           provider
             ? transcribeCloudPcm(
@@ -275,7 +286,8 @@ function makeEnvironmentTranscriber(
           signal,
           canSend,
         )
-      ).text,
+      ).text;
+    },
   });
 }
 
@@ -400,5 +412,12 @@ interface CloudKeyTarget {
 export const setCloudVoiceKey = createRuntimeCommand(connectionAtomRuntime, {
   label: "nitro:voice:set-cloud-key",
   execute: ({ prepared, provider, value }: CloudKeyTarget) =>
-    setCloudSpeechKey(prepared, provider, value),
+    provider === "mistral"
+      ? Effect.fail(
+          new VoiceTranscriptionError({
+            code: "unavailable",
+            ...translatableMessage(msg("Mistral dictation is unavailable on mobile.")),
+          }),
+        )
+      : setCloudSpeechKey(prepared, provider, value),
 });

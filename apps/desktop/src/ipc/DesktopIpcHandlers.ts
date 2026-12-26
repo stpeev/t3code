@@ -13,6 +13,11 @@ import { installNotificationBadge } from "./methods/notificationBadge.ts";
 import * as ThreadNotificationsIpc from "./methods/threadNotifications.ts";
 import * as DesktopThreadNotifications from "../app/DesktopThreadNotifications.ts";
 import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
+import {
+  getMistralSpeechSidecar,
+  installMistralSpeechSidecarForwarding,
+  setMistralSpeechSidecar,
+} from "./methods/mistralSpeech.fork.ts";
 import { getConnectionCatalog, setConnectionCatalog } from "./methods/connectionCatalog.ts";
 import {
   getHostEnvironmentId,
@@ -114,6 +119,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(ThreadNotificationsIpc.close);
   yield* ipc.handle(ThreadNotificationsIpc.setReady);
   yield* PreviewIpc.installPreviewEventForwarding();
+  yield* installMistralSpeechSidecarForwarding();
 
   yield* ipc.handle(AppActivationIpc.setReady);
   yield* ipc.handle(AppActivationIpc.complete);
@@ -143,6 +149,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(restartAudioService);
   yield* ipc.handle(getClientSettings);
   yield* ipc.handle(setClientSettings);
+  yield* ipc.handle(getMistralSpeechSidecar);
+  yield* ipc.handle(setMistralSpeechSidecar);
   yield* ipc.handle(getConnectionCatalog);
   yield* ipc.handle(getSnapShotState);
   yield* ipc.handle(setupSnapShot);

@@ -7,6 +7,12 @@ import {
   secretRequestReference,
 } from "@t3tools/client-runtime/secret-request";
 import {
+  cloudSpeechProvidersForSurface,
+  isMistralSpeechProvider,
+  readCloudSpeechKeyPresence,
+  readLegacyCloudSpeechCredential,
+} from "@t3tools/client-runtime/voice-input/fork";
+import {
   runAtomCommand,
   squashAtomCommandFailure,
   type AtomCommand,
@@ -1141,6 +1147,7 @@ export function CloudVoiceScreen() {
   };
 
   const beginEdit = (provider: CloudSpeechProvider, enable: boolean) => {
+    if (isMistralSpeechProvider(provider)) return;
     const stored = serverConfig?.settings.cloudSpeechCredentials?.[provider];
     const ref =
       isSecretReference(stored) && sources.some((candidate) => candidate.id === stored.provider)
@@ -1157,7 +1164,7 @@ export function CloudVoiceScreen() {
     value: SettingsSecretValue | null,
     chosen?: CloudSpeechModelId,
   ) => {
-    if (!connection || !canManage || saving) return;
+    if (isMistralSpeechProvider(provider) || !connection || !canManage || saving) return;
     const commit =
       value !== null && (editing?.enable || (chosen !== undefined && chosen !== activeModel))
         ? pendingCloudVoiceChoice(environmentId, provider, chosen)
@@ -1209,10 +1216,14 @@ export function CloudVoiceScreen() {
         <GroupedSection
           footer={m(msg`Audio is sent through ${{ environment: envLabel }} using its API key.`)}
         >
-          {CloudSpeechProvider.literals.map((provider) => {
+          {cloudSpeechProvidersForSurface(
+            CloudSpeechProvider.literals,
+            "mobile",
+            presentation?.serverConfig?.environment.capabilities,
+          ).map((provider) => {
             const label = CLOUD_SPEECH_LABELS[provider];
             const routed = provider === "openrouter";
-            const key = saved[provider];
+            const key = readCloudSpeechKeyPresence(saved, provider);
             const isActive = active?.provider === provider;
             const description =
               key === undefined
@@ -1279,12 +1290,15 @@ export function CloudVoiceScreen() {
   const company = CLOUD_SPEECH_PROVIDER_NAMES[provider];
   const routed = provider === "openrouter";
   const disclosure = cloudSpeechDisclosure(provider, envLabel, m);
-  const key = saved[provider];
+  const key = readCloudSpeechKeyPresence(saved, provider);
   const isActive = active?.provider === provider;
   const catalog = AsyncResult.isSuccess(modelsResult) ? (modelsResult.value?.models ?? null) : null;
   const modelChosen = isModelId(model) && (catalog?.some((entry) => entry.id === model) ?? false);
   const modelChanged = model !== (activeModel ?? "");
-  const original = serverConfig?.settings.cloudSpeechCredentials?.[provider];
+  const original = readLegacyCloudSpeechCredential(
+    serverConfig?.settings.cloudSpeechCredentials,
+    provider,
+  );
   const keyChanged =
     credential !== undefined &&
     !(

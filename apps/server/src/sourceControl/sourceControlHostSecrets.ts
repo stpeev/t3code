@@ -6,7 +6,13 @@ import {
 } from "@t3tools/contracts/settingsSecretValue";
 import type * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import {
+  mistralCredentialReferences,
+  readMistralCredential,
+} from "../speech/MistralCredentialStore.fork.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 
 import { sourceControlDefinitions } from "./sourceControlDefinitions.ts";
@@ -127,8 +133,10 @@ export const invalidateSettingsSecrets = Effect.fn("SettingsSecrets.invalidate")
     E
   >,
 ) {
-  const references = yield* settings.pipe(
-    Effect.map((current) => [
+  const secretStore = yield* Effect.serviceOption(ServerSecretStore.ServerSecretStore);
+  const references = yield* Effect.gen(function* () {
+    const current = yield* settings;
+    const collected = [
       ...collectSourceControlHostSecretReferences(current.sourceControlHosts),
       ...collectUsageLimitSecretReferences(current.usageLimitSources),
       ...Object.values(current.textGenerators).flatMap(({ apiKey }) =>
@@ -136,8 +144,12 @@ export const invalidateSettingsSecrets = Effect.fn("SettingsSecrets.invalidate")
       ),
       ...collectDeviceHostSecretReferences(current),
       ...Object.values(current.cloudSpeechCredentials).filter(isSecretReference),
-    ]),
-    Effect.orElseSucceed(() => undefined),
-  );
+    ];
+    if (Option.isSome(secretStore)) {
+      const credential = yield* readMistralCredential(secretStore.value);
+      return [...collected, ...mistralCredentialReferences(credential)];
+    }
+    return collected;
+  }).pipe(Effect.orElseSucceed(() => undefined));
   yield* resolver.invalidate(references);
 });

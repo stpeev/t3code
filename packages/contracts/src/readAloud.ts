@@ -3,8 +3,14 @@ import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { EnvironmentId, NonNegativeInt } from "./baseSchemas.ts";
 import { CloudSpeechProvider } from "./speech.ts";
+import { FORK_CLOUD_SPEECH_SYNTHESIS_PROVIDERS, FORK_READ_ALOUD_LABELS } from "./readAloud.fork.ts";
 /** Hosted read-aloud APIs. OpenAI is left out: its speech models shut down on 6 January 2027. */
-export const CloudSpeechSynthesisProvider = Schema.Literals(["xai", "openrouter", "elevenlabs"]);
+export const CloudSpeechSynthesisProvider = Schema.Literals([
+  "xai",
+  "openrouter",
+  "elevenlabs",
+  ...FORK_CLOUD_SPEECH_SYNTHESIS_PROVIDERS,
+]);
 export type CloudSpeechSynthesisProvider = typeof CloudSpeechSynthesisProvider.Type;
 /** `local` runs a downloaded model on the selected environment; the rest are hosted APIs. */
 export const SpeechSynthesisProvider = Schema.Union([
@@ -19,6 +25,7 @@ export const READ_ALOUD_LABELS = {
   xai: "Grok TTS",
   openrouter: "OpenRouter",
   elevenlabs: "ElevenLabs",
+  ...FORK_READ_ALOUD_LABELS,
 } as const;
 
 export const ReadAloudSettings = Schema.Struct({

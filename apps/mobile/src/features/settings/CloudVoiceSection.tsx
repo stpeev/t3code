@@ -1,7 +1,13 @@
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { cloudSpeechDisclosure } from "@t3tools/shared/speechCopy";
-import { setCloudSpeechKey } from "@t3tools/client-runtime/voice-input";
+import {
+  cloudSpeechProvidersForSurface,
+  isMistralSpeechProvider,
+  readCloudSpeechKeyPresence,
+  readLegacyCloudSpeechCredential,
+  setCloudSpeechKey,
+} from "@t3tools/client-runtime/voice-input/fork";
 import { OpenRouterSignIn } from "./OpenRouterSignIn";
 import { VoiceStatusRow } from "./VoiceModelSection";
 import { CatalogPicker } from "./CatalogPicker";
@@ -194,6 +200,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
     }
   };
   const edit = (provider: CloudSpeechProvider, enable: boolean) => {
+    if (isMistralSpeechProvider(provider)) return;
     const stored = environment.serverConfig?.settings.cloudSpeechCredentials?.[provider];
     const ref =
       isSecretReference(stored) && sources.some((candidate) => candidate.id === stored.provider)
@@ -212,7 +219,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
     value: SettingsSecretValue | null,
     chosen?: CloudSpeechModelId,
   ) => {
-    if (!connection || !canManage || saving) return;
+    if (isMistralSpeechProvider(provider) || !connection || !canManage || saving) return;
     const commit =
       value !== null && (editing?.enable || (chosen !== undefined && chosen !== activeModel))
         ? pendingCloudVoiceChoice(id, provider, chosen)
@@ -258,10 +265,14 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
           <ListSection
             footer={gt`Audio is sent through ${{ environment: environment.label }} using its API key.`}
           >
-            {CloudSpeechProvider.literals.map((provider, index) => {
+            {cloudSpeechProvidersForSurface(
+              CloudSpeechProvider.literals,
+              "mobile",
+              environment.serverConfig?.environment.capabilities,
+            ).map((provider, index) => {
               const label = CLOUD_SPEECH_LABELS[provider];
               const routed = provider === "openrouter";
-              const key = saved[provider];
+              const key = readCloudSpeechKeyPresence(saved, provider);
               const isActive = active?.provider === provider;
               return (
                 <ListChoiceRow
@@ -337,9 +348,12 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
     const company = CLOUD_SPEECH_PROVIDER_NAMES[provider];
     const routed = provider === "openrouter";
     const disclosure = cloudSpeechDisclosure(provider, environment.label, messages);
-    const key = saved[provider];
+    const key = readCloudSpeechKeyPresence(saved, provider);
     const isActive = active?.provider === provider;
-    const original = environment.serverConfig?.settings.cloudSpeechCredentials?.[provider];
+    const original = readLegacyCloudSpeechCredential(
+      environment.serverConfig?.settings.cloudSpeechCredentials,
+      provider,
+    );
     const keyChanged =
       credential !== undefined &&
       !(

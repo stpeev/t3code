@@ -14,6 +14,7 @@ import { SpeechSynthesisError, type SpeechSynthesisCatalog } from "@t3tools/cont
 import { requiredScopesForServerSettingsPatch } from "@t3tools/contracts/settings";
 import type { EnvironmentSpeechModels } from "@t3tools/contracts/speech";
 import { hasM4aHeader } from "@t3tools/shared/m4a";
+import { cloudSpeechCredentialPatch } from "@t3tools/shared/mistralSpeech";
 import { decodeSpeechUpload } from "@t3tools/shared/speech";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
@@ -33,6 +34,7 @@ import {
 } from "../auth/http.ts";
 import * as SpeechPostProcessing from "./postProcessing.ts";
 import * as CloudSpeech from "./CloudSpeech.ts";
+import { suppressMistralWordTimingModel } from "./MistralSpeech.fork.ts";
 import * as OpenRouterSignIn from "./OpenRouterSignIn.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
@@ -159,6 +161,8 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
     const local = yield* LocalSpeechSynthesis.LocalSpeechSynthesis;
     // Estimated words can be timed on this environment once its word timing model is installed.
     const withWordTiming = Effect.fnUntraced(function* (catalog: SpeechSynthesisCatalog) {
+      const bytesOnly = suppressMistralWordTimingModel(catalog);
+      if (bytesOnly !== catalog) return bytesOnly;
       if (catalog.wordTimings === "provider") return catalog;
       const wordTimingModel = yield* local.wordTiming;
       return wordTimingModel ? { ...catalog, wordTimingModel } : catalog;
@@ -320,9 +324,9 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
           // The key is a setting, so saving it needs what the same settings patch would.
           const { key } = args.payload;
           const value = key === null || Redacted.isRedacted(key) ? "" : key;
-          for (const scope of requiredScopesForServerSettingsPatch({
-            cloudSpeechCredentials: { [args.params.provider]: value },
-          })) {
+          for (const scope of requiredScopesForServerSettingsPatch(
+            cloudSpeechCredentialPatch(args.params.provider, value),
+          )) {
             yield* requireEnvironmentScope(scope);
           }
           yield* cloud
