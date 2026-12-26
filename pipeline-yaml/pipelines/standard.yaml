@@ -15,38 +15,47 @@ stages:
     name: Challenge design
     prompt: /challenge-design on the spec written by the previous stage
     approval: true
+    execution: sub-agent
   - id: design-review
     name: Design review
     prompt: /review-spec of the same spec
     approval: false
+    execution: sub-agent
   - id: in-progress
     name: In progress
     prompt: The plan is approved now. Implement . Commit locally; don't push or open a PR yet.
     approval: false
+    execution: sub-agent
   - id: code-review
     name: Code review
     prompt: Review this change using independent reviewer
     approval: false
+    execution: sub-agent
   - id: test
     name: Test
     prompt: Propose conducting local experiments in attempt to replicate the conditions being address with the change and then verify the change itself using the same experimental setup. Also evaluate whether new tests (e2e, integration, unit) are needed. If so, propose to write some. Run all `affected tests` (including e2e) of every module this change touches, and wait for each to finish. Fix what fails and run them again until all pass, then give me the passed, failed and skipped counts per suite.
     approval: false
+    execution: sub-agent
   - id: pr
     name: PR
     prompt: /pr-push
     approval: false
+    execution: sub-agent
   - id: testing-done
     name: Testing done
     prompt: /pr-testing-done
     approval: false
+    execution: sub-agent
   - id: screenshots
     name: Screenshots
     prompt: /annotated-screenshots, then upload the PNGs and add them to this PR's description (the command itself only writes files; update the PR body here)
     approval: false
+    execution: sub-agent
   - id: babysit-pr
     name: Babysit PR
     prompt: /babysit-pr
     approval: false
+    execution: sub-agent
   - id: ready-to-merge
     name: Merge
     prompt: Watch this thread's PR with watch_pull_request; on each wake-up check `gh pr view --json state` for MERGED.

@@ -42,6 +42,7 @@ const savedAt = (pipelineId: string, stageId: string, entered: ReadonlyArray<str
       detail: null,
       history: [],
       continuations: 0,
+      childThreadId: null,
       updatedAt: "2026-10-29T00:00:00.000Z",
     },
   ],
@@ -66,6 +67,8 @@ describe("resolveThreadPipelineProgress", () => {
       entered: [false, true, false],
       status: "running",
       detail: null,
+      execution: "thread",
+      childThreadId: null,
     });
     // No explicit color: amber first, then the cyan-blue-violet drift.
     expect(

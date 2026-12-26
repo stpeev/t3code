@@ -199,3 +199,34 @@ describe("PipelineStage model field", () => {
     ).toBe(true);
   });
 });
+
+describe("PipelineStage execution field", () => {
+  it("decodes thread and sub-agent", () => {
+    const thread = decodeOrThrow(
+      decodeStage({ id: "plan", name: "Plan", prompt: "Plan.", execution: "thread" }),
+    );
+    expect(thread.execution).toBe("thread");
+    const subAgent = decodeOrThrow(
+      decodeStage({ id: "plan", name: "Plan", prompt: "Plan.", execution: "sub-agent" }),
+    );
+    expect(subAgent.execution).toBe("sub-agent");
+  });
+
+  it("decodes without execution (absent = thread default)", () => {
+    const stage = decodeOrThrow(decodeStage({ id: "plan", name: "Plan", prompt: "Plan." }));
+    expect(stage.execution).toBeUndefined();
+  });
+
+  it("rejects an invalid execution value", () => {
+    expect(
+      Result.isFailure(
+        decodeStage({
+          id: "plan",
+          name: "Plan",
+          prompt: "Plan.",
+          execution: "sub-thread" as never,
+        }),
+      ),
+    ).toBe(true);
+  });
+});

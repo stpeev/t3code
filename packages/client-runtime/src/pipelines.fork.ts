@@ -5,6 +5,7 @@ import type {
   PipelineDefinition,
   PipelineId,
   PipelineStage,
+  PipelineStageExecution,
   PipelineStageStatus,
   PipelinesConfigText,
   PipelinesSaveConfigTextResult,
@@ -136,6 +137,10 @@ export interface PipelineStageLabels {
   readonly status: PipelineStageStatus;
   /** The last FAILED/REJECTED/waiting detail, null while healthy. */
   readonly detail: string | null;
+  /** The current stage's execution mode; "thread" when undeclared. */
+  readonly execution: PipelineStageExecution;
+  /** The child thread running the current stage, when sub-agent. */
+  readonly childThreadId: ThreadId | null;
 }
 
 /**
@@ -156,6 +161,7 @@ export function labelThreadPipelineStage(progress: ThreadPipelineProgress): Pipe
   const pipelineName = pipeline?.name ?? state.pipelineId;
   const count = pipeline?.stages.length ?? 0;
   const enteredIds = new Set([...state.enteredStages, state.stageId]);
+  const execution = stage?.execution ?? "thread";
   const base = {
     pipelineId: state.pipelineId,
     stageName: stage?.name ?? state.stageId,
@@ -165,6 +171,8 @@ export function labelThreadPipelineStage(progress: ThreadPipelineProgress): Pipe
     entered: (pipeline?.stages ?? []).map((entry) => enteredIds.has(entry.id)),
     status: state.status,
     detail: state.detail,
+    execution,
+    childThreadId: state.childThreadId ?? null,
   };
   if (pipeline === null || stage === null) {
     return {
@@ -173,13 +181,14 @@ export function labelThreadPipelineStage(progress: ThreadPipelineProgress): Pipe
       spoken: `pipeline ${pipelineName}, stage ${state.stageId}, no longer in pipelines.yaml`,
     };
   }
+  const executionSpoken = execution === "sub-agent" ? ", running as sub-agent" : "";
   return {
     ...base,
     short: `${stage.name} ${progress.position}/${count}`,
     spoken:
       state.status === "waiting_input" && state.detail !== null
         ? `pipeline ${pipelineName}, stage ${stage.name}, waiting: ${state.detail}`
-        : `pipeline ${pipelineName}, stage ${stage.name}, ${progress.position} of ${count}`,
+        : `pipeline ${pipelineName}, stage ${stage.name}${executionSpoken}, ${progress.position} of ${count}`,
   };
 }
 

@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import {
   CommandId,
   ProjectId,
@@ -59,6 +59,9 @@ const modelAuto = PipelineId.make("model-auto");
 const modelVerify = PipelineId.make("model-verify");
 const stepA = PipelineStageId.make("step-a");
 const stepB = PipelineStageId.make("step-b");
+const subAgentFlow = PipelineId.make("sub-agent-flow");
+const subWork = PipelineStageId.make("sub-work");
+const subNext = PipelineStageId.make("sub-next");
 const starterFiles = pipelinesStarterFiles();
 const suffixes = {
   stageSuffix: starterFiles.find((file) => file.path === "pipelines/stage.md")!.text,
@@ -105,6 +108,15 @@ const definitions: PipelineDefinitions.PipelineDefinitionsState = {
       stages: [
         { id: stepA, name: "Step A", prompt: "Do A {input}." },
         { id: stepB, name: "Step B", prompt: "Do B {input}." },
+      ],
+    },
+    {
+      id: subAgentFlow,
+      name: "Sub-agent flow",
+      automation: "auto",
+      stages: [
+        { id: subWork, name: "Sub work", prompt: "Work {input}.", execution: "sub-agent" },
+        { id: subNext, name: "Sub next", prompt: "Next {input}." },
       ],
     },
     {
@@ -180,6 +192,7 @@ const withService = <A, E, R>(
     sent: ReadonlyArray<ThreadManagementService.ThreadManagementSendInput>,
     publish: (event: OrchestrationV2DomainEvent) => Effect.Effect<boolean>,
     takeSent: Effect.Effect<ThreadManagementService.ThreadManagementSendInput>,
+    spawned: ReadonlyArray<{ parentThreadId: ThreadId; prompt: string }>,
   ) => Effect.Effect<A, E, R>,
   slugs: ReadonlyArray<string> = defaultCatalogSlugs,
 ) =>
@@ -192,6 +205,7 @@ const withService = <A, E, R>(
       toYaml({ ...suffixes, pipelines: definitions.pipelines }),
     );
     const sent: Array<ThreadManagementService.ThreadManagementSendInput> = [];
+    const spawned: Array<{ parentThreadId: ThreadId; prompt: string }> = [];
     const sentQueue = yield* Queue.unbounded<ThreadManagementService.ThreadManagementSendInput>();
     const events = yield* PubSub.unbounded<OrchestrationV2DomainEvent>();
     const layerFakes = Layer.mergeAll(
@@ -236,10 +250,26 @@ const withService = <A, E, R>(
             }).pipe(Effect.andThen(Queue.offer(sentQueue, input)), Effect.asVoid),
         }),
       ),
+      Layer.succeed(
+        PipelineService.PipelineChildLaunch,
+        PipelineService.PipelineChildLaunch.of({
+          spawnSubAgent: (input) =>
+            Effect.sync(() => {
+              spawned.push({ parentThreadId: input.parentThreadId, prompt: input.prompt });
+              return { childThreadId: ThreadId.make(`child-${input.parentThreadId}`) };
+            }),
+        }),
+      ),
     );
     return yield* PipelineService.PipelineService.pipe(
       Effect.flatMap((service) =>
-        body(service, sent, (event) => PubSub.publish(events, event), Queue.take(sentQueue)),
+        body(
+          service,
+          sent,
+          (event) => PubSub.publish(events, event),
+          Queue.take(sentQueue),
+          spawned,
+        ),
       ),
       Effect.provide(PipelineService.layerWithSeams.pipe(Layer.provide(layerFakes))),
     );
@@ -336,6 +366,7 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
             detail: null,
             history: [],
             continuations: 0,
+            childThreadId: null,
           },
         ]);
       }),
@@ -456,6 +487,7 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
           detail: null,
           history: [],
           continuations: 0,
+          childThreadId: null,
         },
         {
           ...other,
@@ -464,6 +496,7 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
           detail: null,
           history: [],
           continuations: 0,
+          childThreadId: null,
         },
       ]);
       assert.deepEqual(afterLeaving, [
@@ -474,6 +507,7 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
           detail: null,
           history: [],
           continuations: 0,
+          childThreadId: null,
         },
       ]);
     }).pipe(Effect.provide(layerConfig())),
@@ -496,6 +530,7 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
             detail: null,
             history: [],
             continuations: 0,
+            childThreadId: null,
           },
         ]);
       }),
@@ -1214,4 +1249,188 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
       }),
     ).pipe(Effect.provide(layerConfig())),
   );
+
+  describe("sub-agent stages", () => {
+    const childId = ThreadId.make(`child-${threadId}`);
+
+    const subAgentStart = (
+      stageId: PipelineStageId = subWork,
+      expected: PipelinesStartStageInput["expected"] = null,
+    ) => ({
+      pipelineId: subAgentFlow,
+      stageId,
+      commandId: CommandId.make(`command:sub:${stageId}`),
+      threadId,
+      expected,
+      creationSource: "web" as const,
+    });
+
+    const childTurn = (
+      publish: (event: OrchestrationV2DomainEvent) => Effect.Effect<boolean>,
+      text: string | null,
+      status = "completed",
+    ) =>
+      Effect.gen(function* () {
+        if (text !== null) {
+          yield* publish({
+            type: "message.updated",
+            threadId: childId,
+            payload: { threadId: childId, role: "assistant", streaming: false, text },
+          } as never);
+        }
+        yield* publish({
+          type: "run.updated",
+          threadId: childId,
+          payload: { status, ordinal: 1 },
+        } as never);
+      });
+
+    const waitForStatus = (service: PipelineService.PipelineService["Service"], status: string) =>
+      service.subscribe.pipe(
+        Stream.filter((snapshot) => snapshot.threads[0]?.status === status),
+        Stream.runHead,
+      );
+
+    const waitForStage = (
+      service: PipelineService.PipelineService["Service"],
+      stageId: PipelineStageId,
+    ) =>
+      service.subscribe.pipe(
+        Stream.filter((snapshot) => snapshot.threads[0]?.stageId === stageId),
+        Stream.runHead,
+      );
+
+    it.effect("spawns a child thread, saves childThreadId, sends nothing to parent", () =>
+      withService(makeThread(), (service, sent, _publish, _takeSent, spawned) =>
+        Effect.gen(function* () {
+          yield* service.startStage(subAgentStart());
+          assert.lengthOf(spawned, 1);
+          assert.equal(spawned[0]!.parentThreadId, threadId);
+          assert.include(spawned[0]!.prompt, "Work");
+          assert.lengthOf(sent, 0);
+          const states = yield* savedStages(service);
+          assert.equal(states[0]?.childThreadId, childId);
+          assert.equal(states[0]?.status, "running");
+        }),
+      ).pipe(Effect.provide(layerConfig())),
+    );
+
+    it.effect("duplicate start is rejected while childThreadId is set", () =>
+      withService(makeThread(), (service) =>
+        Effect.gen(function* () {
+          yield* service.startStage(subAgentStart());
+          const result = yield* Effect.result(
+            service.startStage(
+              subAgentStart(subWork, { pipelineId: subAgentFlow, stageId: subWork }),
+            ),
+          );
+          assert.isTrue(Result.isFailure(result));
+          if (Result.isFailure(result)) {
+            assert.include(result.failure.message, "already running");
+          }
+        }),
+      ).pipe(Effect.provide(layerConfig())),
+    );
+
+    it.effect("child DONE verdict advances the pipeline and clears childThreadId", () =>
+      withService(makeThread(), (service, sent, publish) =>
+        Effect.gen(function* () {
+          yield* service.startStage(subAgentStart());
+          yield* childTurn(publish, "done.\nPIPELINE: DONE");
+          yield* waitForStage(service, subNext);
+          const states = yield* savedStages(service);
+          assert.equal(states[0]?.stageId, subNext);
+          assert.equal(states[0]?.childThreadId, null);
+          assert.lengthOf(sent, 1);
+          assert.include(sent[0]!.text, "Next");
+        }),
+      ).pipe(Effect.provide(layerConfig())),
+    );
+
+    it.effect("child FAILED verdict marks the stage failed and clears childThreadId", () =>
+      withService(makeThread(), (service, _sent, publish) =>
+        Effect.gen(function* () {
+          yield* service.startStage(subAgentStart());
+          yield* childTurn(publish, "PIPELINE: FAILED: tests broke");
+          yield* waitForStatus(service, "failed");
+          const states = yield* savedStages(service);
+          assert.equal(states[0]?.status, "failed");
+          assert.equal(states[0]?.childThreadId, null);
+          assert.include(states[0]?.detail ?? "", "tests broke");
+        }),
+      ).pipe(Effect.provide(layerConfig())),
+    );
+
+    it.effect("quiet sub-agent turn marks waiting_input (continuation unsupported)", () =>
+      withService(makeThread(), (service, sent, publish) =>
+        Effect.gen(function* () {
+          yield* service.startStage(subAgentStart());
+          yield* childTurn(publish, "still working on it");
+          yield* waitForStatus(service, "waiting_input");
+          const states = yield* savedStages(service);
+          assert.equal(states[0]?.status, "waiting_input");
+          assert.include(states[0]?.detail ?? "", "Continuation is not supported");
+          assert.equal(states[0]?.childThreadId, null);
+          assert.lengthOf(sent, 0);
+        }),
+      ).pipe(Effect.provide(layerConfig())),
+    );
+
+    it.effect("quiet-turn guard does not hijack waiting_input resumes", () =>
+      withService(makeThread(), (service, sent, publish) =>
+        Effect.gen(function* () {
+          yield* service.startStage(subAgentStart());
+          // Child reports WAITING — childThreadId is preserved.
+          yield* childTurn(publish, "PIPELINE: WAITING on review");
+          yield* waitForStatus(service, "waiting_input");
+          let states = yield* savedStages(service);
+          assert.equal(states[0]?.status, "waiting_input");
+          assert.equal(states[0]?.childThreadId, childId);
+
+          // The person answers in the parent thread with a quiet turn (no verdict).
+          // The guard must NOT fire — this is a resume, not a quiet child turn.
+          yield* publish({
+            type: "message.updated",
+            threadId,
+            payload: { threadId, role: "assistant", streaming: false, text: "ok sounds good" },
+          } as never);
+          yield* publish({
+            type: "run.updated",
+            threadId,
+            payload: { status: "completed", ordinal: 1 },
+          } as never);
+          // A quiet parent turn is a resume, not a new verdict.
+          // The original WAITING detail must remain.
+          states = yield* savedStages(service);
+          assert.equal(states[0]?.status, "waiting_input");
+          assert.include(states[0]?.detail ?? "", "review");
+          assert.notInclude(states[0]?.detail ?? "", "Continuation is not supported");
+        }),
+      ).pipe(Effect.provide(layerConfig())),
+    );
+
+    it.effect("child interrupted run is treated as terminal", () =>
+      withService(makeThread(), (service, _sent, publish) =>
+        Effect.gen(function* () {
+          yield* service.startStage(subAgentStart());
+          yield* childTurn(publish, null, "interrupted");
+          yield* waitForStatus(service, "failed");
+          const states = yield* savedStages(service);
+          assert.equal(states[0]?.childThreadId, null);
+        }),
+      ).pipe(Effect.provide(layerConfig())),
+    );
+
+    it.effect("child cancelled run is treated as terminal", () =>
+      withService(makeThread(), (service, _sent, publish) =>
+        Effect.gen(function* () {
+          yield* service.startStage(subAgentStart());
+          yield* childTurn(publish, null, "cancelled");
+          yield* waitForStatus(service, "failed");
+          const states = yield* savedStages(service);
+          assert.equal(states[0]?.childThreadId, null);
+        }),
+      ).pipe(Effect.provide(layerConfig())),
+    );
+  });
 });

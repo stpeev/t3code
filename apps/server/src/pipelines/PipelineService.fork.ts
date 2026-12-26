@@ -9,6 +9,7 @@ import type {
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   PipelineError,
   type PipelineAutomation,
@@ -45,6 +46,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ServerConfig from "../config.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -116,6 +118,25 @@ export class PipelineEventSource extends Context.Service<
   }
 >()("t3/pipelines/PipelineService.fork/PipelineEventSource") {}
 
+/**
+ * Spawns a child thread for a sub-agent stage. Wraps ThreadLaunchService.
+ * Delegate-task infrastructure is not reused: delegated_task.request requires
+ * parentRunId + parentNodeId from an active parent run, which an idle pipeline
+ * parent doesn't have.
+ */
+export class PipelineChildLaunch extends Context.Service<
+  PipelineChildLaunch,
+  {
+    readonly spawnSubAgent: (input: {
+      readonly parentThreadId: ThreadId;
+      readonly projectId: ProjectId;
+      readonly title: string;
+      readonly prompt: string;
+      readonly modelSelection: ModelSelection;
+    }) => Effect.Effect<{ readonly childThreadId: ThreadId }, PipelineError>;
+  }
+>()("t3/pipelines/PipelineService.fork/PipelineChildLaunch") {}
+
 const ThreadsFileJson = fromJsonStringPretty(
   Schema.Struct({ threads: Schema.Array(ThreadPipelineState) }),
 );
@@ -181,6 +202,20 @@ const make = Effect.gen(function* () {
   );
   const statesRef = yield* SubscriptionRef.make(yield* loadStates);
   const lock = yield* Semaphore.make(1);
+  const childLaunch = yield* PipelineChildLaunch;
+
+  /** Maps childThreadId → parentThreadId for routing child events to the parent's evaluate. */
+  const childToParent = yield* Ref.make(new Map<ThreadId, ThreadId>());
+
+  // Seed the reverse index from persisted state on startup.
+  yield* Ref.set(
+    childToParent,
+    new Map(
+      [...(yield* SubscriptionRef.get(statesRef)).values()]
+        .filter((s) => s.childThreadId != null)
+        .map((s) => [s.childThreadId!, s.threadId] as const),
+    ),
+  );
 
   const persist = (states: ThreadStates) =>
     encodeThreadsFile({ threads: [...states.values()] }).pipe(
@@ -192,17 +227,32 @@ const make = Effect.gen(function* () {
     );
 
   const save = Effect.fn("PipelineService.save")(function* (
-    fields: Omit<ThreadPipelineState, "updatedAt" | "enteredStages">,
+    fields: Omit<ThreadPipelineState, "updatedAt" | "enteredStages" | "childThreadId"> & {
+      readonly childThreadId?: ThreadId | null | undefined;
+    },
   ) {
     const states = yield* SubscriptionRef.get(statesRef);
     const previous = states.get(fields.threadId);
     // Switching pipelines resets the automation override; staying in one keeps it.
-    const { automation: requested, ...rest } = fields;
+    const { automation: requested, childThreadId: requestedChild, ...rest } = fields;
     const automation =
       requested ??
       (previous !== undefined && previous.pipelineId === fields.pipelineId
         ? previous.automation
         : undefined);
+    // childThreadId: explicit value wins; omitted preserves the previous value
+    // when staying in the same pipeline AND the reverse index still has the
+    // entry (clearChild removes it on terminal verdicts), else clears.
+    const preservedChild =
+      previous !== undefined && previous.pipelineId === fields.pipelineId
+        ? previous.childThreadId
+        : null;
+    const childThreadId =
+      requestedChild !== undefined
+        ? requestedChild
+        : preservedChild != null && !(yield* Ref.get(childToParent)).has(preservedChild)
+          ? null
+          : preservedChild;
     // Switching pipelines starts a fresh set; staying in one accumulates, so a
     // skipped stage stays unentered.
     const entered =
@@ -212,6 +262,7 @@ const make = Effect.gen(function* () {
     const state: ThreadPipelineState = {
       ...rest,
       ...(automation === undefined ? {} : { automation }),
+      childThreadId,
       enteredStages: [...entered],
       updatedAt: DateTime.formatIso(yield* DateTime.now),
     };
@@ -221,6 +272,15 @@ const make = Effect.gen(function* () {
 
   const historyOf = (previous: ThreadPipelineState | undefined, pipelineId: PipelineId) =>
     previous !== undefined && previous.pipelineId === pipelineId ? previous.history : [];
+
+  /** Clears the child thread association from state and the reverse index. */
+  const clearChild = Effect.fn("PipelineService.clearChild")(function* (childThreadId: ThreadId) {
+    yield* Ref.update(childToParent, (map) => {
+      const rest = new Map(map);
+      rest.delete(childThreadId);
+      return rest;
+    });
+  });
 
   /** Resolves a stage's declared model against the thread's current instance;
    * undefined when undeclared or unresolvable (the send then follows the
@@ -287,6 +347,47 @@ const make = Effect.gen(function* () {
         stage: input.stage,
         instanceId: input.instanceId,
       }));
+    const renderedPrompt = renderPipelineStagePrompt(
+      input.stage.prompt,
+      input.input,
+      input.stage.id,
+      effectiveAutomation === "auto",
+      { stageSuffix, autoStageSuffix },
+    );
+
+    if (input.stage.execution === "sub-agent") {
+      const thread = yield* threadManagement
+        .getThreadShell(input.threadId)
+        .pipe(Effect.mapError((cause) => failure("Could not read the thread.", cause)));
+      if (thread === null || thread.deletedAt !== null) {
+        return yield* failure("This thread no longer exists.");
+      }
+      const spawned = yield* childLaunch
+        .spawnSubAgent({
+          parentThreadId: input.threadId,
+          projectId: input.projectId,
+          title: `${input.stage.name} (${pipeline?.name ?? input.pipelineId})`,
+          prompt: renderedPrompt,
+          modelSelection: modelSelection ?? thread.modelSelection,
+        })
+        .pipe(Effect.mapError((cause) => failure(`Could not spawn ${input.stage.name}.`, cause)));
+      yield* Ref.update(childToParent, (map) =>
+        new Map(map).set(spawned.childThreadId, input.threadId),
+      );
+      return yield* save({
+        threadId: input.threadId,
+        pipelineId: input.pipelineId,
+        stageId: input.stage.id,
+        input: input.input,
+        status: "running",
+        detail: null,
+        history: historyOf(previous, input.pipelineId),
+        continuations: 0,
+        childThreadId: spawned.childThreadId,
+        ...(input.automation === undefined ? {} : { automation: input.automation }),
+      });
+    }
+
     yield* threadManagement
       .sendToThread({
         projectId: input.projectId,
@@ -342,6 +443,11 @@ const make = Effect.gen(function* () {
     }
     if (thread.activeRunId !== null || thread.pendingRuntimeRequest !== null) {
       return yield* failure("Wait for the current turn to end before starting a stage.");
+    }
+    if (current?.childThreadId != null) {
+      return yield* failure(
+        "A sub-agent stage is already running in a child thread. Wait for it to finish.",
+      );
     }
     const pipelineInput =
       input.input ?? (current?.pipelineId === input.pipelineId ? current.input : thread.title);
@@ -508,6 +614,68 @@ const make = Effect.gen(function* () {
     });
     const reading = lastText === undefined ? null : pipelineVerdictOf(lastText);
     const now = DateTime.formatIso(yield* DateTime.now);
+
+    // Clear the child association on terminal verdicts from sub-agent stages.
+    // save() checks the reverse index when preserving childThreadId, so all
+    // subsequent saves in this evaluate call will clear it automatically.
+    if (
+      state.childThreadId != null &&
+      (reading?.verdict === "done" || reading?.verdict === "failed")
+    ) {
+      yield* clearChild(state.childThreadId);
+    }
+
+    // A child thread interrupted or cancelled mid-run has no resume path
+    // (continuation is unsupported). Mark the stage failed instead of
+    // falling through to the quiet-turn path.
+    if (
+      state.childThreadId != null &&
+      state.status === "running" &&
+      (runStatus === "interrupted" || runStatus === "cancelled")
+    ) {
+      yield* clearChild(state.childThreadId);
+      yield* save({
+        threadId,
+        pipelineId: state.pipelineId,
+        stageId: state.stageId,
+        input: state.input,
+        status: "failed",
+        detail: `The child thread's run ended as ${runStatus}.`,
+        history: [
+          ...state.history,
+          { stageId: state.stageId, outcome: "failed", detail: runStatus, at: now },
+        ],
+        continuations: state.continuations,
+        childThreadId: null,
+      });
+      return;
+    }
+
+    // Sub-agent stages don't support continuation turns: the prompt is
+    // conversation-based and the parent lacks the child's context.
+    // Only fires from "running" — never hijacks waiting_input resumes.
+    const isSubAgentStage = stage?.execution === "sub-agent";
+    if (
+      isSubAgentStage &&
+      state.status === "running" &&
+      state.childThreadId != null &&
+      reading === null
+    ) {
+      yield* clearChild(state.childThreadId);
+      yield* save({
+        threadId,
+        pipelineId: state.pipelineId,
+        stageId: state.stageId,
+        input: state.input,
+        status: "waiting_input",
+        detail:
+          "Sub-agent stage ended without a verdict. Continuation is not supported for sub-agent stages. Restart the stage manually.",
+        history: state.history,
+        continuations: state.continuations,
+        childThreadId: null,
+      });
+      return;
+    }
 
     // A later turn (the person's answer, a PR watch wake-up) resumes a waiting stage only by
     // ending with a new DONE or FAILED. Its own WAITING reason replaces the one it was waiting on.
@@ -750,24 +918,38 @@ const make = Effect.gen(function* () {
       !event.payload.streaming
     ) {
       const states = yield* SubscriptionRef.get(statesRef);
-      if (states.has(event.payload.threadId)) {
+      const childMap = yield* Ref.get(childToParent);
+      const parentId = childMap.get(event.payload.threadId);
+      const targetId = parentId ?? event.payload.threadId;
+      if (states.has(targetId)) {
         yield* Ref.update(lastAssistantText, (map) =>
-          new Map(map).set(event.payload.threadId, event.payload.text),
+          new Map(map).set(targetId, event.payload.text),
         );
       }
       return;
     }
-    if (event.type === "run.updated" && TURN_END_RUN_STATUSES.has(event.payload.status)) {
+    // Child threads have no resume path (continuation is unsupported), so
+    // interrupted/cancelled are terminal for them even though parent threads
+    // treat them as pausable.
+    const CHILD_TURN_END_STATUSES = new Set([...TURN_END_RUN_STATUSES, "interrupted", "cancelled"]);
+    if (event.type === "run.updated") {
       const states = yield* SubscriptionRef.get(statesRef);
-      if (states.has(event.threadId)) {
+      const childMap = yield* Ref.get(childToParent);
+      const parentId = childMap.get(event.threadId);
+      const isChild = parentId !== undefined;
+      const terminalStatuses = isChild ? CHILD_TURN_END_STATUSES : TURN_END_RUN_STATUSES;
+      if (!terminalStatuses.has(event.payload.status)) return;
+      const targetId = parentId ?? event.threadId;
+      if (states.has(targetId)) {
         const already = yield* Ref.modify(evaluatedRunOrdinal, (map) => {
           const rest = new Map(map);
-          const seen = (rest.get(event.threadId) ?? 0) >= event.payload.ordinal;
-          if (!seen) rest.set(event.threadId, event.payload.ordinal);
+          const key = event.threadId;
+          const seen = (rest.get(key) ?? 0) >= event.payload.ordinal;
+          if (!seen) rest.set(key, event.payload.ordinal);
           return [seen, rest] as const;
         });
         if (!already) {
-          yield* Effect.forkDetach(evaluate(event.threadId, event.payload.status));
+          yield* Effect.forkDetach(evaluate(targetId, event.payload.status));
         }
       }
     }
@@ -905,6 +1087,36 @@ const liveSeams = Layer.mergeAll(
       return PipelineEventSource.of({
         streamDomainEvents: orchestrator.streamDomainEvents,
         streamStoredEventsFrom: orchestrator.streamStoredEventsFrom,
+      });
+    }),
+  ),
+  Layer.effect(
+    PipelineChildLaunch,
+    Effect.gen(function* () {
+      const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+      return PipelineChildLaunch.of({
+        spawnSubAgent: Effect.fn("PipelineChildLaunch.spawnSubAgent")(function* (input) {
+          const commandId = CommandId.make(`pipeline-subagent:${SecureRandom.uuidV4Unsafe()}`);
+          const result = yield* threadLaunch
+            .launch({
+              commandId,
+              projectId: input.projectId,
+              title: input.title,
+              modelSelection: input.modelSelection,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              workspaceStrategy: { type: "root" },
+              initialMessage: { text: input.prompt, attachments: [] },
+              createdBy: "user",
+              creationSource: "server",
+            })
+            .pipe(
+              Effect.mapError((cause) =>
+                failure(`Could not launch child thread: ${cause.message}`, cause),
+              ),
+            );
+          return { childThreadId: result.threadId };
+        }),
       });
     }),
   ),

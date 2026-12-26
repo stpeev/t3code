@@ -472,6 +472,7 @@ export const layerProduction = Layer.mergeAll(
     Layer.provide(
       Layer.mergeAll(
         layerThreadManagementProvided,
+        layerThreadLaunchProvided,
         layerOrchestratorProvided,
         PipelineReportsExclude.layer.pipe(Layer.provide(GitVcsDriver.layer)),
       ),

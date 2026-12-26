@@ -44,6 +44,9 @@ export type PipelineStageId = typeof PipelineStageId.Type;
 export const PipelineStageColor = TrimmedNonEmptyString.check(Schema.isMaxLength(48));
 export type PipelineStageColor = typeof PipelineStageColor.Type;
 
+export const PipelineStageExecution = Schema.Literals(["thread", "sub-agent"]);
+export type PipelineStageExecution = typeof PipelineStageExecution.Type;
+
 export const PipelineStage = Schema.Struct({
   id: PipelineStageId,
   name: TrimmedNonEmptyString,
@@ -68,6 +71,12 @@ export const PipelineStage = Schema.Struct({
    * only when unambiguous. No match: thread's selection plus a logged warning.
    */
   model: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+  /**
+   * How this stage's work turn runs. "thread" (default): sent as a turn in
+   * the pipeline's thread. "sub-agent": server spawns a child thread sharing
+   * the parent's checkout. Verifier runs in parent; continuations unsupported.
+   */
+  execution: Schema.optional(PipelineStageExecution),
 });
 export type PipelineStage = typeof PipelineStage.Type;
 
@@ -163,6 +172,13 @@ export const ThreadPipelineState = Schema.Struct({
    * Defaults to 0 for older state files.
    */
   continuations: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
+  /**
+   * The child thread running the current stage when the stage's execution
+   * mode is "sub-agent". Null/absent for "thread" stages. Cleared when the
+   * stage's work turn ends (verdict read, stage advanced). Defaults to null
+   * for older state files.
+   */
+  childThreadId: Schema.NullOr(ThreadId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   updatedAt: IsoDateTime,
 });
 export type ThreadPipelineState = typeof ThreadPipelineState.Type;

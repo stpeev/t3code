@@ -39,6 +39,8 @@ const threadPipelineStageLabelsAtom = Atom.family((threadRef: ScopedThreadRef) =
         a?.short === b?.short &&
         a?.pipelineId === b?.pipelineId &&
         a?.color === b?.color &&
+        a?.execution === b?.execution &&
+        a?.childThreadId === b?.childThreadId &&
         String(a?.entered) === String(b?.entered),
     ),
     Atom.withLabel(`web-thread-pipeline-stage:${threadRef.environmentId}:${threadRef.threadId}`),

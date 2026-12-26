@@ -1,5 +1,5 @@
 import type { PipelineStageLabels } from "@t3tools/client-runtime/pipelines";
-import { WorkflowIcon } from "lucide-react";
+import { ExternalLinkIcon, WorkflowIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 
 /** Stable hue per pipeline id, so one pipeline's rows share a color. */
@@ -112,6 +112,9 @@ export function PipelineStageChip(props: {
       style={style}
     >
       <WorkflowIcon className="size-3 shrink-0 opacity-70" />
+      {labels.execution === "sub-agent" ? (
+        <ExternalLinkIcon className="size-3 shrink-0 opacity-70" aria-hidden />
+      ) : null}
       <span className="min-w-0 truncate">{labels.stageName}</span>
       {compact || statusWord === null ? null : (
         <span className={`shrink-0 opacity-70 ${waiting ? "animate-pulse" : ""}`}>

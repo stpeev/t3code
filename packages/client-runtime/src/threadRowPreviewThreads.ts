@@ -54,6 +54,8 @@ function previewPipelineStage(status: PreviewStatus): PipelineStageLabels | null
     entered: Array.from({ length: PREVIEW_STAGE_COUNT }, (_, index) => index < stage.position),
     status: stage.status,
     detail: null,
+    execution: "thread",
+    childThreadId: null,
   };
 }
 

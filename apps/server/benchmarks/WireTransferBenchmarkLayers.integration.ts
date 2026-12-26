@@ -775,7 +775,6 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
   ).pipe(Layer.provideMerge(stageProjectsAndWorkspaces));
 
   return Layer.mergeAll(
-    ThreadLaunchService.layer,
     layerThreadWorktreeRestore,
     PipelineDefinitions.layer,
     PipelineService.layer.pipe(
@@ -796,5 +795,5 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
         ),
       ),
     ),
-  ).pipe(Layer.provideMerge(stageProjectDerived));
+  ).pipe(Layer.provideMerge(ThreadLaunchService.layer), Layer.provideMerge(stageProjectDerived));
 }
