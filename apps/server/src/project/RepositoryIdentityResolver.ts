@@ -22,10 +22,15 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
+import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { gitVersionAtLeast } from "../vcs/GitVcsDriverCore.ts";
-import { explicitBareRepositoryEnv, unsetInheritedRepositoryEnv } from "../vcs/VcsProcess.ts";
+import {
+  ceilingDirectoriesEnv,
+  explicitBareRepositoryEnv,
+  unsetInheritedRepositoryEnv,
+} from "../vcs/VcsProcess.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 const DEFAULT_REPOSITORY_IDENTITY_CACHE_CAPACITY = 512;
@@ -519,12 +524,25 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
     capacity: cacheCapacity * GIT_CHECKS_PER_FOLDER,
     lookup: (_command: string) => Semaphore.make(1),
   });
+  const hostPlatform = yield* HostProcess.Platform;
+  // Same discovery ceiling as VcsProcess, so a folder under the T3 home never takes the identity
+  // of a repository around it.
+  const baseDir = Option.map(
+    yield* Effect.serviceOption(ServerConfig.ServerConfig),
+    (config) => config.baseDir,
+  );
   const processRunner = ProcessRunner.ProcessRunner.of({
     // Untraced: the wrapped runner already spans each process.
     run: Effect.fnUntraced(function* (input) {
       if (input.command !== "git") return yield* unboundedRunner.run(input);
       const pollSemaphore = yield* Cache.get(gitSemaphores, input.args.join("\0"));
-      return yield* unboundedRunner.run({ ...input, pollSemaphore });
+      const env = Option.isSome(baseDir)
+        ? {
+            ...input.env,
+            ...ceilingDirectoriesEnv({ ...process.env, ...input.env }, baseDir.value, hostPlatform),
+          }
+        : input.env;
+      return yield* unboundedRunner.run({ ...input, env, pollSemaphore });
     }, gitProcesses.withPermits(1)),
   });
   const timeToLive = (exit: Exit.Exit<unknown, unknown>) =>

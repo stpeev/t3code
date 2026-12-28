@@ -5,10 +5,12 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as RepositoryIdentityResolver from "./RepositoryIdentityResolver.ts";
 
@@ -182,6 +184,30 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
         normalizeResolvedPath(resolvedRepoRoot),
       );
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+  );
+
+  it.effect("stops at the T3 home instead of taking a surrounding repository's identity", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const repoRoot = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-repository-identity-ceiling-test-",
+      });
+      const baseDir = path.join(repoRoot, ".t3");
+      const scratch = path.join(baseDir, "scratch");
+
+      yield* fileSystem.makeDirectory(scratch, { recursive: true });
+      yield* git(repoRoot, ["init"]);
+      yield* git(repoRoot, ["remote", "add", "origin", "git@github.com:owner/dotfiles.git"]);
+
+      const resolver = yield* RepositoryIdentityResolver.make().pipe(
+        Effect.provide(
+          Layer.mergeAll(ServerConfig.layerTest(repoRoot, baseDir), ProcessRunner.layer),
+        ),
+      );
+      expect(yield* resolver.resolve(scratch)).toBeNull();
+      expect(yield* resolver.resolve(repoRoot)).not.toBeNull();
+    }),
   );
 
   it.effect(
