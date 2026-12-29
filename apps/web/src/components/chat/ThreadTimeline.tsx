@@ -12,6 +12,7 @@ import {
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { MessagesTimeline } from "./MessagesTimeline";
+import { useReadAloudAuto } from "./useReadAloudAuto.fork";
 
 /**
  * The timeline with the streamed text. ChatView reads the thread through its quiet
@@ -40,6 +41,9 @@ export function ThreadTimeline({
 }) {
   const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
   const nodes = useThreadNodes(threadDetailRef);
+  // Automatic read-aloud coordinator (fork): no-op unless the device-local preference is enabled;
+  // local drafts never mount narration (decision 14).
+  useReadAloudAuto(threadDetailRef, { disabled: draftEntries !== null });
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
   const serverEntries = useIncrementalTimelineEntries(
     activeThreadKey,

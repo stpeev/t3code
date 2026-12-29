@@ -126,4 +126,11 @@ export const SETTINGS_SEARCH_ITEMS_FORK = [
     scope: "environment",
     searchTerms: ["pipelines.yaml stages workflow prompts /pipeline define edit sync"],
   },
+  {
+    id: "read-aloud-auto",
+    title: msg("Automatic read-aloud"),
+    to: "/settings/voice",
+    targetId: "read-aloud-auto",
+    searchTerms: ["auto automatic read aloud speak streaming narration voice tts"],
+  },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;

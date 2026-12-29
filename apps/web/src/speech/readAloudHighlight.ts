@@ -9,6 +9,7 @@ import {
 } from "@t3tools/shared/read-aloud";
 import { isElementOfAnyWindow } from "../lib/ownerWindow";
 import { readAloudController } from "./readAloud";
+import { isAutoStreamingNarration } from "../components/chat/readAloudAutoUiState.fork";
 
 const BLOCK_HIGHLIGHT = "t3-read-aloud-block";
 const WORD_HIGHLIGHT = "t3-read-aloud-word";
@@ -182,7 +183,10 @@ function markReading() {
 
 function paint() {
   if (!highlights) return;
-  const highlight = readAloudController.getHighlight();
+  const rawHighlight = readAloudController.getHighlight();
+  // Auto mode narrates streaming rows audio-only (decision 11; review integration-major): skip painting.
+  const highlight =
+    rawHighlight !== null && isAutoStreamingNarration(rawHighlight.id) ? null : rawHighlight;
   highlights.block.clear();
   highlights.word.clear();
   for (const element of tinted) delete element.dataset.readAloud;

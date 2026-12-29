@@ -18,4 +18,4 @@ Enable **Raw audio** for compatible models. Recordings can upload as soon as att
 
 ## Troubleshooting
 
-Under **Settings → Voice → Advanced**, use **Test microphone** for local playback, check microphone priority and choose **Models → Use model** after downloading. Add unusual terms to your dictionary. To hide the microphone turn off both transcription and raw audio, or disable **Enable dictation** on mobile.
+Under **Settings → Voice → Advanced**, use **Test microphone** for local playback, check microphone priority and choose **Models → Use model** after downloading. Add unusual terms to your dictionary. To hide the microphone turn off both transcription and raw audio, or disable **Enable dictation** on mobile. Read aloud stays available. Automatic read-aloud (web and desktop) is a separate preference under **Settings → Voice → Read aloud**; choosing a provider such as Mistral does not enable it.

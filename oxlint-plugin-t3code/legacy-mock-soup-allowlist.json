@@ -234,6 +234,7 @@
   "apps/web/src/components/chat/OpenInPicker.browser.test.tsx",
   "apps/web/src/components/chat/ProposedPlanCard.browser.test.tsx",
   "apps/web/src/components/chat/QueuedRunsControl.browser.test.tsx",
+  "apps/web/src/components/chat/ReadAloudAuto.fork.browser.test.tsx",
   "apps/web/src/components/chat/ThreadAutomationsPanel.permissions.browser.test.tsx",
   "apps/web/src/components/chat/ThreadDetailsCard.browser.test.tsx",
   "apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx",

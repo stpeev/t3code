@@ -80,6 +80,8 @@ import { ModelCatalogToolbar } from "./ModelCatalogToolbar";
 import { orderSpeechLanguages, useSpeechModelSizeFormatter } from "./SpeechModelComparison";
 import { preferredSpeechLanguages } from "../../speech/preferredSpeechLanguages";
 import { ReadAloudKeyDialog } from "./ReadAloudKeyDialog";
+import { ReadAloudAutoSettings } from "./ReadAloudAutoSettings.fork";
+import { emitManualReadAloudAction } from "../../speech/readAloudManualEvents.fork";
 import { SpeechProviderIcon } from "./SpeechProviderIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -624,6 +626,8 @@ export function ReadAloudSettingsSection() {
   );
   const remote = settings.provider !== "off" && settings.provider !== "system";
   const change = (patch: Partial<SpeechReadAloudSettings>) => {
+    // Settings changes clear pending automatic work without stopping playback again (decision 10).
+    emitManualReadAloudAction({ kind: "settings-change", stopPlayback: false });
     readAloudController.stop();
     void updateSpeechReadAloudSettings({ ...settings, ...patch });
   };
@@ -704,7 +708,7 @@ export function ReadAloudSettingsSection() {
             ) : remote && error ? (
               <span className="text-destructive">{error}</span>
             ) : (
-              gt`Read completed replies with the play button beside Copy. Hosted providers receive the response text through the selected environment; a local model runs on it.`
+              gt`Read replies aloud with the play button beside Copy, or automatically while they stream when enabled. Hosted providers receive the response text through the selected environment; a local model runs on it.`
             )
           }
           control={
@@ -1027,15 +1031,17 @@ export function ReadAloudSettingsSection() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() =>
-                  state.id === "read-aloud-preview" && state.status !== "error"
+                onClick={() => {
+                  // Preview takes precedence over automatic narration (decision 10).
+                  emitManualReadAloudAction({ kind: "preview", stopPlayback: true });
+                  return state.id === "read-aloud-preview" && state.status !== "error"
                     ? readAloudController.stop()
                     : void readAloudController.start(
                         "read-aloud-preview",
                         gt`This is T3 Code. Your agent’s response is ready to read aloud.`,
                         settings,
-                      )
-                }
+                      );
+                }}
               >
                 {state.id === "read-aloud-preview" && state.status !== "error"
                   ? gt`Stop preview`
@@ -1045,6 +1051,7 @@ export function ReadAloudSettingsSection() {
           />
         </>
       )}
+      <ReadAloudAutoSettings />
     </SettingsSection>
   );
 }

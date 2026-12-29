@@ -14,6 +14,8 @@ On web and desktop, `F6` and `Shift+F6` cycle workspace or Settings areas. Add `
 
 In the command palette on web and desktop, `mod+c` copies the highlighted thread link and closes the palette. If you select any search text, `mod+c` copies just that text and leaves the palette open.
 
+For automatic read-aloud (web/desktop), `Escape` inside the recovery banner stops automatic narration and returns focus to the composer. The hosted-consent dialog starts on **Cancel**; `Escape` cancels it and returns focus to the switch.
+
 Set **Settings → Chat → Send shortcut** for Enter. Shift+Enter inserts a newline. See [queueing and steering](./composer.md#send-while-the-agent-is-working).
 
 ## Hardware keyboards on iPad and Android

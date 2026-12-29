@@ -6,6 +6,7 @@ import type { SpeechReadAloudSettings } from "@t3tools/client-runtime/read-aloud
 import { useSpeechReadAloudSettings } from "../../speech/readAloudSettings.fork";
 import { readAloudButtonAction } from "@t3tools/client-runtime/read-aloud";
 import { readAloudController, warmReadAloud } from "../../speech/readAloud";
+import { emitManualReadAloudAction } from "../../speech/readAloudManualEvents.fork";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
@@ -68,6 +69,9 @@ function EnabledReadAloudButton({
             aria-label={label}
             aria-pressed={reading}
             onClick={async () => {
+              // Manual action clears pending automatic work before it uses the shared player (decision 10).
+              // `id` is the row read-aloud id (scopedThreadKey:messageId), matching the coordinator.
+              emitManualReadAloudAction({ kind: "read", readAloudId: id, stopPlayback: true });
               await readAloudController.toggle(id, text, settings, {
                 windowsDrivePaths,
                 appOrigins: threadLinkOrigins(environmentId),

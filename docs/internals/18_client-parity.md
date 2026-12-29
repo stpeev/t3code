@@ -18,6 +18,12 @@ Leaving a client out needs a reason in the PR's **Surfaces** section, and only t
 - Mobile (may skip web and desktop, never one of the two mobile clients): haptics, widgets, Live Activities, camera, swipe gestures, native navigation.
 - Any client: it does not have the changed feature at all (a fix to a settings page that client never had). Name the feature and entry point it lacks; reviewers check it. A _new_ feature never uses this reason: it is built on every client.
 
+- Policy amendment by dated developer ruling (2026-12-27), adding to the reasons above: streaming
+  automatic read-aloud may ship web/desktop-only (branch `feat/speev/261227-streaming-auto-read-aloud`,
+  spec `docs/specs/2026-12-26-streaming-auto-read-aloud-design.md`). Mobile and Nitro are excluded by
+  product ruling; the recovery banner is browser-bound (autoplay policy). Recorded in the PR
+  **Surfaces** section; revisit when the policy or the feature changes.
+
 A reason excuses only the omission it explains, and only the platform-bound piece: the rest of the feature still ships everywhere it works without that piece.
 
 Keyboard shortcuts are not on this list. A shortcut for a core command (send, new thread, switch threads, stop, model or effort) belongs on both mobile clients too, because iPad with a hardware keyboard is supported. Only shortcuts for desktop-only features stay on web.

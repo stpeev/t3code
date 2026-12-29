@@ -9,6 +9,7 @@ import {
   useSpeechReadAloudSettings,
 } from "../../speech/readAloudSettings.fork";
 import { readAloudController } from "../../speech/readAloud";
+import { emitManualReadAloudAction } from "../../speech/readAloudManualEvents.fork";
 import {
   readAloudAway,
   returnToReadAloud,
@@ -56,9 +57,15 @@ export function ReadAloudBar() {
           <ComposerBanner.Content className="gap-1.5">
             <BarButton
               label={toggle}
-              onClick={() =>
-                paused ? void readAloudController.resume() : readAloudController.pause()
-              }
+              onClick={() => {
+                // Manual pause/resume clears pending automatic work without stopping playback (decision 10).
+                emitManualReadAloudAction({
+                  kind: paused ? "resume" : "pause",
+                  stopPlayback: false,
+                });
+                if (paused) void readAloudController.resume();
+                else readAloudController.pause();
+              }}
             >
               {paused ? (
                 <PlayIcon className="fill-current" />
@@ -111,7 +118,13 @@ export function ReadAloudBar() {
                 </SelectPopup>
               </Select>
             </div>
-            <BarButton label={gt`Stop reading`} onClick={() => readAloudController.stop()}>
+            <BarButton
+              label={gt`Stop reading`}
+              onClick={() => {
+                emitManualReadAloudAction({ kind: "stop", stopPlayback: true });
+                readAloudController.stop();
+              }}
+            >
               <SquareIcon className="fill-current" />
             </BarButton>
           </ComposerBanner.Actions>

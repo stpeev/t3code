@@ -22,6 +22,8 @@
     "./list-format": "./src/listFormat.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./read-aloud-mistral": "./src/readAloudMistral.fork.ts",
+    "./read-aloud-auto": "./src/readAloudAuto.fork.ts",
+    "./read-aloud-auto-streaming": "./src/readAloudAutoStreaming.fork.ts",
     "./mistral-speech-client": "./src/mistralSpeechClient.fork.ts",
     "./welcome-motion": "./src/welcomeMotion.ts",
     "./navigation-entries": "./src/navigationEntries.ts",

@@ -69,8 +69,19 @@ When switching providers or resuming a fork without native history, repeat essen
 
 Expand a step to inspect commands and output or **Open diff**. Under **Settings → Chat → Tool calls in chat** (**Appearance** on mobile), hide successful calls or select **Zen** to hide intermediate messages too. Approvals, questions and errors remain visible.
 
-On web and desktop, **Settings → Chat → Screen reader announcements** reads progress. **Screen reader window title** exposes thread and project names on shared screens.
+On web and desktop, **Settings → Chat → Screen reader announcements** reads progress independently of **Automatic read-aloud** (**Settings → Voice → Read aloud**), which can narrate fresh replies while they stream and makes its own polite start, stop, error and queue announcements. **Screen reader window title** exposes thread and project names on shared screens.
 
 ## Read replies aloud
 
 In **Settings → Voice → Read aloud**, choose a device voice, download a model on the environment or select a paid provider. Cloud voices send reply text through your environment to that provider. Mistral TTS is available on web and desktop only, uses player-side speed control, and accepts base language codes rather than silently substituting a regional accent. It is not offered on mobile. Mistral TTS returns MP3 without word timings, so its highlighting is estimated after the audio duration arrives and seeking is best-effort. Check local model licenses before commercial use. Choose **Read aloud** beside a reply to start or stop, or select text → **Read from here**. For dictation see [Voice input](./voice-input.md).
+
+**Automatic read-aloud** (web and desktop, off by default) reads fresh answers aloud while they
+stream, one stable block at a time. Turn it on in **Settings → Voice → Read aloud → Automatic
+read-aloud**. Hosted providers ask for consent first: unfinished reply text is sent for narration,
+and each restart makes additional requests (one catalog fetch plus roughly one synthesis request
+per 1,000 spoken characters) that may incur costs. Manual **Read**, **Stop**, **Preview** and
+**Pause** always take precedence. If the browser blocks autoplay, the banner above the composer
+offers **Allow audio** (re-synthesizes from where narration stopped) and **Stop**; Escape inside
+the banner stops and returns focus to the composer. During streaming, narration is audio-only:
+word highlighting starts only once the answer completes. Popout timelines, mobile and Nitro are
+not included in this increment.
