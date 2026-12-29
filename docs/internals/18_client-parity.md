@@ -22,7 +22,9 @@ Leaving a client out needs a reason in the PR's **Surfaces** section, and only t
   automatic read-aloud may ship web/desktop-only (branch `feat/speev/261227-streaming-auto-read-aloud`,
   spec `docs/specs/2026-12-26-streaming-auto-read-aloud-design.md`). Mobile and Nitro are excluded by
   product ruling; the recovery banner is browser-bound (autoplay policy). Recorded in the PR
-  **Surfaces** section; revisit when the policy or the feature changes.
+  **Surfaces** section; revisit when the policy or the feature changes. The per-thread override UI
+  (branch `feat/speev/261229-auto-read-aloud-per-thread`, addendum
+  `docs/specs/2026-12-29-auto-read-aloud-per-thread-addendum.md`) follows the same ruling.
 
 A reason excuses only the omission it explains, and only the platform-bound piece: the rest of the feature still ships everywhere it works without that piece.
 

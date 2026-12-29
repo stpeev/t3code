@@ -5,6 +5,7 @@ import {
   autoConsentMatches,
   autoRunStatusFromItemStatus,
   requiresHostedConsent,
+  resolveAutoEnabled,
   type AutoStreamIdentity,
 } from "@t3tools/client-runtime/read-aloud-auto";
 import {
@@ -17,7 +18,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAssistantMessageText, useTimelineVisibleTurnItems } from "../../state/entities";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { primeAudio, readAloudController } from "../../speech/readAloud";
-import { useAutoConsent, useAutoPreference } from "../../speech/readAloudAutoStorage.fork";
+import {
+  useAutoConsent,
+  useAutoPreference,
+  useAutoThreadOverride,
+} from "../../speech/readAloudAutoStorage.fork";
 import { subscribeManualReadAloudActions } from "../../speech/readAloudManualEvents.fork";
 import { useSpeechReadAloudSettings } from "../../speech/readAloudSettings.fork";
 import { useThreadPopoutStore } from "../../threadPopoutStore";
@@ -85,6 +90,8 @@ export function useReadAloudAuto(
   const isPopout = ownerWindow !== window;
 
   const routeKey = threadDetailRef === null ? null : scopedThreadKey(threadDetailRef);
+  const [threadOverride] = useAutoThreadOverride(routeKey);
+  const enabledForThread = resolveAutoEnabled(enabled, threadOverride);
   // Last visible assistant message = the fresh active stream (decision 2). Inline on purpose:
   // the no-manual-memo rule has the React Compiler memoize this file instead.
   let targetMessageId: string | null = null;
@@ -112,7 +119,10 @@ export function useReadAloudAuto(
   const consented =
     !requiresHostedConsent(settings.provider) || autoConsentMatches(storedConsent, consentKey);
   const gateActive =
-    enabled && options.disabled !== true && settings.provider !== "off" && targetMessageId !== null;
+    enabledForThread &&
+    options.disabled !== true &&
+    settings.provider !== "off" &&
+    targetMessageId !== null;
 
   // Subscribe to live text only while the gate is active: flag-off must stay a no-op and must not
   // re-render the timeline on every delta (review integration-major, quiet-atom design). The text

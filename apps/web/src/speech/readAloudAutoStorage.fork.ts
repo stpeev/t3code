@@ -1,5 +1,6 @@
 import {
   READ_ALOUD_AUTO_STORAGE_KEY,
+  READ_ALOUD_AUTO_THREADS_STORAGE_KEY,
   autoConsentKey,
   type AutoConsentKey,
 } from "@t3tools/client-runtime/read-aloud-auto";
@@ -69,4 +70,57 @@ export function useAutoConsent(): string | null {
     () => readAutoConsent(),
     () => null,
   );
+}
+
+const AutoThreadOverrides = Schema.Record(Schema.String, Schema.Boolean);
+type AutoThreadOverrides = typeof AutoThreadOverrides.Type;
+const DEFAULT_THREAD_OVERRIDES: AutoThreadOverrides = {};
+
+/** Per-thread override for one scopedThreadKey; null means "follow the global toggle" (D2). */
+export function readAutoThreadOverride(threadKey: string): boolean | null {
+  return (
+    readLocalStorageValue(
+      READ_ALOUD_AUTO_THREADS_STORAGE_KEY,
+      DEFAULT_THREAD_OVERRIDES,
+      AutoThreadOverrides,
+    )[threadKey] ?? null
+  );
+}
+
+export function writeAutoThreadOverride(threadKey: string, enabled: boolean | null): void {
+  const next = {
+    ...readLocalStorageValue(
+      READ_ALOUD_AUTO_THREADS_STORAGE_KEY,
+      DEFAULT_THREAD_OVERRIDES,
+      AutoThreadOverrides,
+    ),
+  };
+  if (enabled === null) delete next[threadKey];
+  else next[threadKey] = enabled;
+  writeLocalStorageValue(
+    READ_ALOUD_AUTO_THREADS_STORAGE_KEY,
+    next,
+    DEFAULT_THREAD_OVERRIDES,
+    AutoThreadOverrides,
+  );
+}
+
+export function useAutoThreadOverride(
+  threadKey: string | null,
+): readonly [boolean | null, (enabled: boolean | null) => void] {
+  const [overrides, setOverrides] = useLocalStorage(
+    READ_ALOUD_AUTO_THREADS_STORAGE_KEY,
+    DEFAULT_THREAD_OVERRIDES,
+    AutoThreadOverrides,
+  );
+  return [
+    threadKey === null ? null : (overrides[threadKey] ?? null),
+    (enabled) => {
+      if (threadKey === null) return;
+      const next = { ...overrides };
+      if (enabled === null) delete next[threadKey];
+      else next[threadKey] = enabled;
+      setOverrides(next);
+    },
+  ];
 }

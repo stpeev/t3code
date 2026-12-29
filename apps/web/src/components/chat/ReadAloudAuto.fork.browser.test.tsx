@@ -6,7 +6,11 @@ import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
-import { writeAutoConsent, writeAutoPreference } from "../../speech/readAloudAutoStorage.fork";
+import {
+  writeAutoConsent,
+  writeAutoPreference,
+  writeAutoThreadOverride,
+} from "../../speech/readAloudAutoStorage.fork";
 import { emitManualReadAloudAction } from "../../speech/readAloudManualEvents.fork";
 import { ReadAloudAutoConsentDialog } from "../settings/ReadAloudAutoConsentDialog.fork";
 import { ReadAloudAutoBar } from "./ReadAloudAutoBar.fork";
@@ -299,6 +303,46 @@ describe("automatic read-aloud coordinator (browser wiring)", () => {
     // its negative tuck margin and got clipped by the composer surface.
     expect(screen.container.querySelector('[role="status"]')).toBeNull();
     expect(document.body.querySelector('[role="status"]')).not.toBeNull();
+  });
+
+  it("per-thread override off mutes the thread while the global toggle is on", async () => {
+    resetState();
+    enableAuto(true);
+    writeAutoThreadOverride("env-1:thread-1", false);
+    entitiesState.items = assistantItems("running");
+    entitiesState.text = "";
+    await using screen = await render(<Harness />);
+    await setStream(screen, TEXT_A);
+    expect(controllerState.starts).toHaveLength(0);
+  });
+
+  it("per-thread override on narrates while the global toggle is off", async () => {
+    resetState();
+    writeAutoConsent({ provider: "mistral", environmentId: "env-1", mode: "auto" });
+    writeAutoThreadOverride("env-1:thread-1", true);
+    entitiesState.items = assistantItems("running");
+    entitiesState.text = "";
+    await using screen = await render(<Harness />);
+    await setStream(screen, TEXT_A);
+    expect(controllerState.starts.length).toBeGreaterThan(0);
+    expect(controllerState.starts[0]!.from).toBe(0);
+  });
+
+  it("clearing the override falls back to the global toggle without narrating backlog", async () => {
+    resetState();
+    enableAuto(true);
+    writeAutoThreadOverride("env-1:thread-1", false);
+    entitiesState.items = assistantItems("running");
+    entitiesState.text = "";
+    await using screen = await render(<Harness />);
+    await setStream(screen, TEXT_A);
+    expect(controllerState.starts).toHaveLength(0);
+    await act(async () => {
+      writeAutoThreadOverride("env-1:thread-1", null);
+    });
+    await setStream(screen, TEXT_B);
+    expect(controllerState.starts).toHaveLength(1);
+    expect(controllerState.starts[0]!.from).toBe(finishedLength(TEXT_A));
   });
 
   it("consent dialog: cost copy and both actions", async () => {

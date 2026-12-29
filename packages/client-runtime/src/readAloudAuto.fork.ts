@@ -12,6 +12,9 @@ import type { SpeechReadAloudSettings } from "./readAloudMistral.fork.ts";
  */
 export const READ_ALOUD_AUTO_STORAGE_KEY = "t3code:read-aloud-auto:v1";
 
+/** Per-thread overrides record: scopedThreadKey -> boolean. No entry = fall back to global (D2). */
+export const READ_ALOUD_AUTO_THREADS_STORAGE_KEY = `${READ_ALOUD_AUTO_STORAGE_KEY}:threads`;
+
 const READ_ALOUD_AUTO_CONSENT_MODE = "auto" as const;
 
 /**
@@ -38,6 +41,11 @@ export function autoConsentMatches(
   key: AutoConsentKey,
 ): boolean {
   return stored === autoConsentKey(key);
+}
+
+/** Effective state for a thread: a per-thread override wins in both directions, else global (D2). */
+export function resolveAutoEnabled(globalEnabled: boolean, override: boolean | null): boolean {
+  return override ?? globalEnabled;
 }
 
 /** What a run status means for automatic narration (decision 3). */

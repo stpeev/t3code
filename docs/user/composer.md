@@ -84,4 +84,6 @@ per 1,000 spoken characters) that may incur costs. Manual **Read**, **Stop**, **
 offers **Allow audio** (re-synthesizes from where narration stopped) and **Stop**; Escape inside
 the banner stops and returns focus to the composer. During streaming, narration is audio-only:
 word highlighting starts only once the answer completes. Popout timelines, mobile and Nitro are
-not included in this increment.
+not included in this increment. To override the global toggle for one thread, open the thread's
+action menu (click the thread title) and choose **Automatic read-aloud** → **On for this thread**,
+**Off for this thread**, or **Use global setting**.

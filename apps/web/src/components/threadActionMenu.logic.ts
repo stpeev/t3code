@@ -5,6 +5,10 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { mSource, msg } from "gt-react";
 
 import { pipelineMenuItems, type ThreadPipelineMenuState } from "./threadPipelineActions.fork";
+import {
+  readAloudAutoMenuItems,
+  type ThreadReadAloudAutoMenuState,
+} from "./threadReadAloudAutoActions.fork";
 import type { MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
@@ -39,6 +43,8 @@ export type ThreadActionMenuId =
   | "pipeline-start"
   | `pipeline-start:${string}`
   | "pipeline-leave"
+  | "read-aloud-auto"
+  | `read-aloud-auto:${string}`
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -160,6 +166,7 @@ export interface ThreadActionMenuState {
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
   /** Absent until the thread's server reports its pipelines. */
   readonly pipeline?: ThreadPipelineMenuState | undefined;
+  readonly readAloudAuto?: ThreadReadAloudAutoMenuState | undefined;
 }
 
 /**
@@ -490,6 +497,7 @@ export function buildSidebarThreadMenuItems(
     status,
     [
       ...pipelineMenuItems(state.pipeline, resolve),
+      ...readAloudAutoMenuItems(state.readAloudAuto, resolve),
       {
         id: "rename",
         label: resolve(msg("Rename…")),
@@ -628,6 +636,7 @@ export function buildThreadActionMenuItems(
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),
     ...pipelineMenuItems(state.pipeline, resolve),
+    ...readAloudAutoMenuItems(state.readAloudAuto, resolve),
     {
       id: "rename",
       label: resolve(msg("Rename thread")),

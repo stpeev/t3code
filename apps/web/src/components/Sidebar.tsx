@@ -215,6 +215,10 @@ import {
   readThreadPipelineMenuState,
   runThreadPipelineMenuAction,
 } from "./threadPipelineActions.fork";
+import {
+  readThreadReadAloudAutoMenuState,
+  runReadAloudAutoMenuAction,
+} from "./threadReadAloudAutoActions.fork";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { popOutThread } from "../threadPopoutActions";
 import {
@@ -1099,6 +1103,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
+  const readAloudLegacySettings = useClientSettings((s) => s.readAloud);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
   const threadPopoutWindowsEnabled = useClientSettings((s) => s.threadPopoutWindowsEnabled);
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
@@ -3662,6 +3667,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           (thread.lastVisitedAt === undefined || canOperate);
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
+        const readAloudAutoState = readThreadReadAloudAutoMenuState(
+          threadRef,
+          readAloudLegacySettings,
+        );
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildSidebarThreadMenuItems(
@@ -3704,6 +3713,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 snoozePresets,
                 confirmsDelete: confirmThreadDelete,
                 pipeline: readThreadPipelineMenuState(thread),
+                readAloudAuto: readAloudAutoState,
               },
               messages,
             ),
@@ -3733,6 +3743,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           )
         )
           return;
+        if (clicked.value?.startsWith("read-aloud-auto")) {
+          await runReadAloudAutoMenuAction(
+            clicked.value,
+            threadRef,
+            readAloudAutoState,
+            (message) => api.dialogs.confirm(message),
+            messages,
+          );
+          return;
+        }
         if (clicked.value?.startsWith("snooze:")) {
           const preset =
             clicked.value === "snooze:custom"

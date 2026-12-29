@@ -36,6 +36,10 @@ import {
   readThreadPipelineMenuState,
   runThreadPipelineMenuAction,
 } from "../components/threadPipelineActions.fork";
+import {
+  readThreadReadAloudAutoMenuState,
+  runReadAloudAutoMenuAction,
+} from "../components/threadReadAloudAutoActions.fork";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { popOutThread } from "../threadPopoutActions";
@@ -136,6 +140,7 @@ export function useThreadActionMenu(input: {
     reportFailure: false,
   });
   const handleNewThread = useNewThreadHandler();
+  const readAloudLegacySettings = useClientSettings((s) => s.readAloud);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
@@ -183,6 +188,7 @@ export function useThreadActionMenu(input: {
       (thread.lastVisitedAt === undefined || canOperate);
     // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
     const wasPoppedOut = isThreadPoppedOut(threadRef);
+    const readAloudAuto = readThreadReadAloudAutoMenuState(threadRef, readAloudLegacySettings);
     const items = buildThreadActionMenuItems(
       {
         canOperate,
@@ -206,6 +212,7 @@ export function useThreadActionMenu(input: {
         supports,
         snoozePresets,
         pipeline: readThreadPipelineMenuState(thread),
+        readAloudAuto,
         canShareWithGuest,
         canMoveWorkspace: canMoveThreadWorkspace(thread),
         canContinueElsewhere:
@@ -479,6 +486,17 @@ export function useThreadActionMenu(input: {
           }
           return;
         }
+        case "read-aloud-auto:on":
+        case "read-aloud-auto:off":
+        case "read-aloud-auto:global":
+          await runReadAloudAutoMenuAction(
+            action,
+            threadRef,
+            readAloudAuto,
+            (message) => api.dialogs.confirm(message),
+            m,
+          );
+          return;
         default:
           return;
       }

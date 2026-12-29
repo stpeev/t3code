@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   READ_ALOUD_AUTO_STORAGE_KEY,
+  READ_ALOUD_AUTO_THREADS_STORAGE_KEY,
+  resolveAutoEnabled,
   AutoReadAloudQueue,
   SeenAutoIdentities,
   autoConsentKey,
@@ -137,5 +139,19 @@ describe("autoRunStatusFromItemStatus (decision 3, code review major 4)", () => 
     expect(autoRunStatusFromItemStatus("idle")).toBe("queued");
     expect(autoRunStatusFromItemStatus("pending")).toBe("queued");
     expect(autoRunStatusFromItemStatus("waiting")).toBe("queued");
+  });
+});
+
+describe("resolveAutoEnabled (per-thread override, addendum D2)", () => {
+  it("derives the overrides key from the global key", () => {
+    expect(READ_ALOUD_AUTO_THREADS_STORAGE_KEY).toBe("t3code:read-aloud-auto:v1:threads");
+  });
+  it("falls back to the global toggle when no override exists", () => {
+    expect(resolveAutoEnabled(true, null)).toBe(true);
+    expect(resolveAutoEnabled(false, null)).toBe(false);
+  });
+  it("lets a thread override win in both directions", () => {
+    expect(resolveAutoEnabled(false, true)).toBe(true);
+    expect(resolveAutoEnabled(true, false)).toBe(false);
   });
 });
