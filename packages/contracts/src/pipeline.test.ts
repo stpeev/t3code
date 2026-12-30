@@ -2,7 +2,15 @@ import { describe, expect, it } from "vite-plus/test";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import { PipelineStage, PipelineStageId } from "./pipeline.ts";
+import {
+  PipelineRunState,
+  PipelinesResumeRunInput,
+  PipelinesSnapshot,
+  PipelinesStopRunInput,
+  PipelineStage,
+  PipelineStageId,
+} from "./pipeline.ts";
+
 import {
   pipelineVerdictOf,
   renderPipelineContinuationPrompt,
@@ -10,6 +18,7 @@ import {
   renderPipelineVerifyPrompt,
 } from "./pipeline.ts";
 
+const decodeSnapshot = Schema.decodeUnknownResult(PipelinesSnapshot);
 describe("renderPipelineStagePrompt", () => {
   const suffixes = {
     stageSuffix:
@@ -228,5 +237,138 @@ describe("PipelineStage execution field", () => {
         }),
       ),
     ).toBe(true);
+  });
+});
+
+describe("loop run record", () => {
+  const run = {
+    runId: "run-1",
+    commandId: "cmd-1",
+    pipelineId: "standard",
+    projectId: "project-1",
+    input: "Fix the login bug",
+    ownerThreadId: "thread-owner",
+    ownerThreadTitle: "Owner thread",
+    ownerModelSelection: { instanceId: "claude", model: "claude-sonnet-4-6" },
+    ownerRuntimeMode: "full-access",
+    ownerInteractionMode: "default",
+    workspace: { type: "root" },
+    cycle: 2,
+    maxCycles: 100,
+    status: "verifying",
+    detail: null,
+    workerThreadId: "thread-worker",
+    verifierThreadId: "thread-verifier",
+    verifierReminded: false,
+    waiting: { kind: "approval", detail: "Design gate", ownerNotified: true },
+    holdUntil: null,
+    pendingFindings: "add tests",
+    progressNote: null,
+    consecutiveFailures: 0,
+    consecutiveRejections: 1,
+    consecutiveDone: 0,
+    totals: { verified: 1, rejected: 1, failed: 0 },
+    history: [
+      {
+        cycle: 1,
+        outcome: "rejected",
+        detail: "empty input unhandled",
+        workerThreadId: "thread-worker-0",
+        verifierThreadId: "thread-verifier-0",
+        at: "2026-12-28T00:00:00.000Z",
+      },
+    ],
+    updatedAt: "2026-12-28T00:00:00.000Z",
+  };
+
+  const decodeRun = Schema.decodeUnknownResult(PipelineRunState);
+
+  it("decodes a record without an owner thread title (pre-field records)", () => {
+    const { ownerThreadTitle: _ownerThreadTitle, ...withoutTitle } = run;
+    expect(Result.isSuccess(decodeRun(withoutTitle))).toBe(true);
+  });
+
+  it("decodes a full run record", () => {
+    const result = decodeRun(run);
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isSuccess(result)) {
+      expect(result.success.status).toBe("verifying");
+      expect(result.success.waiting?.kind).toBe("approval");
+      expect(result.success.history[0]?.outcome).toBe("rejected");
+      expect(result.success.workspace.type).toBe("root");
+    }
+  });
+
+  it("decodes a run with null threads and no waiting state", () => {
+    const result = decodeRun({
+      ...run,
+      workspace: { type: "worktree", path: null },
+      workerThreadId: null,
+      verifierThreadId: null,
+      waiting: null,
+      history: [],
+    });
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isSuccess(result)) {
+      expect(result.success.workerThreadId).toBeNull();
+      expect(result.success.workspace.type).toBe("worktree");
+    }
+  });
+
+  it("rejects an unknown status and an unknown cycle outcome", () => {
+    expect(Result.isFailure(decodeRun({ ...run, status: "paused" }))).toBe(true);
+    expect(
+      Result.isFailure(
+        decodeRun({
+          ...run,
+          history: [
+            {
+              cycle: 1,
+              outcome: "done",
+              workerThreadId: "thread-w",
+              verifierThreadId: null,
+              at: run.updatedAt,
+            },
+          ],
+        }),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("loop run snapshot compatibility", () => {
+  it("defaults runs to empty for snapshots from servers without loop runs", () => {
+    const input: unknown = {
+      configPath: "/x/pipelines.yaml",
+      pipelines: [],
+      issues: [],
+      threads: [],
+    };
+    const result = decodeSnapshot(input);
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isSuccess(result)) {
+      expect(result.success.runs).toEqual([]);
+    }
+  });
+});
+
+describe("loop run action inputs", () => {
+  const decodeStop = Schema.decodeUnknownResult(PipelinesStopRunInput);
+  const decodeResume = Schema.decodeUnknownResult(PipelinesResumeRunInput);
+
+  it("decodes a stop input with and without a reason", () => {
+    expect(Result.isSuccess(decodeStop({ runId: "run-1" }))).toBe(true);
+    expect(Result.isSuccess(decodeStop({ runId: "run-1", reason: "enough" }))).toBe(true);
+  });
+
+  it("refuses a stop input without a usable run id", () => {
+    expect(Result.isFailure(decodeStop({}))).toBe(true);
+    expect(Result.isFailure(decodeStop({ runId: "" }))).toBe(true);
+    expect(Result.isFailure(decodeStop({ runId: "run-1", reason: 42 }))).toBe(true);
+  });
+
+  it("decodes a resume input and refuses a missing run id", () => {
+    expect(Result.isSuccess(decodeResume({ runId: "run-1" }))).toBe(true);
+    expect(Result.isFailure(decodeResume({}))).toBe(true);
   });
 });

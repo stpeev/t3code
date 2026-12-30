@@ -7,14 +7,20 @@ import {
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2ThreadShell,
+  ThreadGroup,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
+  PIPELINE_RUNS_FILE_NAME,
   PipelineError,
   type PipelineAutomation,
   type PipelineDefinition,
   type PipelineId,
+  PipelineRunId,
+  type PipelineRunCycle,
+  PipelineRunState,
   type PipelinesLeaveInput,
   type PipelinesRecordStageInput,
   type PipelinesSetAutomationInput,
@@ -35,8 +41,10 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -48,13 +56,73 @@ import * as ServerConfig from "../config.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as PipelineDefinitions from "./PipelineDefinitions.fork.ts";
 import * as PipelineReportsExclude from "./pipelineReportsExclude.fork.ts";
+import {
+  LOOP_SUFFIX_DEFAULT,
+  LOOP_VERIFY_PROMPT_DEFAULT,
+  MAX_CYCLE_DETAIL_CHARS,
+  MAX_HISTORY_CYCLES,
+  PROGRESS_FILE_NAME,
+  RUN_PROGRESS_COPY_FILE,
+  RUN_VERIFICATION_FILE,
+  RUN_VERIFICATION_LOG_FILE,
+  LIMIT_CUT_OFF_NOTE,
+  VERIFY_REMINDER,
+  appendVerificationSection,
+  buildWorkerAppendix,
+  cutChars,
+  lastVerificationBody,
+  renderLoopVerifyPrompt,
+  runCommandId,
+  runRetryCommandId,
+  runDirRelative,
+  runGroup,
+  verificationLogLine,
+  verificationSection,
+  verifierThreadTitle,
+  wakeApprovalGate,
+  wakeCycleRecorded,
+  wakeRejections,
+  wakeRunEnded,
+  wakeWorkerWaiting,
+  workerThreadTitle,
+  MAX_STAGE_REPORT_WAKE_CHARS,
+} from "./pipelineRunPrompts.fork.ts";
 
 export const PIPELINE_THREADS_FILE_NAME = "pipeline-threads.json";
+
+/** What startRun takes; the caller's thread becomes the run's owner. */
+export interface PipelineStartRunInput {
+  readonly commandId: CommandId;
+  readonly pipelineId: PipelineId;
+  readonly input: string;
+  readonly maxCycles: number;
+  readonly ownerThreadId: ThreadId;
+  readonly worker?:
+    | {
+        readonly title?: string | undefined;
+        readonly branch?: string | undefined;
+        readonly baseRef?: string | undefined;
+      }
+    | undefined;
+  readonly verifierModel?: string | undefined;
+}
+
+/** A run action's target. `requestedBy` null means a trusted operate-scope caller (RPC). */
+export interface PipelineRunTargetInput {
+  readonly runId: PipelineRunId;
+  readonly requestedBy: ThreadId | null;
+}
+
+/** A run action that carries a reason. */
+export interface PipelineRunReasonInput extends PipelineRunTargetInput {
+  readonly reason: string;
+}
 
 export class PipelineService extends Context.Service<
   PipelineService,
@@ -73,13 +141,50 @@ export class PipelineService extends Context.Service<
     readonly setAutomation: (
       input: PipelinesSetAutomationInput,
     ) => Effect.Effect<ThreadPipelineState, PipelineError>;
+    /** Creates a loop run; the caller's thread becomes its owner. */
+    readonly startRun: (
+      input: PipelineStartRunInput,
+    ) => Effect.Effect<PipelineRunState, PipelineError>;
+    /** Interrupts the active turn and ends the run stopped. */
+    readonly stopRun: (
+      input: PipelineRunTargetInput & { readonly reason?: string | undefined },
+    ) => Effect.Effect<PipelineRunState, PipelineError>;
+    /** Continues a run paused after five rejections. */
+    readonly resumeRun: (
+      input: PipelineRunTargetInput,
+    ) => Effect.Effect<PipelineRunState, PipelineError>;
+    /** Starts the worker's next stage when the run waits at an approval gate. */
+    readonly approveRunStage: (
+      input: PipelineRunTargetInput,
+    ) => Effect.Effect<PipelineRunState, PipelineError>;
+    /** Rejects the waiting cycle with a reason and advances the run. */
+    readonly endRunCycle: (
+      input: PipelineRunReasonInput,
+    ) => Effect.Effect<PipelineRunState, PipelineError>;
+    /** Hands the waiting detail to the human. */
+    readonly escalateRun: (
+      input: PipelineRunReasonInput,
+    ) => Effect.Effect<PipelineRunState, PipelineError>;
   }
 >()("t3/pipelines/PipelineService.fork/PipelineService") {}
 
 /** The thread fields a pipeline decision reads, picked from the full shell the orchestrator owns. */
 export type PipelineThreadShell = Pick<
   OrchestrationV2ThreadShell,
-  "title" | "projectId" | "activeRunId" | "pendingRuntimeRequest" | "deletedAt" | "modelSelection"
+  | "title"
+  | "projectId"
+  | "activeRunId"
+  | "pendingRuntimeRequest"
+  | "deletedAt"
+  | "modelSelection"
+  | "worktreePath"
+  | "status"
+  | "lastErrorClass"
+  | "usageLimitResetAt"
+  | "limitRecovery"
+  | "runtimeMode"
+  | "interactionMode"
+  | "settledAt"
 >;
 
 export class PipelineThreadAccess extends Context.Service<
@@ -96,6 +201,21 @@ export class PipelineThreadAccess extends Context.Service<
       input: ThreadManagementService.ThreadManagementSendInput,
     ) => Effect.Effect<
       void,
+      ThreadManagementService.ThreadManagementError | Orchestrator.OrchestratorV2Error
+    >;
+    /** Settles a finished run thread; the command id makes a repeat a no-op. */
+    readonly closeThread: (input: {
+      readonly threadId: ThreadId;
+      readonly commandId: CommandId;
+    }) => Effect.Effect<
+      void,
+      | Orchestrator.OrchestratorV2Error
+      | ThreadManagementService.ThreadManagementProviderInstanceDisabledError
+    >;
+    readonly interruptThread: (
+      input: ThreadManagementService.ThreadManagementInterruptInput,
+    ) => Effect.Effect<
+      ThreadManagementService.ThreadManagementInterruptResult,
       ThreadManagementService.ThreadManagementError | Orchestrator.OrchestratorV2Error
     >;
   }
@@ -137,13 +257,59 @@ export class PipelineChildLaunch extends Context.Service<
   }
 >()("t3/pipelines/PipelineService.fork/PipelineChildLaunch") {}
 
+/** Launches a run's worker or verifier thread. Wraps ThreadLaunchService. */
+export class PipelineRunLaunch extends Context.Service<
+  PipelineRunLaunch,
+  {
+    readonly launchThread: (input: {
+      readonly commandId: CommandId;
+      readonly projectId: ProjectId;
+      readonly title: string;
+      readonly group: ThreadGroup;
+      readonly workspaceStrategy: ThreadLaunchService.ThreadLaunchWorkspaceStrategy;
+      readonly initialText?: string;
+      readonly modelSelection: ModelSelection;
+      readonly runtimeMode: RuntimeMode;
+      readonly interactionMode: ProviderInteractionMode;
+    }) => Effect.Effect<
+      { readonly threadId: ThreadId; readonly worktreePath: string | null },
+      PipelineError
+    >;
+  }
+>()("t3/pipelines/PipelineService.fork/PipelineRunLaunch") {}
+
+/** Files a run reads and writes outside the state dir: progress files and the run directory. */
+export class PipelineRunFiles extends Context.Service<
+  PipelineRunFiles,
+  {
+    /** The project root the run directory lives under; null when the project is gone. */
+    readonly projectRoot: (projectId: ProjectId) => Effect.Effect<string | null, PipelineError>;
+    readonly pathExists: (absolutePath: string) => Effect.Effect<boolean, PipelineError>;
+    /** Null when the file does not exist. */
+    readonly readTextFile: (absolutePath: string) => Effect.Effect<string | null, PipelineError>;
+    readonly writeTextFile: (
+      absolutePath: string,
+      contents: string,
+    ) => Effect.Effect<void, PipelineError>;
+    readonly appendTextFile: (
+      absolutePath: string,
+      contents: string,
+    ) => Effect.Effect<void, PipelineError>;
+  }
+>()("t3/pipelines/PipelineService.fork/PipelineRunFiles") {}
+
 const ThreadsFileJson = fromJsonStringPretty(
   Schema.Struct({ threads: Schema.Array(ThreadPipelineState) }),
 );
 const decodeThreadsFile = Schema.decodeEffect(ThreadsFileJson);
 const encodeThreadsFile = Schema.encodeEffect(ThreadsFileJson);
 
+const RunsFileJson = fromJsonStringPretty(Schema.Struct({ runs: Schema.Array(PipelineRunState) }));
+const decodeRunsFile = Schema.decodeEffect(RunsFileJson);
+const encodeRunsFile = Schema.encodeEffect(RunsFileJson);
+
 type ThreadStates = ReadonlyMap<ThreadId, ThreadPipelineState>;
+type RunStates = ReadonlyMap<PipelineRunId, PipelineRunState>;
 
 const failure = (message: string, cause?: unknown) =>
   new PipelineError({ message, ...(cause === undefined ? {} : { cause }) });
@@ -202,6 +368,72 @@ const make = Effect.gen(function* () {
   );
   const statesRef = yield* SubscriptionRef.make(yield* loadStates);
   const lock = yield* Semaphore.make(1);
+
+  const runsStatePath = path.join(stateDir, PIPELINE_RUNS_FILE_NAME);
+  // Ended runs stay readable for 7 days; the next server start purges older ones.
+  const RUN_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+  const terminalRunStatuses: ReadonlySet<string> = new Set(["done", "failed", "stopped"]);
+  // A file this build can't decode is set aside rather than overwritten, so nothing is lost.
+  const setAsideUnreadableRuns = Effect.fn("PipelineService.setAsideUnreadableRuns")(function* (
+    error: Schema.SchemaError,
+  ) {
+    const asidePath = `${runsStatePath}.corrupt-${DateTime.toEpochMillis(yield* DateTime.now)}`;
+    yield* Effect.logWarning("setting aside an unreadable pipeline runs file", {
+      path: runsStatePath,
+      asidePath,
+      error: error.message,
+    });
+    yield* fs.rename(runsStatePath, asidePath).pipe(Effect.ignore({ log: true }));
+    return new Map<PipelineRunId, PipelineRunState>();
+  });
+  const filterExpiredRuns = (runs: RunStates, nowMs: number): RunStates => {
+    const kept = [...runs.values()].filter((run) => {
+      if (!terminalRunStatuses.has(run.status)) return true;
+      const updated = DateTime.make(run.updatedAt);
+      // An undatable record is kept rather than dropped.
+      if (Option.isNone(updated)) return true;
+      return nowMs - DateTime.toEpochMillis(updated.value) < RUN_RETENTION_MS;
+    });
+    return new Map(kept.map((run) => [run.runId, run])) as RunStates;
+  };
+  const purgeEndedRuns = Effect.fn("PipelineService.purgeEndedRuns")(function* (runs: RunStates) {
+    const kept = filterExpiredRuns(runs, DateTime.toEpochMillis(yield* DateTime.now));
+    if (kept.size < runs.size) {
+      yield* Effect.logInfo("purged ended pipeline runs past the retention window", {
+        purged: runs.size - kept.size,
+      });
+    }
+    return kept;
+  });
+  /** Also purges while the server stays up, so snapshots do not grow without bound. */
+  const purgeExpiredRunsNow = Effect.fn("PipelineService.purgeExpiredRunsNow")(function* () {
+    const runs = yield* SubscriptionRef.get(runsRef);
+    const kept = filterExpiredRuns(runs, DateTime.toEpochMillis(yield* DateTime.now));
+    if (kept.size < runs.size) {
+      yield* Effect.logInfo("purged ended pipeline runs past the retention window", {
+        purged: runs.size - kept.size,
+      });
+      yield* persistRuns(kept);
+    }
+  }, lock.withPermits(1));
+  const loadRuns = fs.readFileString(runsStatePath).pipe(
+    Effect.flatMap(decodeRunsFile),
+    Effect.map(({ runs }): RunStates => new Map(runs.map((run) => [run.runId, run]))),
+    Effect.catchTags({
+      PlatformError: (error) =>
+        (error.reason._tag === "NotFound"
+          ? Effect.void
+          : Effect.logWarning("could not read the pipeline runs file", {
+              path: runsStatePath,
+              error: error.message,
+            })
+        ).pipe(Effect.as<RunStates>(new Map())),
+      SchemaError: setAsideUnreadableRuns,
+    }),
+    Effect.flatMap(purgeEndedRuns),
+  );
+  const runsRef = yield* SubscriptionRef.make(yield* loadRuns);
+
   const childLaunch = yield* PipelineChildLaunch;
 
   /** Maps childThreadId → parentThreadId for routing child events to the parent's evaluate. */
@@ -327,6 +559,7 @@ const make = Effect.gen(function* () {
     readonly instanceId: ProviderInstanceId;
     readonly modelSelection?: PipelinesStartStageInput["modelSelection"];
     readonly automation?: PipelineAutomation;
+    readonly promptAppendix?: string;
   }) {
     const previous = (yield* SubscriptionRef.get(statesRef)).get(input.threadId);
     const { pipelines, stageSuffix, autoStageSuffix } = yield* definitions.current;
@@ -347,13 +580,14 @@ const make = Effect.gen(function* () {
         stage: input.stage,
         instanceId: input.instanceId,
       }));
-    const renderedPrompt = renderPipelineStagePrompt(
-      input.stage.prompt,
-      input.input,
-      input.stage.id,
-      effectiveAutomation === "auto",
-      { stageSuffix, autoStageSuffix },
-    );
+    const renderedPrompt =
+      renderPipelineStagePrompt(
+        input.stage.prompt,
+        input.input,
+        input.stage.id,
+        effectiveAutomation === "auto",
+        { stageSuffix, autoStageSuffix },
+      ) + (input.promptAppendix ?? "");
 
     if (input.stage.execution === "sub-agent") {
       const thread = yield* threadManagement
@@ -394,13 +628,7 @@ const make = Effect.gen(function* () {
         commandId: input.commandId,
         threadId: input.threadId,
         messageId: MessageId.make(`pipeline-message:${input.commandId}`),
-        text: renderPipelineStagePrompt(
-          input.stage.prompt,
-          input.input,
-          input.stage.id,
-          effectiveAutomation === "auto",
-          { stageSuffix, autoStageSuffix },
-        ),
+        text: renderedPrompt,
         attachments: [],
         ...(modelSelection === undefined ? {} : { modelSelection }),
         mode: "queue",
@@ -462,6 +690,7 @@ const make = Effect.gen(function* () {
       creationSource: input.creationSource,
       ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
       ...(input.automation === undefined ? {} : { automation: input.automation }),
+      ...(input.promptAppendix === undefined ? {} : { promptAppendix: input.promptAppendix }),
     });
   }, lock.withPermits(1));
 
@@ -486,6 +715,1106 @@ const make = Effect.gen(function* () {
     const states = new Map(yield* SubscriptionRef.get(statesRef));
     if (states.delete(input.threadId)) yield* persist(states);
   }, lock.withPermits(1));
+
+  const runLaunch = yield* PipelineRunLaunch;
+  const runFiles = yield* PipelineRunFiles;
+
+  const persistRuns = (runs: RunStates) =>
+    encodeRunsFile({ runs: [...runs.values()] }).pipe(
+      Effect.flatMap((contents) =>
+        writeFileStringAtomically({ filePath: runsStatePath, contents }),
+      ),
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+      Effect.mapError((cause) => failure(`Could not save ${PIPELINE_RUNS_FILE_NAME}.`, cause)),
+      Effect.andThen(SubscriptionRef.set(runsRef, runs)),
+    );
+
+  const getRun = (runId: PipelineRunId) =>
+    Effect.map(SubscriptionRef.get(runsRef), (runs) => runs.get(runId));
+
+  /** Persists a run record stamped with the current time, under the service lock. */
+  const saveRunUnlocked = Effect.fn("PipelineService.saveRunUnlocked")(function* (
+    run: PipelineRunState,
+  ) {
+    const runs = yield* SubscriptionRef.get(runsRef);
+    const stored = runs.get(run.runId);
+    // A terminal record is sticky: a reconcile pass that read the run before a stop
+    // must not resurrect it.
+    if (
+      stored !== undefined &&
+      terminalRunStatuses.has(stored.status) &&
+      !terminalRunStatuses.has(run.status)
+    ) {
+      return stored;
+    }
+    const next: PipelineRunState = { ...run, updatedAt: DateTime.formatIso(yield* DateTime.now) };
+    yield* persistRuns(new Map(runs).set(next.runId, next));
+    return next;
+  });
+
+  const saveRun = Effect.fn("PipelineService.saveRun")(function* (run: PipelineRunState) {
+    return yield* saveRunUnlocked(run);
+  }, lock.withPermits(1));
+
+  const liveRuns = Effect.map(SubscriptionRef.get(runsRef), (runs) =>
+    [...runs.values()].filter((run) => !terminalRunStatuses.has(run.status)),
+  );
+
+  const getShell = (threadId: ThreadId) =>
+    threadManagement
+      .getThreadShell(threadId)
+      .pipe(Effect.mapError((cause) => failure("Could not read the thread.", cause)));
+
+  /** Last finished assistant reply per verifier thread; rebuilt from stored events on start. */
+  const verifierLastText = yield* Ref.make(new Map<ThreadId, string>());
+
+  /** Reconciles of one run never overlap; different runs reconcile concurrently. */
+  const runSemaphores = yield* Ref.make(new Map<PipelineRunId, Semaphore.Semaphore>());
+
+  /** Settles a thread unless it is gone or already settled; failures are logged, not raised. */
+  const settleThread = Effect.fn("PipelineService.settleThread")(function* (
+    runId: PipelineRunId,
+    threadId: ThreadId,
+  ) {
+    const shell = yield* getShell(threadId).pipe(Effect.orElseSucceed(() => null));
+    if (shell === null || shell.deletedAt !== null || shell.settledAt !== null) return;
+    yield* threadManagement
+      .closeThread({
+        threadId,
+        commandId: CommandId.make(`pipeline-run:${runId}:settle:${threadId}`),
+      })
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("could not settle a run thread", { runId, threadId, cause }),
+        ),
+      );
+  });
+
+  /**
+   * Settles the previous cycle's threads once the next cycle's worker exists.
+   * Settling waits for that launch: a worktree whose threads are all settled is
+   * removable, and the run's starting worktree must survive while the run lives.
+   */
+  const settleFinishedCycle = Effect.fn("PipelineService.settleFinishedCycle")(function* (
+    run: PipelineRunState,
+  ) {
+    if (run.workerThreadId === null) return;
+    const previous = run.history[run.history.length - 1];
+    if (previous === undefined) return;
+    for (const threadId of [previous.workerThreadId, previous.verifierThreadId]) {
+      if (threadId === null || threadId === run.workerThreadId) continue;
+      yield* settleThread(run.runId, threadId);
+    }
+    if (previous.workerThreadId !== null && previous.workerThreadId !== run.workerThreadId) {
+      yield* leave({ threadId: previous.workerThreadId });
+    }
+  });
+
+  /** Settles the threads a finished run still names and drops the worker's pipeline state. */
+  const settleRunThreads = Effect.fn("PipelineService.settleRunThreads")(function* (
+    run: PipelineRunState,
+  ) {
+    for (const threadId of [run.workerThreadId, run.verifierThreadId]) {
+      if (threadId === null) continue;
+      yield* settleThread(run.runId, threadId);
+    }
+    if (run.workerThreadId !== null) yield* leave({ threadId: run.workerThreadId });
+  });
+
+  /** Uniform refusal for a missing run or one owned by another thread. */
+  const ownedRun = Effect.fn("PipelineService.ownedRun")(function* (input: PipelineRunTargetInput) {
+    const run = yield* getRun(input.runId);
+    if (
+      run === undefined ||
+      (input.requestedBy !== null && run.ownerThreadId !== input.requestedBy)
+    ) {
+      return yield* failure("Run not found or not owned by this thread.");
+    }
+    return run;
+  });
+
+  /** Deterministic per event: a replayed wake-up dedupes, a changed detail is a new event. */
+  const wakeCommandId = (run: PipelineRunState, kind: string, detail: string): CommandId => {
+    let hash = 0;
+    for (let index = 0; index < detail.length; index += 1) {
+      hash = (hash * 31 + detail.charCodeAt(index)) | 0;
+    }
+    return CommandId.make(`pipeline-run:${run.runId}:wake:${kind}:${run.cycle}:${hash}`);
+  };
+
+  /** Sends one wake-up to the owner thread. False when the owner is gone or the send failed. */
+  const notifyOwner = Effect.fn("PipelineService.notifyOwner")(function* (
+    run: PipelineRunState,
+    kind: "worker" | "approval" | "rejections" | "end" | "cycle",
+    text: string,
+  ) {
+    const ownerShell = yield* getShell(run.ownerThreadId);
+    if (ownerShell === null || ownerShell.deletedAt !== null) return false;
+    const detail =
+      kind === "end" ? `${run.status}:${run.detail ?? ""}` : (run.waiting?.detail ?? "");
+    const commandId = wakeCommandId(run, kind, detail);
+    const sent = yield* threadManagement
+      .sendToThread({
+        projectId: run.projectId,
+        commandId,
+        threadId: run.ownerThreadId,
+        messageId: MessageId.make(`${commandId}:message`),
+        text,
+        attachments: [],
+        mode: "queue",
+        createdBy: "agent",
+        creationSource: "server",
+      })
+      .pipe(Effect.result);
+    if (Result.isFailure(sent)) {
+      yield* Effect.logWarning("could not wake the run owner; the next pass retries", {
+        runId: run.runId,
+        cause: sent.failure,
+      });
+      return false;
+    }
+    return true;
+  });
+
+  /** The stage report text for an approval wake-up, read from the worker's workspace. */
+  const readStageReport = Effect.fn("PipelineService.readStageReport")(function* (
+    run: PipelineRunState,
+    stageId: PipelineStageId,
+    workerShell: PipelineThreadShell,
+  ) {
+    const projectRoot = yield* runFiles.projectRoot(run.projectId);
+    const workspace = workerShell.worktreePath ?? projectRoot;
+    if (workspace === null) return "No stage report was found.";
+    const report = yield* runFiles.readTextFile(
+      path.join(workspace, ".pipeline-reports", `${stageId}.md`),
+    );
+    if (report === null) return `No stage report was found at .pipeline-reports/${stageId}.md.`;
+    return cutChars(report, MAX_STAGE_REPORT_WAKE_CHARS).text;
+  });
+
+  const endRun = Effect.fn("PipelineService.endRun")(function* (
+    run: PipelineRunState,
+    status: "done" | "failed" | "stopped",
+    detail: string,
+  ) {
+    const ended = yield* saveRun({ ...run, status, detail, holdUntil: null, waiting: null });
+    yield* Effect.logInfo("pipeline run ended", {
+      runId: run.runId,
+      status,
+      cycle: run.cycle,
+      totals: ended.totals,
+    });
+    yield* settleRunThreads(ended);
+    yield* notifyOwner(
+      ended,
+      "end",
+      wakeRunEnded({
+        runId: ended.runId,
+        status,
+        detail,
+        cycle: ended.cycle,
+        maxCycles: ended.maxCycles,
+        totals: ended.totals,
+      }),
+    );
+    // The run is terminal and reconcileRun exits early for terminal runs, so the
+    // per-run in-memory entries can be dropped here.
+    yield* Ref.update(runSemaphores, (map) => {
+      const rest = new Map(map);
+      rest.delete(ended.runId);
+      return rest;
+    });
+    if (ended.verifierThreadId !== null) {
+      const verifierThreadId = ended.verifierThreadId;
+      yield* Ref.update(verifierLastText, (map) => {
+        const rest = new Map(map);
+        rest.delete(verifierThreadId);
+        return rest;
+      });
+    }
+    return ended;
+  });
+
+  /**
+   * Records one cycle's outcome, writes the run directory, then ends, pauses or
+   * advances the run. The run directory is written before the record so a crash
+   * between the two replays the write instead of losing the verdict.
+   */
+  const recordCycle = Effect.fn("PipelineService.recordCycle")(function* (
+    run: PipelineRunState,
+    outcome: "verified" | "rejected" | "failed",
+    detail: string | null,
+    options: { readonly done?: boolean; readonly reply?: string } = {},
+  ) {
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const cut = detail === null ? null : cutChars(detail, MAX_CYCLE_DETAIL_CHARS).text;
+    const entry: PipelineRunCycle = {
+      cycle: run.cycle,
+      outcome,
+      ...(cut === null ? {} : { detail: cut }),
+      workerThreadId: run.workerThreadId,
+      verifierThreadId: run.verifierThreadId,
+      at: now,
+    };
+    const consecutiveFailures = outcome === "failed" ? run.consecutiveFailures + 1 : 0;
+    const consecutiveRejections = outcome === "rejected" ? run.consecutiveRejections + 1 : 0;
+    const consecutiveDone =
+      outcome === "verified" && options.done === true ? run.consecutiveDone + 1 : 0;
+    const totals = {
+      verified: run.totals.verified + (outcome === "verified" ? 1 : 0),
+      rejected: run.totals.rejected + (outcome === "rejected" ? 1 : 0),
+      failed: run.totals.failed + (outcome === "failed" ? 1 : 0),
+    };
+    const pendingFindings =
+      outcome === "verified"
+        ? options.done === true
+          ? "The last verification found nothing left to do. Confirm nothing remains before starting more work."
+          : null
+        : cut;
+    const recorded: PipelineRunState = {
+      ...run,
+      history: [...run.history, entry].slice(-MAX_HISTORY_CYCLES),
+      totals,
+      consecutiveFailures,
+      consecutiveRejections,
+      consecutiveDone,
+      pendingFindings,
+      verifierReminded: false,
+      holdUntil: null,
+      waiting: null,
+      detail: null,
+    };
+    const projectRoot = yield* runFiles.projectRoot(run.projectId);
+    if (projectRoot !== null) {
+      const dir = path.join(projectRoot, runDirRelative(run.runId));
+      if (options.reply !== undefined) {
+        const verificationPath = path.join(dir, RUN_VERIFICATION_FILE);
+        const existing = yield* runFiles.readTextFile(verificationPath);
+        yield* runFiles.writeTextFile(
+          verificationPath,
+          appendVerificationSection(
+            existing,
+            verificationSection({ cycle: run.cycle, outcome, reply: options.reply }),
+          ),
+        );
+      }
+      yield* runFiles.appendTextFile(
+        path.join(dir, RUN_VERIFICATION_LOG_FILE),
+        `${verificationLogLine({
+          cycle: run.cycle,
+          outcome,
+          detail: cut,
+          workerThreadId: run.workerThreadId,
+          verifierThreadId: run.verifierThreadId,
+          at: now,
+        })}\n`,
+      );
+    }
+    yield* Effect.logInfo("pipeline run cycle recorded", {
+      runId: run.runId,
+      cycle: run.cycle,
+      outcome,
+    });
+    if (outcome === "failed" && consecutiveFailures >= 3) {
+      return yield* endRun(
+        recorded,
+        "failed",
+        `Three cycles failed in a row. Last: ${cut ?? "no detail given"}.`,
+      );
+    }
+    if (outcome === "verified" && options.done === true && consecutiveDone >= 2) {
+      return yield* endRun(recorded, "done", "Two cycles in a row found nothing left to do.");
+    }
+    if (run.cycle >= run.maxCycles) {
+      return yield* endRun(
+        recorded,
+        "done",
+        `Reached the cycle limit of ${run.maxCycles}; the last cycle was ${outcome}.`,
+      );
+    }
+    const advanced: PipelineRunState = {
+      ...recorded,
+      cycle: run.cycle + 1,
+      status: "running",
+      workerThreadId: null,
+      verifierThreadId: null,
+    };
+    if (outcome === "rejected" && consecutiveRejections >= 5) {
+      const paused = yield* saveRun({
+        ...advanced,
+        status: "waiting_input",
+        waiting: {
+          kind: "rejections",
+          detail: `Five cycles in a row were rejected. Last findings: ${cut ?? "none given"}.`,
+          ownerNotified: false,
+        },
+      });
+      const findings = paused.history
+        .slice(-5)
+        .map((entry) => `Cycle ${entry.cycle} (${entry.outcome}): ${entry.detail ?? "no detail"}`)
+        .join("\n");
+      const sent = yield* notifyOwner(
+        paused,
+        "rejections",
+        wakeRejections({ runId: paused.runId, cycle: paused.cycle, findings }),
+      );
+      const waiting = paused.waiting;
+      if (sent && waiting !== null) {
+        return yield* saveRun({ ...paused, waiting: { ...waiting, ownerNotified: true } });
+      }
+      return paused;
+    }
+    const advanced2 = yield* saveRun(advanced);
+    // Every recorded cycle reports to the owner, not only waits/gates/pauses/ends:
+    // failed cycles and in-flight cycles were otherwise invisible between gates.
+    // Runs that end or pause return above — endRun and the pause branch notify already.
+    yield* notifyOwner(
+      { ...advanced2, cycle: entry.cycle },
+      "cycle",
+      wakeCycleRecorded({
+        runId: run.runId,
+        cycle: entry.cycle,
+        maxCycles: run.maxCycles,
+        outcome,
+        detail: cut,
+        totals: advanced2.totals,
+      }),
+    );
+    return advanced2;
+  });
+
+  /** Starts the worker's first stage with the cycle appendix; failures retry on the next pass. */
+  const startWorkerStage = Effect.fn("PipelineService.startWorkerStage")(function* (
+    run: PipelineRunState,
+    pipeline: PipelineDefinition,
+    stage: PipelineStage,
+    resend = false,
+  ) {
+    if (run.workerThreadId === null) return;
+    const { loopSuffix } = yield* definitions.current;
+    const projectRoot = yield* runFiles.projectRoot(run.projectId);
+    const dir = projectRoot === null ? null : path.join(projectRoot, runDirRelative(run.runId));
+    const progress =
+      dir === null ? null : yield* runFiles.readTextFile(path.join(dir, RUN_PROGRESS_COPY_FILE));
+    const verification =
+      dir === null ? null : yield* runFiles.readTextFile(path.join(dir, RUN_VERIFICATION_FILE));
+    const appendix = buildWorkerAppendix({
+      loopSuffixTemplate: loopSuffix ?? LOOP_SUFFIX_DEFAULT,
+      params: { input: run.input, cycle: run.cycle, maxCycles: run.maxCycles },
+      progress,
+      progressNote: run.progressNote,
+      lastVerification: lastVerificationBody(verification),
+      pendingFindings: run.pendingFindings,
+    });
+    yield* startStage({
+      pipelineId: run.pipelineId,
+      stageId: stage.id,
+      commandId: CommandId.make(
+        resend
+          ? runRetryCommandId(run.runId, run.cycle, "worker-stage-1")
+          : runCommandId(run.runId, run.cycle, "worker-stage-1"),
+      ),
+      threadId: run.workerThreadId,
+      expected: null,
+      input: run.input,
+      automation: "auto",
+      promptAppendix: appendix,
+      creationSource: "server",
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("could not start the worker's first stage; the next pass retries", {
+          runId: run.runId,
+          cycle: run.cycle,
+          cause,
+        }),
+      ),
+    );
+  });
+
+  /** Poll bounds for worktree provisioning, which runs as a thread setup stage after launch. */
+  const WORKTREE_PROVISION_POLL = "250 millis";
+  const WORKTREE_PROVISION_ATTEMPTS = 240;
+
+  /**
+   * A `worktree` launch returns before provisioning finishes — the setup stage creates
+   * the worktree afterwards — so read the shell until the path lands instead of
+   * trusting the launch result once.
+   */
+  const waitForWorktreePath = Effect.fn("PipelineService.waitForWorktreePath")(function* (
+    threadId: ThreadId,
+    launchedPath: string | null,
+  ) {
+    if (launchedPath !== null) return launchedPath;
+    for (let attempt = 0; attempt < WORKTREE_PROVISION_ATTEMPTS; attempt += 1) {
+      const shell = yield* getShell(threadId).pipe(Effect.orElseSucceed(() => null));
+      if (shell === null || shell.deletedAt !== null) return null;
+      if (shell.worktreePath !== null) return shell.worktreePath;
+      yield* Effect.sleep(WORKTREE_PROVISION_POLL);
+    }
+    return null;
+  });
+
+  const launchWorker = Effect.fn("PipelineService.launchWorker")(function* (
+    run: PipelineRunState,
+    pipeline: PipelineDefinition,
+  ) {
+    const projectRoot = yield* runFiles.projectRoot(run.projectId);
+    if (projectRoot === null) {
+      yield* endRun(run, "failed", "The project no longer exists.");
+      return false;
+    }
+    const stage = pipeline.stages[0];
+    if (stage === undefined) {
+      yield* endRun(run, "failed", `Pipeline "${pipeline.name}" has no stages.`);
+      return false;
+    }
+    let workspaceStrategy: ThreadLaunchService.ThreadLaunchWorkspaceStrategy;
+    if (run.workspace.type === "root") {
+      workspaceStrategy = { type: "root" };
+    } else if (run.workspace.path === null) {
+      const baseRef = run.worker?.baseRef;
+      if (baseRef === undefined) {
+        yield* endRun(run, "failed", "The run lost the base ref for its starting worktree.");
+        return false;
+      }
+      workspaceStrategy = {
+        type: "worktree",
+        baseRef,
+        ...(run.worker?.branch === undefined ? {} : { branch: run.worker.branch }),
+      };
+    } else {
+      if (!(yield* runFiles.pathExists(run.workspace.path))) {
+        yield* endRun(run, "failed", "The run's starting worktree no longer exists.");
+        return false;
+      }
+      workspaceStrategy = { type: "existing_worktree", worktreePath: run.workspace.path };
+    }
+    const title = run.worker?.title ?? pipeline.name;
+    const launched = yield* runLaunch
+      .launchThread({
+        commandId: CommandId.make(runCommandId(run.runId, run.cycle, "worker-launch")),
+        projectId: run.projectId,
+        title: workerThreadTitle(title, run.cycle, run.ownerThreadTitle),
+        group: runGroup(run.runId, pipeline.name),
+        workspaceStrategy,
+        modelSelection: run.ownerModelSelection,
+        runtimeMode: run.ownerRuntimeMode,
+        interactionMode: run.ownerInteractionMode,
+      })
+      .pipe(Effect.result);
+    if (Result.isFailure(launched)) {
+      yield* Effect.logWarning("pipeline run worker launch failed; recording the cycle as failed", {
+        runId: run.runId,
+        cycle: run.cycle,
+        error: launched.failure.message,
+      });
+      yield* recordCycle(run, "failed", `Worker launch failed: ${launched.failure.message}`);
+      return true;
+    }
+    const workerThreadId = launched.success.threadId;
+    const provisionedPath =
+      run.workspace.type === "worktree" && run.workspace.path === null
+        ? yield* waitForWorktreePath(workerThreadId, launched.success.worktreePath)
+        : null;
+    // A stop can land while provisioning runs; the sticky-terminal save would keep
+    // the record stopped, but the stage prompt must not go out for a dead run.
+    const current = yield* getRun(run.runId);
+    if (current === undefined || terminalRunStatuses.has(current.status)) return false;
+    const workspace: PipelineRunState["workspace"] =
+      run.workspace.type === "worktree" && run.workspace.path === null
+        ? { type: "worktree", path: provisionedPath }
+        : run.workspace;
+    if (workspace.type === "worktree" && workspace.path === null) {
+      yield* endRun(run, "failed", "The worker thread's worktree provisioning did not complete.");
+      return false;
+    }
+    const started = yield* saveRun({
+      ...run,
+      workspace,
+      workerThreadId,
+      status: "running",
+      verifierThreadId: null,
+      verifierReminded: false,
+      waiting: null,
+      holdUntil: null,
+      detail: null,
+    });
+    // A repeat launch replays through the receipt check and returns the same
+    // thread; an existing pipeline state means stage 1 was already sent.
+    const workerState = (yield* SubscriptionRef.get(statesRef)).get(workerThreadId);
+    if (workerState === undefined) {
+      yield* startWorkerStage(started, pipeline, stage);
+    }
+    yield* settleFinishedCycle(started);
+    return true;
+  });
+
+  const launchVerifier = Effect.fn("PipelineService.launchVerifier")(function* (
+    run: PipelineRunState,
+    pipeline: PipelineDefinition,
+    workerShell: PipelineThreadShell,
+  ) {
+    const projectRoot = yield* runFiles.projectRoot(run.projectId);
+    const workerWorkspace = workerShell.worktreePath ?? projectRoot;
+    let progressNote: string | null = null;
+    let progressCopy: string | null = null;
+    if (workerWorkspace !== null) {
+      const written = yield* runFiles.readTextFile(
+        path.join(workerWorkspace, ".pipeline-reports", PROGRESS_FILE_NAME),
+      );
+      const kept =
+        projectRoot === null
+          ? null
+          : yield* runFiles.readTextFile(
+              path.join(projectRoot, runDirRelative(run.runId), RUN_PROGRESS_COPY_FILE),
+            );
+      if (written === null || written === kept) {
+        progressNote =
+          kept === null
+            ? "The last cycle left no progress file."
+            : "The last cycle left no new progress file; the progress below is from an earlier cycle.";
+      } else {
+        progressCopy = written;
+      }
+    }
+    // The verifier model resolves against the worker's provider instance; an
+    // unresolvable value falls back to the worker's model.
+    let modelSelection = workerShell.modelSelection;
+    if (run.verifierModel !== undefined) {
+      const slugs = yield* catalog.slugsForInstance(workerShell.modelSelection.instanceId);
+      const resolved = resolvePipelineStageModel(run.verifierModel, slugs);
+      if (resolved !== null) {
+        modelSelection = { instanceId: workerShell.modelSelection.instanceId, model: resolved };
+      }
+    }
+    const title = run.worker?.title ?? pipeline.name;
+    const { loopVerifyPrompt } = yield* definitions.current;
+    const launched = yield* runLaunch
+      .launchThread({
+        commandId: CommandId.make(runCommandId(run.runId, run.cycle, "verifier-launch")),
+        projectId: run.projectId,
+        title: verifierThreadTitle(title, run.cycle, run.ownerThreadTitle),
+        group: runGroup(run.runId, pipeline.name),
+        workspaceStrategy:
+          workerShell.worktreePath === null
+            ? { type: "root" }
+            : { type: "existing_worktree", worktreePath: workerShell.worktreePath },
+        initialText: renderLoopVerifyPrompt(loopVerifyPrompt ?? LOOP_VERIFY_PROMPT_DEFAULT, {
+          input: run.input,
+          cycle: run.cycle,
+          maxCycles: run.maxCycles,
+        }),
+        modelSelection,
+        runtimeMode: run.ownerRuntimeMode,
+        interactionMode: run.ownerInteractionMode,
+      })
+      .pipe(Effect.result);
+    if (Result.isFailure(launched)) {
+      yield* Effect.logWarning(
+        "pipeline run verifier launch failed; recording the cycle as failed",
+        {
+          runId: run.runId,
+          cycle: run.cycle,
+          error: launched.failure.message,
+        },
+      );
+      yield* recordCycle(run, "failed", `Verifier launch failed: ${launched.failure.message}`);
+      return true;
+    }
+    // The kept progress copy is written only after the launch succeeded, so a
+    // retried launch still compares the worker's file against the previous copy.
+    if (progressCopy !== null && projectRoot !== null) {
+      yield* runFiles.writeTextFile(
+        path.join(projectRoot, runDirRelative(run.runId), RUN_PROGRESS_COPY_FILE),
+        progressCopy,
+      );
+    }
+    yield* saveRun({
+      ...run,
+      status: "verifying",
+      waiting: null,
+      verifierThreadId: launched.success.threadId,
+      verifierReminded: false,
+      progressNote,
+    });
+    return true;
+  });
+
+  const holdForLimit = Effect.fn("PipelineService.holdForLimit")(function* (
+    run: PipelineRunState,
+    shell: PipelineThreadShell,
+  ) {
+    const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+    const resetAt = shell.usageLimitResetAt ?? shell.limitRecovery?.resetAt ?? null;
+    const holdUntil = resetAt ?? DateTime.formatIso(DateTime.makeUnsafe(nowMs + 15 * 60 * 1000));
+    yield* Effect.logInfo("pipeline run held on a usage limit", {
+      runId: run.runId,
+      cycle: run.cycle,
+      holdUntil,
+    });
+    return yield* saveRun({ ...run, status: "waiting_limit", holdUntil });
+  });
+
+  /** Re-sends the cut-off turn to the same thread once the hold has passed. */
+  const reconcileLimitHold = Effect.fn("PipelineService.reconcileLimitHold")(function* (
+    run: PipelineRunState,
+    pipeline: PipelineDefinition,
+  ) {
+    const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+    const holdMs = run.holdUntil === null ? nowMs : Date.parse(run.holdUntil);
+    if (Number.isFinite(holdMs) && holdMs > nowMs) return false;
+    const workerShell = run.workerThreadId === null ? null : yield* getShell(run.workerThreadId);
+    const workerState =
+      run.workerThreadId === null
+        ? undefined
+        : (yield* SubscriptionRef.get(statesRef)).get(run.workerThreadId);
+    if (workerState?.status === "done" && run.verifierThreadId !== null) {
+      // The cut-off turn was the verifier's.
+      const verifierShell = yield* getShell(run.verifierThreadId);
+      if (verifierShell === null || verifierShell.deletedAt !== null) {
+        yield* recordCycle(run, "failed", "The verifier thread was deleted.");
+        return true;
+      }
+      if (verifierShell.activeRunId !== null || verifierShell.pendingRuntimeRequest !== null) {
+        return false;
+      }
+      const { loopVerifyPrompt } = yield* definitions.current;
+      const retryId = runRetryCommandId(run.runId, run.cycle, "limit-resume-verifier");
+      const sent = yield* threadManagement
+        .sendToThread({
+          projectId: run.projectId,
+          commandId: CommandId.make(retryId),
+          threadId: run.verifierThreadId,
+          messageId: MessageId.make(`${retryId}:message`),
+          text: `${renderLoopVerifyPrompt(loopVerifyPrompt ?? LOOP_VERIFY_PROMPT_DEFAULT, {
+            input: run.input,
+            cycle: run.cycle,
+            maxCycles: run.maxCycles,
+          })}\n\n${LIMIT_CUT_OFF_NOTE}`,
+          attachments: [],
+          mode: "queue",
+          createdBy: "agent",
+          creationSource: "server",
+        })
+        .pipe(Effect.result);
+      if (Result.isFailure(sent)) {
+        yield* Effect.logWarning("could not re-send the verify prompt; the next pass retries", {
+          runId: run.runId,
+          error: sent.failure.message,
+        });
+        return false;
+      }
+      yield* saveRun({ ...run, status: "verifying", holdUntil: null });
+      return true;
+    }
+    // The cut-off turn was the worker's.
+    if (workerShell === null || workerShell.deletedAt !== null || run.workerThreadId === null) {
+      yield* recordCycle(run, "failed", "The worker thread was deleted.");
+      return true;
+    }
+    if (workerShell.activeRunId !== null || workerShell.pendingRuntimeRequest !== null)
+      return false;
+    if (workerState === undefined) {
+      const stage = pipeline.stages[0];
+      if (stage === undefined) {
+        yield* endRun(run, "failed", `Pipeline "${pipeline.name}" has no stages.`);
+        return false;
+      }
+      const resumed = yield* saveRun({ ...run, status: "running", holdUntil: null });
+      yield* startWorkerStage(resumed, pipeline, stage, true);
+      return true;
+    }
+    const stage = pipeline.stages.find((entry) => entry.id === workerState.stageId);
+    if (stage === undefined) {
+      yield* recordCycle(run, "failed", "The worker's stage is no longer in the pipeline.");
+      return true;
+    }
+    yield* saveRun({ ...run, status: "running", holdUntil: null, waiting: null });
+    yield* startStage({
+      pipelineId: run.pipelineId,
+      stageId: stage.id,
+      commandId: CommandId.make(runRetryCommandId(run.runId, run.cycle, "limit-resume-worker")),
+      threadId: run.workerThreadId,
+      expected: { pipelineId: workerState.pipelineId, stageId: workerState.stageId },
+      input: run.input,
+      automation: "auto",
+      promptAppendix: `\n\n${LIMIT_CUT_OFF_NOTE}`,
+      creationSource: "server",
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("could not re-send the worker's stage; the next pass retries", {
+          runId: run.runId,
+          cause,
+        }),
+      ),
+    );
+    return true;
+  });
+
+  const reconcileVerifier = Effect.fn("PipelineService.reconcileVerifier")(function* (
+    run: PipelineRunState,
+    pipeline: PipelineDefinition,
+  ) {
+    const workerShell = run.workerThreadId === null ? null : yield* getShell(run.workerThreadId);
+    if (run.verifierThreadId === null) {
+      // The launch failed earlier; retry while the worker is still done.
+      if (workerShell === null || workerShell.deletedAt !== null || run.workerThreadId === null) {
+        yield* recordCycle(run, "failed", "The worker thread was deleted before verification.");
+        return true;
+      }
+      const workerState = (yield* SubscriptionRef.get(statesRef)).get(run.workerThreadId);
+      if (workerState?.status !== "done") return false;
+      return yield* launchVerifier(run, pipeline, workerShell);
+    }
+    const verifierThreadId = run.verifierThreadId;
+    const verifierShell = yield* getShell(verifierThreadId);
+    if (verifierShell === null || verifierShell.deletedAt !== null) {
+      yield* recordCycle(run, "failed", "The verifier thread was deleted.");
+      return true;
+    }
+    if (
+      verifierShell.status === "failed" &&
+      verifierShell.lastErrorClass === "usage_limit" &&
+      verifierShell.activeRunId === null
+    ) {
+      yield* holdForLimit(run, verifierShell);
+      return true;
+    }
+    if (verifierShell.activeRunId !== null || verifierShell.pendingRuntimeRequest !== null) {
+      return false;
+    }
+    const lastText = (yield* Ref.get(verifierLastText)).get(verifierThreadId);
+    if (lastText === undefined) return false;
+    const reading = pipelineVerdictOf(lastText);
+    if (
+      reading === null ||
+      (reading.verdict !== "verified" &&
+        reading.verdict !== "rejected" &&
+        reading.verdict !== "done")
+    ) {
+      if (!run.verifierReminded) {
+        const sent = yield* threadManagement
+          .sendToThread({
+            projectId: run.projectId,
+            commandId: CommandId.make(runCommandId(run.runId, run.cycle, "verify-reminder")),
+            threadId: verifierThreadId,
+            messageId: MessageId.make(`pipeline-run-reminder:${run.runId}:${run.cycle}`),
+            text: VERIFY_REMINDER,
+            attachments: [],
+            mode: "queue",
+            createdBy: "agent",
+            creationSource: "server",
+          })
+          .pipe(Effect.result);
+        if (Result.isFailure(sent)) {
+          yield* Effect.logWarning("could not send the verifier reminder; the next pass retries", {
+            runId: run.runId,
+            error: sent.failure.message,
+          });
+          return false;
+        }
+        yield* saveRun({ ...run, verifierReminded: true });
+        return true;
+      }
+      yield* recordCycle(run, "failed", "The verifier left no verdict line twice.", {
+        reply: lastText,
+      });
+      return true;
+    }
+    if (reading.verdict === "done") {
+      yield* recordCycle(run, "verified", null, { done: true, reply: lastText });
+      return true;
+    }
+    if (reading.verdict === "verified") {
+      yield* recordCycle(run, "verified", null, { reply: lastText });
+      return true;
+    }
+    yield* recordCycle(run, "rejected", reading.detail || "The verifier rejected the cycle.", {
+      reply: lastText,
+    });
+    return true;
+  });
+
+  /**
+   * Reads the run record and the observed thread states and performs the next
+   * missing action. All control state comes from the record and the threads;
+   * every action carries a deterministic command id so a repeat replays.
+   * Returns true when the pass changed the record, so the caller can pass again.
+   */
+  const reconcileRunLocked = Effect.fn("PipelineService.reconcileRunLocked")(function* (
+    runId: PipelineRunId,
+  ) {
+    const run = yield* getRun(runId);
+    if (run === undefined) return false;
+    if (terminalRunStatuses.has(run.status)) {
+      yield* settleRunThreads(run);
+      return false;
+    }
+    const { pipelines } = yield* definitions.current;
+    const pipeline = pipelines.find((entry) => entry.id === run.pipelineId);
+    if (pipeline === undefined) {
+      yield* endRun(
+        run,
+        "failed",
+        `The pipeline "${run.pipelineId}" is no longer in pipelines.yaml.`,
+      );
+      return false;
+    }
+    if (run.status === "waiting_limit") {
+      return yield* reconcileLimitHold(run, pipeline);
+    }
+    if (run.waiting?.kind === "rejections") return false;
+    if (run.status === "verifying") {
+      return yield* reconcileVerifier(run, pipeline);
+    }
+    if (run.workerThreadId === null) {
+      return yield* launchWorker(run, pipeline);
+    }
+    const workerShell = yield* getShell(run.workerThreadId);
+    if (workerShell === null || workerShell.deletedAt !== null) {
+      yield* recordCycle(run, "failed", "The worker thread was deleted.");
+      return true;
+    }
+    if (
+      workerShell.status === "failed" &&
+      workerShell.lastErrorClass === "usage_limit" &&
+      workerShell.activeRunId === null
+    ) {
+      yield* holdForLimit(run, workerShell);
+      return true;
+    }
+    const workerState = (yield* SubscriptionRef.get(statesRef)).get(run.workerThreadId);
+    if (workerState === undefined) {
+      // The launch succeeded but stage 1 was never sent; send it now.
+      const stage = pipeline.stages[0];
+      if (stage === undefined) {
+        yield* endRun(run, "failed", `Pipeline "${pipeline.name}" has no stages.`);
+        return false;
+      }
+      yield* startWorkerStage(run, pipeline, stage, true);
+      return true;
+    }
+    switch (workerState.status) {
+      case "running":
+      case "verifying": {
+        if (run.status === "waiting_input") {
+          yield* saveRun({ ...run, status: "running", waiting: null, detail: null });
+          return true;
+        }
+        return false;
+      }
+      case "waiting_input": {
+        // An escalation handed the detail to the human; only the worker moving on clears it.
+        if (run.waiting?.kind === "escalation") return false;
+        const detail = workerState.detail ?? "The worker is waiting for input.";
+        let current = run;
+        if (
+          run.status !== "waiting_input" ||
+          run.waiting?.kind !== "worker" ||
+          run.waiting.detail !== detail
+        ) {
+          current = yield* saveRun({
+            ...run,
+            status: "waiting_input",
+            waiting: { kind: "worker", detail, ownerNotified: false },
+            detail: null,
+          });
+        }
+        const waiting = current.waiting;
+        if (waiting !== null && !waiting.ownerNotified && current.workerThreadId !== null) {
+          const sent = yield* notifyOwner(
+            current,
+            "worker",
+            wakeWorkerWaiting({
+              runId: current.runId,
+              cycle: current.cycle,
+              workerThreadId: current.workerThreadId,
+              reason: detail,
+            }),
+          );
+          if (sent) {
+            yield* saveRun({ ...current, waiting: { ...waiting, ownerNotified: true } });
+            return true;
+          }
+        }
+        return false;
+      }
+      case "waiting_approval": {
+        if (run.waiting?.kind === "escalation") return false;
+        const stage = pipeline.stages.find((entry) => entry.id === workerState.stageId);
+        const stageName = stage?.name ?? workerState.stageId;
+        const detail = `The worker waits at the "${stageName}" approval gate.`;
+        let current = run;
+        if (
+          run.status !== "waiting_input" ||
+          run.waiting?.kind !== "approval" ||
+          run.waiting.detail !== detail
+        ) {
+          current = yield* saveRun({
+            ...run,
+            status: "waiting_input",
+            waiting: { kind: "approval", detail, ownerNotified: false },
+            detail: null,
+          });
+        }
+        const waiting = current.waiting;
+        if (waiting !== null && !waiting.ownerNotified && current.workerThreadId !== null) {
+          const reportText = yield* readStageReport(current, workerState.stageId, workerShell);
+          const sent = yield* notifyOwner(
+            current,
+            "approval",
+            wakeApprovalGate({
+              runId: current.runId,
+              cycle: current.cycle,
+              workerThreadId: current.workerThreadId,
+              stageName,
+              reportText,
+            }),
+          );
+          if (sent) {
+            yield* saveRun({ ...current, waiting: { ...waiting, ownerNotified: true } });
+            return true;
+          }
+        }
+        return false;
+      }
+      case "failed": {
+        yield* recordCycle(run, "failed", workerState.detail ?? "The worker's pipeline failed.");
+        return true;
+      }
+      case "done": {
+        return yield* launchVerifier(run, pipeline, workerShell);
+      }
+      default:
+        return false;
+    }
+  });
+
+  const reconcileRun = Effect.fn("PipelineService.reconcileRun")(function* (runId: PipelineRunId) {
+    const run = yield* getRun(runId);
+    if (run === undefined || terminalRunStatuses.has(run.status)) return;
+    const existing = (yield* Ref.get(runSemaphores)).get(runId);
+    const semaphore = existing ?? (yield* Semaphore.make(1));
+    if (existing === undefined) {
+      yield* Ref.update(runSemaphores, (map) => new Map(map).set(runId, semaphore));
+    }
+    return yield* semaphore.withPermits(1)(
+      Effect.gen(function* () {
+        // One pass can leave the record calling for another action (a recorded
+        // cycle advances the run, a launched worker starts its stage), so keep
+        // passing while a pass changed something. The bound only guards against
+        // a pass that reports progress without making any.
+        for (let pass = 0; pass < 10; pass += 1) {
+          if (!(yield* reconcileRunLocked(runId))) return;
+        }
+      }),
+    );
+  });
+
+  const requestReconcile = (runId: PipelineRunId) =>
+    Effect.forkDetach(
+      reconcileRun(runId).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("pipeline run reconcile failed", { runId, cause }),
+        ),
+      ),
+    ).pipe(Effect.asVoid);
+
+  const reconcileAllLive = Effect.gen(function* () {
+    for (const run of yield* liveRuns) yield* requestReconcile(run.runId);
+  });
+
+  /** Creates a run record; the reconciler launches the first worker. Retries by commandId return the existing run. */
+  const startRun = Effect.fn("PipelineService.startRun")(function* (input: PipelineStartRunInput) {
+    const { pipelines } = yield* definitions.current;
+    const pipeline = pipelines.find((entry) => entry.id === input.pipelineId);
+    if (pipeline === undefined) {
+      return yield* failure(`There is no pipeline "${input.pipelineId}" in pipelines.yaml.`);
+    }
+    if (pipeline.stages.length === 0) {
+      return yield* failure(`Pipeline "${pipeline.name}" has no stages.`);
+    }
+    if (input.maxCycles < 1 || input.maxCycles > 1000) {
+      return yield* failure("maxCycles must be between 1 and 1000.");
+    }
+    const ownerShell = yield* getShell(input.ownerThreadId);
+    if (ownerShell === null || ownerShell.deletedAt !== null) {
+      return yield* failure("This thread no longer exists.");
+    }
+    // The dedup check and the save share one lock acquisition, so two concurrent
+    // retries with the same commandId cannot both create a run. Side effects
+    // (run directory, log, reconcile trigger) only happen for a newly created run.
+    const saved = yield* lock.withPermits(1)(
+      Effect.gen(function* () {
+        const runs = yield* SubscriptionRef.get(runsRef);
+        const duplicate = [...runs.values()].find(
+          (existing) => existing.commandId === input.commandId,
+        );
+        if (duplicate !== undefined) return { run: duplicate, created: false } as const;
+        const run: PipelineRunState = {
+          runId: PipelineRunId.make(`run-${SecureRandom.uuidV4Unsafe()}`),
+          commandId: input.commandId,
+          pipelineId: input.pipelineId,
+          projectId: ownerShell.projectId,
+          input: input.input,
+          ownerThreadId: input.ownerThreadId,
+          ownerThreadTitle: ownerShell.title,
+          ownerModelSelection: ownerShell.modelSelection,
+          ownerRuntimeMode: ownerShell.runtimeMode,
+          ownerInteractionMode: ownerShell.interactionMode,
+          workspace:
+            input.worker?.baseRef === undefined
+              ? { type: "root" }
+              : { type: "worktree", path: null },
+          ...(input.worker === undefined ? {} : { worker: input.worker }),
+          ...(input.verifierModel === undefined ? {} : { verifierModel: input.verifierModel }),
+          cycle: 1,
+          maxCycles: input.maxCycles,
+          status: "running",
+          detail: null,
+          workerThreadId: null,
+          verifierThreadId: null,
+          verifierReminded: false,
+          waiting: null,
+          holdUntil: null,
+          pendingFindings: null,
+          progressNote: null,
+          consecutiveFailures: 0,
+          consecutiveRejections: 0,
+          consecutiveDone: 0,
+          totals: { verified: 0, rejected: 0, failed: 0 },
+          history: [],
+          updatedAt: DateTime.formatIso(yield* DateTime.now),
+        };
+        return { run: yield* saveRunUnlocked(run), created: true } as const;
+      }),
+    );
+    if (!saved.created) return saved.run;
+    const projectRoot = yield* runFiles.projectRoot(saved.run.projectId);
+    if (projectRoot !== null) {
+      yield* runFiles
+        .writeTextFile(
+          path.join(projectRoot, runDirRelative(saved.run.runId), RUN_VERIFICATION_LOG_FILE),
+          "",
+        )
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("could not create the run directory", {
+              runId: saved.run.runId,
+              cause,
+            }),
+          ),
+        );
+    }
+    yield* Effect.logInfo("pipeline run started", {
+      runId: saved.run.runId,
+      pipelineId: input.pipelineId,
+      maxCycles: input.maxCycles,
+    });
+    yield* requestReconcile(saved.run.runId);
+    return saved.run;
+  });
 
   // In an "auto" pipeline, when the turn of the current stage (or its
   // verifier) ends, the server reads the PIPELINE: verdict from the last
@@ -926,6 +2255,13 @@ const make = Effect.gen(function* () {
           new Map(map).set(targetId, event.payload.text),
         );
       }
+      for (const run of yield* liveRuns) {
+        if (run.verifierThreadId === event.payload.threadId) {
+          yield* Ref.update(verifierLastText, (map) =>
+            new Map(map).set(event.payload.threadId, event.payload.text),
+          );
+        }
+      }
       return;
     }
     // Child threads have no resume path (continuation is unsupported), so
@@ -933,6 +2269,17 @@ const make = Effect.gen(function* () {
     // treat them as pausable.
     const CHILD_TURN_END_STATUSES = new Set([...TURN_END_RUN_STATUSES, "interrupted", "cancelled"]);
     if (event.type === "run.updated") {
+      if (
+        TURN_END_RUN_STATUSES.has(event.payload.status) ||
+        event.payload.status === "interrupted" ||
+        event.payload.status === "cancelled"
+      ) {
+        for (const run of yield* liveRuns) {
+          if (run.workerThreadId === event.threadId || run.verifierThreadId === event.threadId) {
+            yield* requestReconcile(run.runId);
+          }
+        }
+      }
       const states = yield* SubscriptionRef.get(statesRef);
       const childMap = yield* Ref.get(childToParent);
       const parentId = childMap.get(event.threadId);
@@ -950,6 +2297,17 @@ const make = Effect.gen(function* () {
         });
         if (!already) {
           yield* Effect.forkDetach(evaluate(targetId, event.payload.status));
+        }
+      }
+    }
+    if (event.type === "thread.deleted") {
+      for (const run of yield* liveRuns) {
+        if (
+          run.workerThreadId === event.threadId ||
+          run.verifierThreadId === event.threadId ||
+          run.ownerThreadId === event.threadId
+        ) {
+          yield* requestReconcile(run.runId);
         }
       }
     }
@@ -988,11 +2346,92 @@ const make = Effect.gen(function* () {
       );
     }
   }).pipe(Effect.forkScoped);
+  // Rebuild the verifier reply cache from stored events, as for pipeline threads.
+  yield* Effect.gen(function* () {
+    for (const run of yield* liveRuns) {
+      const verifierThreadId = run.verifierThreadId;
+      if (verifierThreadId === null) continue;
+      yield* Effect.forkDetach(
+        orchestrator
+          .streamStoredEventsFrom({
+            threadId: verifierThreadId,
+            afterSequence: 0,
+            eventType: "message.updated",
+          })
+          .pipe(
+            Stream.filter(
+              (
+                stored,
+              ): stored is typeof stored & {
+                event: Extract<OrchestrationV2DomainEvent, { type: "message.updated" }>;
+              } => stored.event.type === "message.updated",
+            ),
+            Stream.filter(
+              (stored) =>
+                stored.event.payload.role === "assistant" && !stored.event.payload.streaming,
+            ),
+            Stream.runForEach((stored) =>
+              Ref.update(verifierLastText, (map) =>
+                new Map(map).set(verifierThreadId, stored.event.payload.text),
+              ),
+            ),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("pipeline run verifier seed failed", { verifierThreadId, cause }),
+            ),
+          ),
+      );
+    }
+  }).pipe(Effect.forkScoped);
   yield* forkParked(
     Stream.runForEach(orchestrator.streamDomainEvents, (event) => handleEvent(event)).pipe(
       Effect.catchCause((cause) => Effect.logWarning("pipeline watcher stream failed", { cause })),
     ),
   );
+
+  // Reconcile when a live run's worker pipeline state changes.
+  const previousStates = yield* Ref.make(yield* SubscriptionRef.get(statesRef));
+  yield* forkParked(
+    Stream.runForEach(SubscriptionRef.changes(statesRef), (states) =>
+      Effect.gen(function* () {
+        const previous = yield* Ref.get(previousStates);
+        yield* Ref.set(previousStates, states);
+        const changed = new Set<ThreadId>();
+        for (const [threadId, state] of states) {
+          if (previous.get(threadId) !== state) changed.add(threadId);
+        }
+        for (const threadId of previous.keys()) {
+          if (!states.has(threadId)) changed.add(threadId);
+        }
+        if (changed.size === 0) return;
+        for (const run of yield* liveRuns) {
+          if (run.workerThreadId !== null && changed.has(run.workerThreadId)) {
+            yield* requestReconcile(run.runId);
+          }
+        }
+      }),
+    ).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("pipeline run state watcher failed", { cause }),
+      ),
+    ),
+  );
+  // A minute pass catches anything the events missed; server start resumes every live run.
+  // Sleeping from now each round (rather than Schedule.spaced) means a clock jump
+  // forward cannot make the schedule catch up on every missed minute at once.
+  const minutePass: Effect.Effect<void, never> = Effect.gen(function* () {
+    yield* Effect.sleep("1 minute");
+    yield* purgeExpiredRunsNow().pipe(
+      Effect.catchCause((cause) => Effect.logWarning("pipeline run purge failed", { cause })),
+    );
+    yield* reconcileAllLive;
+    return yield* minutePass;
+  });
+  yield* forkParked(
+    minutePass.pipe(
+      Effect.catchCause((cause) => Effect.logWarning("pipeline run minute pass failed", { cause })),
+    ),
+  );
+  yield* forkParked(reconcileAllLive);
 
   const snapshotOf = (
     {
@@ -1002,11 +2441,13 @@ const make = Effect.gen(function* () {
       autoStageSuffix,
     }: PipelineDefinitions.PipelineDefinitionsState,
     states: ThreadStates,
+    runs: RunStates,
   ): PipelinesSnapshot => ({
     configPath: definitions.configPath,
     pipelines,
     issues,
     threads: [...states.values()],
+    runs: [...runs.values()],
     stageSuffix,
     autoStageSuffix,
   });
@@ -1016,10 +2457,17 @@ const make = Effect.gen(function* () {
   const reportsExclude = yield* PipelineReportsExclude.PipelineReportsExclude;
   yield* Effect.forkDetach(reportsExclude.ensure);
 
-  const subscribe = Stream.zipLatest(definitions.changes, SubscriptionRef.changes(statesRef)).pipe(
-    Stream.map(([state, states]) => snapshotOf(state, states)),
+  const subscribe = Stream.zipLatest(
+    Stream.zipLatest(definitions.changes, SubscriptionRef.changes(statesRef)),
+    SubscriptionRef.changes(runsRef),
+  ).pipe(Stream.map(([[state, states], runs]) => snapshotOf(state, states, runs)));
+  const current = Effect.map(
+    Effect.zip(
+      Effect.zip(definitions.current, SubscriptionRef.get(statesRef)),
+      SubscriptionRef.get(runsRef),
+    ),
+    ([[state, states], runs]) => snapshotOf(state, states, runs),
   );
-  const current = Effect.zipWith(definitions.current, SubscriptionRef.get(statesRef), snapshotOf);
 
   const setAutomation: PipelineService["Service"]["setAutomation"] = Effect.fn(
     "PipelineService.setAutomation",
@@ -1032,7 +2480,163 @@ const make = Effect.gen(function* () {
     return yield* save({ ...rest, automation: input.automation });
   }, lock.withPermits(1));
 
-  return PipelineService.of({ subscribe, current, startStage, recordStage, leave, setAutomation });
+  const stopRun = Effect.fn("PipelineService.stopRun")(function* (
+    input: PipelineRunTargetInput & { readonly reason?: string | undefined },
+  ) {
+    const run = yield* ownedRun(input);
+    if (terminalRunStatuses.has(run.status)) {
+      return yield* failure("This run already ended.");
+    }
+    const reason = input.reason ?? "Stopped by the owner.";
+    // Interrupt whichever thread is mid-turn; a failed interrupt must not block the stop.
+    for (const threadId of [run.workerThreadId, run.verifierThreadId]) {
+      if (threadId === null) continue;
+      const shell = yield* getShell(threadId).pipe(Effect.orElseSucceed(() => null));
+      if (shell === null || shell.deletedAt !== null || shell.activeRunId === null) continue;
+      yield* threadManagement
+        .interruptThread({
+          projectId: run.projectId,
+          commandId: CommandId.make(`pipeline-run:${run.runId}:stop:${threadId}`),
+          threadId,
+          reason,
+        })
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("could not interrupt a run thread", {
+              runId: run.runId,
+              threadId,
+              cause,
+            }),
+          ),
+        );
+    }
+    return yield* endRun(run, "stopped", reason);
+  });
+
+  const resumeRun = Effect.fn("PipelineService.resumeRun")(function* (
+    input: PipelineRunTargetInput,
+  ) {
+    const run = yield* ownedRun(input);
+    if (run.waiting?.kind !== "rejections") {
+      return yield* failure("This run is not paused after rejections.");
+    }
+    // The pause path already advanced the cycle, so clearing the wait relaunches the worker.
+    const resumed = yield* saveRun({
+      ...run,
+      status: "running",
+      waiting: null,
+      consecutiveRejections: 0,
+      detail: null,
+    });
+    yield* requestReconcile(resumed.runId);
+    return resumed;
+  });
+
+  const approveRunStage = Effect.fn("PipelineService.approveRunStage")(function* (
+    input: PipelineRunTargetInput,
+  ) {
+    const run = yield* ownedRun(input);
+    if (run.waiting?.kind !== "approval" || run.workerThreadId === null) {
+      return yield* failure("This run is not waiting at an approval gate.");
+    }
+    const workerThreadId = run.workerThreadId;
+    const workerState = (yield* SubscriptionRef.get(statesRef)).get(workerThreadId);
+    if (workerState === undefined || workerState.status !== "waiting_approval") {
+      return yield* failure("The worker is no longer waiting at the gate.");
+    }
+    const { pipelines } = yield* definitions.current;
+    const pipeline = pipelines.find((entry) => entry.id === run.pipelineId);
+    const index = pipeline?.stages.findIndex((entry) => entry.id === workerState.stageId) ?? -1;
+    if (pipeline === undefined || index < 0) {
+      return yield* failure("The worker's pipeline is gone.");
+    }
+    const next = pipeline.stages[index + 1];
+    if (next === undefined) {
+      // The gate is on the last stage: approving finishes the worker's pipeline.
+      const now = DateTime.formatIso(yield* DateTime.now);
+      yield* save({
+        threadId: workerThreadId,
+        pipelineId: workerState.pipelineId,
+        stageId: workerState.stageId,
+        input: workerState.input,
+        status: "done",
+        detail: null,
+        history: [
+          ...workerState.history,
+          { stageId: workerState.stageId, outcome: "done", at: now },
+        ],
+        continuations: workerState.continuations,
+      });
+    } else {
+      yield* startStage({
+        pipelineId: run.pipelineId,
+        stageId: next.id,
+        commandId: CommandId.make(`pipeline-run:${run.runId}:approve:${run.cycle}`),
+        threadId: workerThreadId,
+        expected: { pipelineId: workerState.pipelineId, stageId: workerState.stageId },
+        input: run.input,
+        automation: "auto",
+        creationSource: "server",
+      });
+    }
+    const approved = yield* saveRun({ ...run, status: "running", waiting: null, detail: null });
+    yield* requestReconcile(approved.runId);
+    return approved;
+  });
+
+  const endRunCycle = Effect.fn("PipelineService.endRunCycle")(function* (
+    input: PipelineRunReasonInput,
+  ) {
+    const run = yield* ownedRun(input);
+    if (
+      run.waiting === null ||
+      (run.waiting.kind !== "worker" && run.waiting.kind !== "approval")
+    ) {
+      return yield* failure("This run is not waiting on a worker or a gate.");
+    }
+    if (input.reason.trim() === "") {
+      return yield* failure("A reason is required to end the cycle.");
+    }
+    const recorded = yield* recordCycle(run, "rejected", input.reason);
+    yield* requestReconcile(input.runId);
+    return recorded;
+  });
+
+  const escalateRun = Effect.fn("PipelineService.escalateRun")(function* (
+    input: PipelineRunReasonInput,
+  ) {
+    const run = yield* ownedRun(input);
+    if (run.waiting === null) {
+      return yield* failure("This run is not waiting.");
+    }
+    if (input.reason.trim() === "") {
+      return yield* failure("A reason is required to escalate.");
+    }
+    const waiting =
+      run.waiting.kind === "rejections"
+        ? { ...run.waiting, detail: input.reason }
+        : {
+            kind: "escalation" as const,
+            detail: input.reason,
+            ownerNotified: run.waiting.ownerNotified,
+          };
+    return yield* saveRun({ ...run, waiting });
+  });
+
+  return PipelineService.of({
+    subscribe,
+    current,
+    startStage,
+    recordStage,
+    leave,
+    setAutomation,
+    startRun,
+    stopRun,
+    resumeRun,
+    approveRunStage,
+    endRunCycle,
+    escalateRun,
+  });
 });
 
 /** Production seams: the wide orchestrator and thread services, narrowed to what pipelines read. */
@@ -1077,6 +2681,17 @@ const liveSeams = Layer.mergeAll(
         sendToThread: Effect.fn("PipelineThreadAccess.sendToThread")(function (input) {
           return Effect.asVoid(threads.sendToThread(input));
         }),
+        closeThread: Effect.fn("PipelineThreadAccess.closeThread")(function (input) {
+          return Effect.asVoid(
+            threads.closeThread({
+              action: "settle",
+              threadId: input.threadId,
+              commandId: input.commandId,
+              byOwnAgent: false,
+            }),
+          );
+        }),
+        interruptThread: threads.interruptThread,
       });
     }),
   ),
@@ -1087,6 +2702,91 @@ const liveSeams = Layer.mergeAll(
       return PipelineEventSource.of({
         streamDomainEvents: orchestrator.streamDomainEvents,
         streamStoredEventsFrom: orchestrator.streamStoredEventsFrom,
+      });
+    }),
+  ),
+  Layer.effect(
+    PipelineRunLaunch,
+    Effect.gen(function* () {
+      const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+      return PipelineRunLaunch.of({
+        launchThread: Effect.fn("PipelineRunLaunch.launchThread")(function* (input) {
+          const result = yield* threadLaunch
+            .launch({
+              commandId: input.commandId,
+              projectId: input.projectId,
+              title: input.title,
+              titleRenamed: true,
+              group: input.group,
+              workspaceStrategy: input.workspaceStrategy,
+              ...(input.initialText === undefined
+                ? {}
+                : { initialMessage: { text: input.initialText, attachments: [] } }),
+              modelSelection: input.modelSelection,
+              runtimeMode: input.runtimeMode,
+              interactionMode: input.interactionMode,
+              createdBy: "user",
+              creationSource: "server",
+            })
+            .pipe(
+              Effect.mapError((cause) =>
+                failure(`Could not launch the run thread: ${cause.message}`, cause),
+              ),
+            );
+          return {
+            threadId: result.threadId,
+            worktreePath: result.projection.thread.worktreePath,
+          };
+        }),
+      });
+    }),
+  ),
+  Layer.effect(
+    PipelineRunFiles,
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const projects = yield* ProjectService.ProjectService;
+      return PipelineRunFiles.of({
+        projectRoot: Effect.fn("PipelineRunFiles.projectRoot")(function* (projectId) {
+          const project = yield* projects
+            .getById(projectId)
+            .pipe(Effect.mapError((cause) => failure("Could not read the project.", cause)));
+          return Option.isNone(project) ? null : project.value.workspaceRoot;
+        }),
+        pathExists: Effect.fn("PipelineRunFiles.pathExists")((absolutePath: string) =>
+          fs
+            .exists(absolutePath)
+            .pipe(Effect.mapError((cause) => failure("Could not check a path.", cause))),
+        ),
+        readTextFile: Effect.fn("PipelineRunFiles.readTextFile")((absolutePath: string) =>
+          fs.readFileString(absolutePath).pipe(
+            Effect.catchTags({
+              PlatformError: (error) =>
+                error.reason._tag === "NotFound"
+                  ? Effect.succeed(null)
+                  : Effect.fail(failure("Could not read a run file.", error)),
+            }),
+          ),
+        ),
+        writeTextFile: Effect.fn("PipelineRunFiles.writeTextFile")(
+          (absolutePath: string, contents: string) =>
+            fs.makeDirectory(path.dirname(absolutePath), { recursive: true }).pipe(
+              Effect.andThen(writeFileStringAtomically({ filePath: absolutePath, contents })),
+              Effect.provideService(FileSystem.FileSystem, fs),
+              Effect.provideService(Path.Path, path),
+              Effect.mapError((cause) => failure("Could not write a run file.", cause)),
+            ),
+        ),
+        appendTextFile: Effect.fn("PipelineRunFiles.appendTextFile")(
+          (absolutePath: string, contents: string) =>
+            fs.makeDirectory(path.dirname(absolutePath), { recursive: true }).pipe(
+              Effect.andThen(fs.writeFileString(absolutePath, contents, { flag: "a" })),
+              Effect.provideService(FileSystem.FileSystem, fs),
+              Effect.provideService(Path.Path, path),
+              Effect.mapError((cause) => failure("Could not append a run file.", cause)),
+            ),
+        ),
       });
     }),
   ),

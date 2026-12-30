@@ -1,12 +1,25 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { PipelineId, PipelineStageId } from "@t3tools/contracts/pipeline";
+import { CommandId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  PipelineId,
+  PipelineRunId,
+  type PipelineRunState,
+  PipelineStageId,
+} from "@t3tools/contracts/pipeline";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { PipelinesWriteFileInput } from "@t3tools/contracts/pipelineFiles.fork";
 import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   copyPipelinesTree,
+  isPipelineRunLive,
+  isPipelineRunPaused,
   labelThreadPipelineStage,
+  pipelineRunCycleLabel,
+  pipelineRunPipelineName,
+  pipelineRunStatusLabel,
+  pipelineRunTotalsLabel,
+  pipelineRunWaitingLabel,
   planPipelineAutomationCommand,
   planPipelineCommand,
   resolveThreadPipelineProgress,
@@ -298,5 +311,90 @@ describe("copyPipelinesTree", () => {
       "no-access",
       "no-access",
     ]);
+  });
+});
+
+describe("pipeline run labels", () => {
+  const run = (over: Partial<PipelineRunState> = {}): PipelineRunState => ({
+    runId: PipelineRunId.make("run-1"),
+    commandId: CommandId.make("cmd-1"),
+    pipelineId: PipelineId.make("ticket"),
+    projectId: ProjectId.make("project-1"),
+    input: "Fix the login bug",
+    ownerThreadId: threadId,
+    ownerModelSelection: {
+      instanceId: ProviderInstanceId.make("claude"),
+      model: "claude-sonnet-4-6",
+    },
+    ownerRuntimeMode: "full-access",
+    ownerInteractionMode: "default",
+    workspace: { type: "root" },
+    cycle: 1,
+    maxCycles: 3,
+    status: "running",
+    detail: null,
+    workerThreadId: null,
+    verifierThreadId: null,
+    verifierReminded: false,
+    waiting: null,
+    holdUntil: null,
+    pendingFindings: null,
+    progressNote: null,
+    consecutiveFailures: 0,
+    consecutiveRejections: 0,
+    consecutiveDone: 0,
+    totals: { verified: 0, rejected: 0, failed: 0 },
+    history: [],
+    updatedAt: "2026-12-28T00:00:00.000Z",
+    ...over,
+  });
+
+  it("labels every status", () => {
+    expect(pipelineRunStatusLabel("running", mSource)).toBe("Running");
+    expect(pipelineRunStatusLabel("verifying", mSource)).toBe("Verifying");
+    expect(pipelineRunStatusLabel("waiting_input", mSource)).toBe("Waiting");
+    expect(pipelineRunStatusLabel("waiting_limit", mSource)).toBe("Usage limit");
+    expect(pipelineRunStatusLabel("done", mSource)).toBe("Done");
+    expect(pipelineRunStatusLabel("failed", mSource)).toBe("Failed");
+    expect(pipelineRunStatusLabel("stopped", mSource)).toBe("Stopped");
+  });
+
+  it("labels every waiting kind", () => {
+    expect(pipelineRunWaitingLabel("worker", mSource)).toBe("Worker waiting");
+    expect(pipelineRunWaitingLabel("approval", mSource)).toBe("Approval gate");
+    expect(pipelineRunWaitingLabel("escalation", mSource)).toBe("Escalated to you");
+    expect(pipelineRunWaitingLabel("rejections", mSource)).toBe("Paused after five rejections");
+  });
+
+  it("interpolates the cycle and the totals", () => {
+    expect(pipelineRunCycleLabel(run({ cycle: 3, maxCycles: 10 }), mSource)).toBe("Cycle 3 of 10");
+    expect(
+      pipelineRunTotalsLabel(run({ totals: { verified: 2, rejected: 1, failed: 0 } }), mSource),
+    ).toBe("2 verified · 1 rejected · 0 failed");
+  });
+
+  it("names the pipeline, falling back to its id", () => {
+    expect(pipelineRunPipelineName(run(), [ticket])).toBe("Ticket");
+    expect(pipelineRunPipelineName(run({ pipelineId: PipelineId.make("gone") }), [ticket])).toBe(
+      "gone",
+    );
+  });
+
+  it("marks live runs for Stop and paused runs for Resume", () => {
+    for (const status of ["running", "verifying", "waiting_input", "waiting_limit"] as const) {
+      expect(isPipelineRunLive(run({ status }))).toBe(true);
+    }
+    for (const status of ["done", "failed", "stopped"] as const) {
+      expect(isPipelineRunLive(run({ status }))).toBe(false);
+    }
+    expect(
+      isPipelineRunPaused(
+        run({ waiting: { kind: "rejections", detail: "five", ownerNotified: true } }),
+      ),
+    ).toBe(true);
+    expect(
+      isPipelineRunPaused(run({ waiting: { kind: "worker", detail: "key", ownerNotified: true } })),
+    ).toBe(false);
+    expect(isPipelineRunPaused(run())).toBe(false);
   });
 });

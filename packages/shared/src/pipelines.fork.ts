@@ -15,10 +15,20 @@ export interface PipelinesFileState {
   readonly stageSuffix: string | null;
   /** Top-level "autoStageSuffix", appended only in auto mode; null: the default. */
   readonly autoStageSuffix: string | null;
+  /** Top-level "loopSuffix", appended to every loop cycle's stage-1 prompt; null: the built-in. */
+  readonly loopSuffix: string | null;
+  /** Top-level "loopVerifyPrompt", the loop verifier's first message; null: the built-in. */
+  readonly loopVerifyPrompt: string | null;
 }
 
 const decodeEnvelope = Schema.decodeUnknownResult(PipelinesFileEnvelope);
 const decodeDefinition = Schema.decodeUnknownResult(PipelineDefinition);
+/** Fork-owned extension of the envelope: the loop prompts live outside the upstream schema. */
+const LoopPromptsFields = Schema.Struct({
+  loopSuffix: Schema.optional(Schema.String),
+  loopVerifyPrompt: Schema.optional(Schema.String),
+});
+const decodeLoopPrompts = Schema.decodeUnknownResult(LoopPromptsFields);
 
 const firstDuplicate = (values: ReadonlyArray<string>) =>
   values.find((value, index) => values.indexOf(value) !== index);
@@ -37,6 +47,8 @@ export function decodePipelinesValue(
       ],
       stageSuffix: null,
       autoStageSuffix: null,
+      loopSuffix: null,
+      loopVerifyPrompt: null,
     };
   }
   const pipelines: PipelineDefinition[] = [];
@@ -62,11 +74,18 @@ export function decodePipelinesValue(
       pipelines.push(pipeline);
     }
   }
+  const loopPrompts = decodeLoopPrompts(value);
+  if (Result.isFailure(loopPrompts)) {
+    issues.push(`loopSuffix and loopVerifyPrompt must be strings: ${loopPrompts.failure.message}`);
+  }
+  const loopPromptFields = Result.isFailure(loopPrompts) ? undefined : loopPrompts.success;
   return {
     pipelines,
     issues,
     stageSuffix: file.success.stageSuffix ?? null,
     autoStageSuffix: file.success.autoStageSuffix ?? null,
+    loopSuffix: loopPromptFields?.loopSuffix ?? null,
+    loopVerifyPrompt: loopPromptFields?.loopVerifyPrompt ?? null,
   };
 }
 

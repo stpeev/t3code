@@ -12,11 +12,13 @@ import {
   CommandId,
   IsoDateTime,
   PositiveInt,
+  ProjectId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { OrchestrationV2CreationSource } from "./orchestrationV2.ts";
+import { ProviderInteractionMode, RuntimeMode } from "./providerPolicy.ts";
 
 export const PIPELINES_FILE_NAME = "pipelines.yaml";
 export const MAX_PIPELINES = 50;
@@ -183,6 +185,102 @@ export const ThreadPipelineState = Schema.Struct({
 });
 export type ThreadPipelineState = typeof ThreadPipelineState.Type;
 
+export const PIPELINE_RUNS_FILE_NAME = "pipeline-runs.json";
+
+export const PipelineRunId = TrimmedNonEmptyString.pipe(Schema.brand("PipelineRunId"));
+export type PipelineRunId = typeof PipelineRunId.Type;
+
+/** Lifecycle of a loop run; "verifying" and "waiting_limit" are server-driven states. */
+export const PipelineRunStatus = Schema.Literals([
+  "running",
+  "verifying",
+  "waiting_input",
+  "waiting_limit",
+  "done",
+  "failed",
+  "stopped",
+]);
+export type PipelineRunStatus = typeof PipelineRunStatus.Type;
+
+export const PipelineRunCycle = Schema.Struct({
+  cycle: PositiveInt,
+  outcome: Schema.Literals(["verified", "rejected", "failed", "stopped"]),
+  /** At most 500 characters; full findings live in the run directory. */
+  detail: Schema.optional(Schema.String),
+  /** Null when the cycle never launched a worker (a launch failure). */
+  workerThreadId: Schema.NullOr(ThreadId),
+  verifierThreadId: Schema.NullOr(ThreadId),
+  at: IsoDateTime,
+});
+export type PipelineRunCycle = typeof PipelineRunCycle.Type;
+
+/** A loop run. All control state is persisted here; the feature is unshipped, so no migration. */
+export const PipelineRunState = Schema.Struct({
+  runId: PipelineRunId,
+  commandId: CommandId,
+  pipelineId: PipelineId,
+  /** The project the run works in; persisted so a run outlives its owner thread. */
+  projectId: ProjectId,
+  input: Schema.String,
+  ownerThreadId: ThreadId,
+  /**
+   * Owner thread's title snapshotted at start; prefixes worker/verifier titles so
+   * their threads stay relatable to the owner. Optional: older records lack it.
+   */
+  ownerThreadTitle: Schema.optional(Schema.String),
+  /** Where each cycle's worker starts; the worker may move to another worktree mid-cycle. */
+  workspace: Schema.Union([
+    Schema.Struct({ type: Schema.Literal("root") }),
+    Schema.Struct({ type: Schema.Literal("worktree"), path: Schema.NullOr(Schema.String) }),
+  ]),
+  /**
+   * The worker options the run started with. baseRef makes cycle 1 create the
+   * starting worktree; later cycles reuse the path stored in workspace.
+   */
+  worker: Schema.optional(
+    Schema.Struct({
+      title: Schema.optional(Schema.String),
+      branch: Schema.optional(Schema.String),
+      baseRef: Schema.optional(Schema.String),
+    }),
+  ),
+  /** Slug or family prefix for the verifier; omitted means the worker's model. */
+  verifierModel: Schema.optional(Schema.String),
+  /**
+   * The owner's selections when the run started. Persisted so a run keeps
+   * launching workers after its owner thread is gone.
+   */
+  ownerModelSelection: ModelSelection,
+  ownerRuntimeMode: RuntimeMode,
+  ownerInteractionMode: ProviderInteractionMode,
+  cycle: PositiveInt,
+  maxCycles: PositiveInt,
+  status: PipelineRunStatus,
+  detail: Schema.NullOr(Schema.String),
+  workerThreadId: Schema.NullOr(ThreadId),
+  verifierThreadId: Schema.NullOr(ThreadId),
+  verifierReminded: Schema.Boolean,
+  waiting: Schema.NullOr(
+    Schema.Struct({
+      kind: Schema.Literals(["worker", "approval", "escalation", "rejections"]),
+      detail: Schema.String,
+      ownerNotified: Schema.Boolean,
+    }),
+  ),
+  holdUntil: Schema.NullOr(IsoDateTime),
+  pendingFindings: Schema.NullOr(Schema.String),
+  /** Set when the last cycle left no new progress file; carried into the next prompt. */
+  progressNote: Schema.NullOr(Schema.String),
+  consecutiveFailures: Schema.Int,
+  consecutiveRejections: Schema.Int,
+  consecutiveDone: Schema.Int,
+  totals: Schema.Struct({ verified: Schema.Int, rejected: Schema.Int, failed: Schema.Int }),
+  /** The last 20 cycles; the server trims older entries when recording. */
+  history: Schema.Array(PipelineRunCycle),
+  updatedAt: IsoDateTime,
+});
+export type PipelineRunState = typeof PipelineRunState.Type;
+
 /**
  * Top-level shape of pipelines.yaml: the pipelines plus the optional prompt
  * suffixes appended to every stage prompt. Unknown keys are ignored so additive
@@ -201,6 +299,11 @@ export const PipelinesSnapshot = Schema.Struct({
   /** Problems found in pipelines.yaml; the pipelines without one are still offered. */
   issues: Schema.Array(Schema.String),
   threads: Schema.Array(ThreadPipelineState),
+  /**
+   * Loop runs, oldest first; empty until a run starts. Defaulted on decode so
+   * snapshots from servers without loop runs still decode.
+   */
+  runs: Schema.Array(PipelineRunState).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   /**
    * The config file's top-level "stageSuffix", appended to every stage prompt;
    * null/absent: no rule is appended. Optional so older servers and test fixtures
@@ -224,6 +327,8 @@ export const PipelinesStartStageInput = Schema.Struct({
   modelSelection: Schema.optional(ModelSelection),
   /** Overrides the pipeline's automation mode for this thread's run; omitted: the definition's mode. */
   automation: Schema.optional(PipelineAutomation),
+  /** Appended after the stage suffixes; loop runs use it for the cycle appendix. */
+  promptAppendix: Schema.optional(Schema.String),
   creationSource: OrchestrationV2CreationSource,
 });
 export type PipelinesStartStageInput = typeof PipelinesStartStageInput.Type;
@@ -245,6 +350,20 @@ export const PipelinesSetAutomationInput = Schema.Struct({
   automation: PipelineAutomation,
 });
 export type PipelinesSetAutomationInput = typeof PipelinesSetAutomationInput.Type;
+
+/**
+ * Stops a loop run. The RPC caller is a trusted operate-scope client, so the
+ * server passes no requesting thread; agent callers go through pipeline_run_act.
+ */
+export const PipelinesStopRunInput = Schema.Struct({
+  runId: PipelineRunId,
+  reason: Schema.optional(Schema.String),
+});
+export type PipelinesStopRunInput = typeof PipelinesStopRunInput.Type;
+
+/** Resumes a loop run paused after five rejections. */
+export const PipelinesResumeRunInput = Schema.Struct({ runId: PipelineRunId });
+export type PipelinesResumeRunInput = typeof PipelinesResumeRunInput.Type;
 
 export const PipelinesSubscribeInput = Schema.Struct({});
 export type PipelinesSubscribeInput = typeof PipelinesSubscribeInput.Type;
@@ -383,6 +502,8 @@ export const PIPELINE_WS_METHODS = {
   pipelinesRecordStage: "pipelines.recordStage",
   pipelinesLeave: "pipelines.leave",
   pipelinesSetAutomation: "pipelines.setAutomation",
+  pipelinesStopRun: "pipelines.stopRun",
+  pipelinesResumeRun: "pipelines.resumeRun",
 } as const;
 
 const WsPipelinesSubscribeRpc = Rpc.make(PIPELINE_WS_METHODS.pipelinesSubscribe, {
@@ -433,6 +554,18 @@ const WsPipelinesSetAutomationRpc = Rpc.make(PIPELINE_WS_METHODS.pipelinesSetAut
   error: Schema.Union([PipelineError, EnvironmentAuthorizationError]),
 });
 
+const WsPipelinesStopRunRpc = Rpc.make(PIPELINE_WS_METHODS.pipelinesStopRun, {
+  payload: PipelinesStopRunInput,
+  success: PipelineRunState,
+  error: Schema.Union([PipelineError, EnvironmentAuthorizationError]),
+});
+
+const WsPipelinesResumeRunRpc = Rpc.make(PIPELINE_WS_METHODS.pipelinesResumeRun, {
+  payload: PipelinesResumeRunInput,
+  success: PipelineRunState,
+  error: Schema.Union([PipelineError, EnvironmentAuthorizationError]),
+});
+
 export const pipelineWsRpcs = [
   WsPipelinesSubscribeRpc,
   WsPipelinesEnsureConfigFileRpc,
@@ -442,6 +575,8 @@ export const pipelineWsRpcs = [
   WsPipelinesRecordStageRpc,
   WsPipelinesLeaveRpc,
   WsPipelinesSetAutomationRpc,
+  WsPipelinesStopRunRpc,
+  WsPipelinesResumeRunRpc,
 ] as const;
 
 // Writes the starter pipelines.yaml into the server's home, as keybinding edits do.
@@ -452,6 +587,8 @@ export const PIPELINE_CLIENT_GUARDED_RPC_SCOPES = {
   [PIPELINE_WS_METHODS.pipelinesRecordStage]: AuthOrchestrationOperateScope,
   [PIPELINE_WS_METHODS.pipelinesLeave]: AuthOrchestrationOperateScope,
   [PIPELINE_WS_METHODS.pipelinesSetAutomation]: AuthOrchestrationOperateScope,
+  [PIPELINE_WS_METHODS.pipelinesStopRun]: AuthOrchestrationOperateScope,
+  [PIPELINE_WS_METHODS.pipelinesResumeRun]: AuthOrchestrationOperateScope,
 } as const;
 
 export const PIPELINE_RPC_REQUIRED_SCOPES = {
@@ -468,4 +605,6 @@ export const PIPELINE_RPC_AGGREGATES = {
   [PIPELINE_WS_METHODS.pipelinesRecordStage]: "pipelines",
   [PIPELINE_WS_METHODS.pipelinesLeave]: "pipelines",
   [PIPELINE_WS_METHODS.pipelinesSetAutomation]: "pipelines",
+  [PIPELINE_WS_METHODS.pipelinesStopRun]: "pipelines",
+  [PIPELINE_WS_METHODS.pipelinesResumeRun]: "pipelines",
 } as const;

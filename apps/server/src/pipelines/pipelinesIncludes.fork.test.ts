@@ -38,6 +38,8 @@ const files = {
   "/cfg/pipelines.yaml": [
     "stageSuffix: !includeText ./pipelines/stage.md",
     "autoStageSuffix: !includeText ./pipelines/auto.md",
+    "loopSuffix: !includeText ./pipelines/loop.md",
+    "loopVerifyPrompt: !includeText ./pipelines/loop-verify.md",
     "pipelines:",
     "  - !include ./pipelines/standard.yaml",
     "  - !include ./pipelines/goal.yaml",
@@ -45,6 +47,8 @@ const files = {
   ].join("\n"),
   "/cfg/pipelines/stage.md": "Pipeline rule: report progress for {stageId}.",
   "/cfg/pipelines/auto.md": "Auto stages may push.",
+  "/cfg/pipelines/loop.md": "Loop cycle {cycle} of {maxCycles}: {input}.",
+  "/cfg/pipelines/loop-verify.md": "Verify cycle {cycle}: {input}.",
   "/cfg/pipelines/standard.yaml": [
     "id: standard",
     "name: Standard",
@@ -91,6 +95,8 @@ it.effect("resolves nested includes relative to each file, and text includes as 
     assert.strictEqual(state.pipelines[1]!.stages[0]!.prompt, "/goal {input}");
     assert.strictEqual(state.stageSuffix, "Pipeline rule: report progress for {stageId}.");
     assert.strictEqual(state.autoStageSuffix, "Auto stages may push.");
+    assert.strictEqual(state.loopSuffix, "Loop cycle {cycle} of {maxCycles}: {input}.");
+    assert.strictEqual(state.loopVerifyPrompt, "Verify cycle {cycle}: {input}.");
   }),
 );
 
@@ -163,9 +169,11 @@ it.effect("reassembles the canonical YAML source tree", () =>
     assert.deepEqual(state.issues, []);
     assert.deepEqual(
       state.pipelines.map((pipeline) => pipeline.id),
-      ["standard", "goal", "epic", "epic-story"],
+      ["standard", "goal", "epic", "epic-story", "loop"],
     );
     assert.strictEqual(state.stageSuffix, split["/cfg/pipelines/stage.md"]);
     assert.strictEqual(state.autoStageSuffix, split["/cfg/pipelines/auto.md"]);
+    assert.strictEqual(state.loopSuffix, split["/cfg/pipelines/loop.md"]);
+    assert.strictEqual(state.loopVerifyPrompt, split["/cfg/pipelines/loop-verify.md"]);
   }),
 );

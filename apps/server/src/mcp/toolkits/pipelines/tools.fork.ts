@@ -1,8 +1,10 @@
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
   PipelineAutomation,
   PipelineId,
+  PipelineRunId,
+  PipelineRunState,
   PipelineStageId,
   ThreadPipelineState,
 } from "@t3tools/contracts/pipeline";
@@ -39,6 +41,7 @@ const PipelineStatusTool = Tool.make("pipeline_status", {
       }),
     ),
     threads: Schema.Array(ThreadPipelineState),
+    runs: Schema.Array(PipelineRunState),
     issues: Schema.Array(Schema.String),
   }),
   failure: OrchestratorMcpFailure,
@@ -72,4 +75,58 @@ const PipelineStartTool = Tool.make("pipeline_start", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromSubagents);
 
-export const PipelinesToolkit = Toolkit.make(PipelineStatusTool, PipelineStartTool);
+const PipelineRunStartTool = Tool.make("pipeline_run_start", {
+  description:
+    "Start a loop run: the pipeline repeats on the same input, each cycle in a fresh worker thread, up to maxCycles. When a worker finishes, a fresh verifier thread checks its claim; the run ends at the cycle limit, after two cycles in a row find nothing left, or after three failed cycles in a row. The calling thread becomes the owner and is woken only when a worker waits or the run ends. Retries with the same commandId return the existing run.",
+  parameters: Schema.Struct({
+    commandId: Schema.optional(CommandId),
+    pipelineId: PipelineId,
+    input: Schema.String.check(Schema.isMaxLength(20000)),
+    maxCycles: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 })),
+    worker: Schema.optional(
+      Schema.Struct({
+        title: Schema.optional(Schema.String),
+        branch: Schema.optional(Schema.String),
+        baseRef: Schema.optional(Schema.String),
+      }),
+    ),
+    verifierModel: Schema.optional(Schema.String),
+  }),
+  success: PipelineRunState,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Start a loop run")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromSubagents);
+
+const PipelineRunActTool = Tool.make("pipeline_run_act", {
+  description:
+    "Act on a loop run your thread owns. approve_stage: start the worker's next stage when the run waits at an approval gate. end_cycle: reject the waiting cycle, with a reason. escalate: hand the waiting detail to the human, with a reason. resume: continue a run paused after five rejections. stop: interrupt the active turn and end the run, with an optional reason. A run that does not exist or belongs to another thread gives one uniform error.",
+  parameters: Schema.Struct({
+    runId: PipelineRunId,
+    action: Schema.Literals(["approve_stage", "end_cycle", "escalate", "resume", "stop"]),
+    reason: Schema.optional(Schema.String.check(Schema.isMaxLength(2000))),
+  }),
+  success: PipelineRunState,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Act on a loop run")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromSubagents);
+
+export const PipelinesToolkit = Toolkit.make(
+  PipelineStatusTool,
+  PipelineStartTool,
+  PipelineRunStartTool,
+  PipelineRunActTool,
+);

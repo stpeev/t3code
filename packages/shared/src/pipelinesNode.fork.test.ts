@@ -72,10 +72,13 @@ describe("pipelinesStarterFiles", () => {
       "pipelines.yaml",
       "pipelines/stage.md",
       "pipelines/auto.md",
+      "pipelines/loop.md",
+      "pipelines/loop-verify.md",
       "pipelines/standard.yaml",
       "pipelines/goal.yaml",
       "pipelines/epic.yaml",
       "pipelines/epic-story.yaml",
+      "pipelines/loop.yaml",
     ]);
     for (const file of files) {
       expect(file.text).toBe(

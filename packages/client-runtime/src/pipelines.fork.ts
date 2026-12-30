@@ -4,6 +4,8 @@ import type {
   PipelineAutomation,
   PipelineDefinition,
   PipelineId,
+  PipelineRunState,
+  PipelineRunStatus,
   PipelineStage,
   PipelineStageExecution,
   PipelineStageStatus,
@@ -309,4 +311,76 @@ export async function copyPipelinesTree(
     targetsOutcomes.push({ machine, files });
   }
   return { source, targets: targetsOutcomes };
+}
+
+/** Human label for a run's status. */
+export function pipelineRunStatusLabel(status: PipelineRunStatus, m: M): string {
+  switch (status) {
+    case "running":
+      return m(msg("Running"));
+    case "verifying":
+      return m(msg("Verifying"));
+    case "waiting_input":
+      return m(msg("Waiting"));
+    case "waiting_limit":
+      return m(msg("Usage limit"));
+    case "done":
+      return m(msg("Done"));
+    case "failed":
+      return m(msg("Failed"));
+    case "stopped":
+      return m(msg("Stopped"));
+  }
+}
+
+/** Human label for what a run waits on. */
+export function pipelineRunWaitingLabel(
+  kind: NonNullable<PipelineRunState["waiting"]>["kind"],
+  m: M,
+): string {
+  switch (kind) {
+    case "worker":
+      return m(msg("Worker waiting"));
+    case "approval":
+      return m(msg("Approval gate"));
+    case "escalation":
+      return m(msg("Escalated to you"));
+    case "rejections":
+      return m(msg("Paused after five rejections"));
+  }
+}
+
+/** "Cycle 3 of 10" for a run. */
+export function pipelineRunCycleLabel(run: PipelineRunState, m: M): string {
+  return m(msg`Cycle ${{ cycle: run.cycle }} of ${{ maxCycles: run.maxCycles }}`);
+}
+
+/** "2 verified · 1 rejected · 0 failed" for a run's totals. */
+export function pipelineRunTotalsLabel(run: PipelineRunState, m: M): string {
+  return m(
+    msg`${{ verified: run.totals.verified }} verified · ${{ rejected: run.totals.rejected }} rejected · ${{ failed: run.totals.failed }} failed`,
+  );
+}
+
+/** The pipeline's name for a run, falling back to its id. */
+export function pipelineRunPipelineName(
+  run: PipelineRunState,
+  pipelines: ReadonlyArray<PipelineDefinition>,
+): string {
+  return pipelines.find((pipeline) => pipeline.id === run.pipelineId)?.name ?? run.pipelineId;
+}
+
+/** True while Stop applies: the run has not ended. */
+export function isPipelineRunLive(run: PipelineRunState): boolean {
+  return (
+    run.status === "running" ||
+    run.status === "verifying" ||
+    run.status === "waiting_input" ||
+    run.status === "waiting_limit"
+  );
+}
+
+/** True while Resume applies: the run paused after five rejections. */
+export function isPipelineRunPaused(run: PipelineRunState): boolean {
+  return run.waiting?.kind === "rejections";
 }

@@ -1,0 +1,17 @@
+id: loop
+name: Loop
+automation: auto
+maxContinuations: 5
+stages:
+  - id: watching
+    name: Watching
+    prompt: |-
+      Loop owner: {input}
+
+      Start one loop run with pipeline_run_start: pick the pipeline the request names (default "goal"), pass the request as input, and choose maxCycles. Then end your reply with `PIPELINE: WAITING: the loop run is running`. After that, act only when a wake-up message arrives: answer a waiting worker in its thread with t3_thread_send, or call pipeline_run_act with the action the message names (approve_stage, end_cycle, escalate, resume, stop). When a wake-up says the run ended, end your reply with `PIPELINE: DONE`.
+    approval: false
+  - id: done
+    name: Done
+    prompt: |-
+      The loop run ended. Summarize what it achieved for the request: {input}. End your reply with `PIPELINE: DONE` and stop.
+    approval: false

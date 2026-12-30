@@ -37,6 +37,7 @@ import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { PipelineRunsSection } from "./PipelineRunsSection.fork";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { msg, T, type M, useMessages } from "gt-react";
@@ -621,6 +622,11 @@ function PipelinesSettingsBody() {
           )}
         </div>
       </SettingsSection>
+      <PipelineRunsSection
+        environmentId={environmentId}
+        snapshot={snapshot ?? null}
+        connected={connected}
+      />
     </SettingsPageContainer>
   );
 }

@@ -2,6 +2,8 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   PipelineError,
   PipelineId,
+  PipelineRunId,
+  type PipelineRunState,
   PipelineStageId,
   type PipelinesSnapshot,
   type PipelinesStartStageInput,
@@ -58,6 +60,7 @@ const snapshot: PipelinesSnapshot = {
   ],
   issues: [],
   threads: [storyState],
+  runs: [],
 };
 
 const invocation = (
@@ -84,6 +87,9 @@ const makePipelineServiceFake = (overrides: {
   readonly startStage: (
     input: PipelinesStartStageInput,
   ) => Effect.Effect<ThreadPipelineState, PipelineError>;
+  readonly approveRunStage?: (
+    input: PipelineService.PipelineRunTargetInput,
+  ) => Effect.Effect<PipelineRunState, PipelineError>;
 }): PipelineService.PipelineService["Service"] => ({
   subscribe: Stream.die("subscribe is not exercised by the pipelines handler tests"),
   current: overrides.current,
@@ -91,15 +97,30 @@ const makePipelineServiceFake = (overrides: {
   recordStage: () => Effect.die("recordStage is not exercised by the pipelines handler tests"),
   leave: () => Effect.die("leave is not exercised by the pipelines handler tests"),
   setAutomation: () => Effect.die("setAutomation is not exercised by the pipelines handler tests"),
+  startRun: () => Effect.die("startRun is not exercised by the pipelines handler tests"),
+  stopRun: () => Effect.die("stopRun is not exercised by the pipelines handler tests"),
+  resumeRun: () => Effect.die("resumeRun is not exercised by the pipelines handler tests"),
+  approveRunStage:
+    overrides.approveRunStage ??
+    (() => Effect.die("approveRunStage is not exercised by the pipelines handler tests")),
+  endRunCycle: () => Effect.die("endRunCycle is not exercised by the pipelines handler tests"),
+  escalateRun: () => Effect.die("escalateRun is not exercised by the pipelines handler tests"),
 });
 
-const makeHarness = Effect.fn("makePipelinesToolkitHarness")(function* () {
+const makeHarness = Effect.fn("makePipelinesToolkitHarness")(function* (
+  overrides: {
+    readonly approveRunStage?: (
+      input: PipelineService.PipelineRunTargetInput,
+    ) => Effect.Effect<PipelineRunState, PipelineError>;
+  } = {},
+) {
   const started = yield* Ref.make<ReadonlyArray<PipelinesStartStageInput>>([]);
   const layerDependencies = Layer.mergeAll(
     Layer.succeed(
       PipelineService.PipelineService,
       makePipelineServiceFake({
         current: Effect.succeed(snapshot),
+        ...overrides,
         startStage: (input) =>
           Ref.update(started, (all) => [...all, input]).pipe(
             Effect.andThen(
@@ -184,9 +205,35 @@ describe("pipeline toolkit handlers", () => {
       const start = yield* harness.call("pipeline_start", { threadId: STORY, pipelineId: story }, [
         "preview",
       ]);
+      const act = yield* harness.call(
+        "pipeline_run_act",
+        { runId: PipelineRunId.make("run-1"), action: "stop" },
+        ["preview"],
+      );
       expect(status).toMatchObject({ code: "capability_denied" });
       expect(start).toMatchObject({ code: "capability_denied" });
+      expect(act).toMatchObject({ code: "capability_denied" });
       expect(yield* Ref.get(harness.started)).toEqual([]);
+    }),
+  );
+
+  it.effect("pipeline_run_act routes the action with the calling thread as requester", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<PipelineService.PipelineRunTargetInput>>([]);
+      const harness = yield* makeHarness({
+        approveRunStage: (input) =>
+          Ref.update(seen, (all) => [...all, input]).pipe(
+            Effect.andThen(Effect.fail(new PipelineError({ message: "sentinel" }))),
+          ),
+      });
+      const runId = PipelineRunId.make("run-1");
+      const refused = yield* harness.call("pipeline_run_act", { runId, action: "approve_stage" });
+      expect(refused).toMatchObject({
+        _tag: "OrchestratorMcpFailure",
+        code: "invalid_request",
+        message: "sentinel",
+      });
+      expect(yield* Ref.get(seen)).toEqual([{ runId, requestedBy: CALLER }]);
     }),
   );
 });

@@ -11,7 +11,10 @@ import {
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2PendingRuntimeRequestSummary,
+  OrchestrationV2ProviderFailureClass,
+  OrchestrationV2ShellThreadStatus,
 } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   PIPELINES_FILE_NAME,
@@ -69,6 +72,8 @@ const suffixes = {
 };
 const definitions: PipelineDefinitions.PipelineDefinitionsState = {
   ...suffixes,
+  loopSuffix: null,
+  loopVerifyPrompt: null,
   pipelines: [
     {
       id: ticket,
@@ -163,6 +168,13 @@ interface FakeThread {
   modelSelection: ModelSelection;
   /** A turn sent by someone other than the server, waiting behind the running one. */
   queuedHumanTurn: boolean;
+  worktreePath: string | null;
+  status: OrchestrationV2ShellThreadStatus;
+  lastErrorClass: OrchestrationV2ProviderFailureClass | null;
+  usageLimitResetAt: string | null;
+  runtimeMode: RuntimeMode;
+  interactionMode: ProviderInteractionMode;
+  settledAt: DateTime.Utc | null;
 }
 
 const threadInstanceId = ProviderInstanceId.make("claude");
@@ -174,6 +186,13 @@ const makeThread = (): FakeThread => ({
   deletedAt: null,
   modelSelection: { instanceId: threadInstanceId, model: "claude-sonnet-4-6" },
   queuedHumanTurn: false,
+  worktreePath: null,
+  status: "idle",
+  lastErrorClass: null,
+  usageLimitResetAt: null,
+  runtimeMode: "full-access",
+  interactionMode: "default",
+  settledAt: null,
 });
 
 const layerConfig = () =>
@@ -241,6 +260,14 @@ const withService = <A, E, R>(
                     pendingRuntimeRequest: thread.pendingRuntimeRequest,
                     deletedAt: thread.deletedAt,
                     modelSelection: thread.modelSelection,
+                    worktreePath: thread.worktreePath,
+                    status: thread.status,
+                    lastErrorClass: thread.lastErrorClass,
+                    usageLimitResetAt: thread.usageLimitResetAt,
+                    limitRecovery: null,
+                    runtimeMode: thread.runtimeMode,
+                    interactionMode: thread.interactionMode,
+                    settledAt: thread.settledAt,
                   },
             ),
           hasQueuedHumanTurn: () => Effect.sync(() => thread?.queuedHumanTurn === true),
@@ -248,7 +275,35 @@ const withService = <A, E, R>(
             Effect.sync(() => {
               sent.push(input);
             }).pipe(Effect.andThen(Queue.offer(sentQueue, input)), Effect.asVoid),
+          closeThread: () => Effect.void,
+          interruptThread: () => Effect.succeed({ type: "no_active_run" }) as Effect.Effect<never>,
         }),
+      ),
+      Layer.succeed(
+        PipelineService.PipelineRunLaunch,
+        PipelineService.PipelineRunLaunch.of({
+          launchThread: () => Effect.die("launchThread is not exercised by these tests"),
+        }),
+      ),
+      Layer.succeed(
+        PipelineService.PipelineRunFiles,
+        (() => {
+          // Real in-memory files; no test in this file starts a run.
+          const runFiles = new Map<string, string>();
+          return PipelineService.PipelineRunFiles.of({
+            projectRoot: () => Effect.succeed("/fake/project"),
+            pathExists: (absolutePath) => Effect.sync(() => runFiles.has(absolutePath)),
+            readTextFile: (absolutePath) => Effect.sync(() => runFiles.get(absolutePath) ?? null),
+            writeTextFile: (absolutePath, contents) =>
+              Effect.sync(() => {
+                runFiles.set(absolutePath, contents);
+              }).pipe(Effect.asVoid),
+            appendTextFile: (absolutePath, contents) =>
+              Effect.sync(() => {
+                runFiles.set(absolutePath, (runFiles.get(absolutePath) ?? "") + contents);
+              }).pipe(Effect.asVoid),
+          });
+        })(),
       ),
       Layer.succeed(
         PipelineService.PipelineChildLaunch,

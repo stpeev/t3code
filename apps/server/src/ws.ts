@@ -3768,6 +3768,20 @@ const layerWsRpc = (
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(pipelines.setAutomation(input)),
             ),
+          [WS_METHODS.pipelinesStopRun]: (input) =>
+            Effect.annotateCurrentSpan({ "pipelines.run_id": input.runId }).pipe(
+              Effect.andThen(
+                pipelines.stopRun({
+                  runId: input.runId,
+                  requestedBy: null,
+                  ...(input.reason === undefined ? {} : { reason: input.reason }),
+                }),
+              ),
+            ),
+          [WS_METHODS.pipelinesResumeRun]: (input) =>
+            Effect.annotateCurrentSpan({ "pipelines.run_id": input.runId }).pipe(
+              Effect.andThen(pipelines.resumeRun({ runId: input.runId, requestedBy: null })),
+            ),
           [WS_METHODS.issuesList]: (input) => issues.list(input),
           [WS_METHODS.issuesSummaries]: (input) => issues.summaries(input),
           [WS_METHODS.issuesDetail]: (input) => issues.detail(input),

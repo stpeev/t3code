@@ -56,6 +56,8 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         issues: [],
         stageSuffix: null,
         autoStageSuffix: null,
+        loopSuffix: null,
+        loopVerifyPrompt: null,
       });
     }).pipe(Effect.provide(layerDefinitions())),
   );
@@ -73,7 +75,7 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
 
       assert.deepEqual(result, { path: definitions.configPath, created: true });
       // The seeded tree is exactly the canonical default, suffixes included.
-      assert.deepEqual(pipelineIds(state), ["standard", "goal", "epic", "epic-story"]);
+      assert.deepEqual(pipelineIds(state), ["standard", "goal", "epic", "epic-story", "loop"]);
       assert.deepEqual(state.issues, []);
       assert.strictEqual(
         state.stageSuffix,
@@ -82,6 +84,14 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
       assert.strictEqual(
         state.autoStageSuffix,
         starterFiles.find((file) => file.path === "pipelines/auto.md")!.text,
+      );
+      assert.strictEqual(
+        state.loopSuffix,
+        starterFiles.find((file) => file.path === "pipelines/loop.md")!.text,
+      );
+      assert.strictEqual(
+        state.loopVerifyPrompt,
+        starterFiles.find((file) => file.path === "pipelines/loop-verify.md")!.text,
       );
       for (const file of starterFiles) {
         assert.strictEqual(yield* fs.readFileString(path.join(stateDir, file.path)), file.text);
@@ -174,6 +184,8 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         issues: [],
         stageSuffix: null,
         autoStageSuffix: null,
+        loopSuffix: null,
+        loopVerifyPrompt: null,
       });
       assert.deepEqual((yield* definitions.listFiles()).files, []);
       const readError = yield* Effect.flip(definitions.readFile({ path: "pipelines.json" }));

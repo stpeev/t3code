@@ -69,6 +69,8 @@ export interface PipelineDefinitionsState {
   readonly issues: ReadonlyArray<string>;
   readonly stageSuffix: string | null;
   readonly autoStageSuffix: string | null;
+  readonly loopSuffix: string | null;
+  readonly loopVerifyPrompt: string | null;
 }
 
 export class PipelineDefinitions extends Context.Service<
@@ -102,6 +104,8 @@ const EMPTY_STATE: PipelineDefinitionsState = {
   issues: [],
   stageSuffix: null,
   autoStageSuffix: null,
+  loopSuffix: null,
+  loopVerifyPrompt: null,
 };
 
 const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride?: string | null) {
@@ -362,6 +366,8 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
           issues: [error.message],
           stageSuffix: null,
           autoStageSuffix: null,
+          loopSuffix: null,
+          loopVerifyPrompt: null,
         } satisfies PipelineDefinitionsState),
       ),
     );
@@ -383,6 +389,8 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
                           issues: [`Could not read ${root.name}: ${error.message}`],
                           stageSuffix: null,
                           autoStageSuffix: null,
+                          loopSuffix: null,
+                          loopVerifyPrompt: null,
                         },
                   ),
               }),
@@ -394,6 +402,8 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
           issues: [error.message],
           stageSuffix: null,
           autoStageSuffix: null,
+          loopSuffix: null,
+          loopVerifyPrompt: null,
         } satisfies PipelineDefinitionsState),
       ),
     );
@@ -701,6 +711,8 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
             issues: [`Could not read ${liveRoot.name}.`],
             stageSuffix: null,
             autoStageSuffix: null,
+            loopSuffix: null,
+            loopVerifyPrompt: null,
           }
         : yield* stateFromYaml(liveRoot, rootText.text);
     if (state.issues.length > 0 && !force) {

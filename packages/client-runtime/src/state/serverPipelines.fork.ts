@@ -79,6 +79,14 @@ export function createPipelinesAtoms<R, E>(
       label: "environment-data:server:pipelines:set-automation",
       tag: WS_METHODS.pipelinesSetAutomation,
     }),
+    stopPipelineRun: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:pipelines:stop-run",
+      tag: WS_METHODS.pipelinesStopRun,
+    }),
+    resumePipelineRun: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:pipelines:resume-run",
+      tag: WS_METHODS.pipelinesResumeRun,
+    }),
     // A command, not the cached query, so copying and pushing to other machines read them live.
     readPipelinesConfigText: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:pipelines:read-config-text",
