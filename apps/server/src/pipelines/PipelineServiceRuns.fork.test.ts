@@ -625,6 +625,25 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
       ),
   );
 
+  it.effect(
+    "loop suffix takes one task when analysis finds several and preserves the no-task exit",
+    () =>
+      withRig((rig) =>
+        Effect.gen(function* () {
+          yield* rig.startRun({ maxCycles: 1 });
+          yield* rig.waitFor(() => rig.sent.length === 1);
+          const prompt = rig.sent[0]!.text;
+          assert.include(prompt, "analyze the request for the next task");
+          assert.include(prompt, "work on exactly one task in this cycle, not all of them");
+          assert.include(
+            prompt,
+            "record the others as remaining in your progress for the next cycle",
+          );
+          assert.include(prompt, "If you find nothing left to do for the request, say so there");
+        }),
+      ),
+  );
+
   it.effect("the verifier is launched into the worktree the worker moved to", () =>
     withRig((rig) =>
       Effect.gen(function* () {

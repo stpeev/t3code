@@ -9,6 +9,7 @@ import {
   PipelinesIncludeError,
   type IncludeHost,
 } from "./pipelinesIncludes.fork.ts";
+import { LOOP_SUFFIX_DEFAULT } from "./pipelineRunPrompts.fork.ts";
 
 const normalize = (path: string) => {
   const parts: string[] = [];
@@ -349,6 +350,7 @@ it.effect("reassembles the canonical YAML source tree", () =>
     assert.strictEqual(state.stageSuffix, split["/cfg/pipelines/stage.md"]);
     assert.strictEqual(state.autoStageSuffix, split["/cfg/pipelines/auto.md"]);
     assert.strictEqual(state.loopSuffix, split["/cfg/pipelines/loop.md"]);
+    assert.strictEqual(state.loopSuffix, `${LOOP_SUFFIX_DEFAULT}\n`);
     assert.strictEqual(state.loopVerifyPrompt, split["/cfg/pipelines/loop-verify.md"]);
   }),
 );
