@@ -1,6 +1,8 @@
 # Canonical default pipeline configuration, split by pipeline.
 # !include splices a parsed YAML document; !includeText splices a raw file.
 # Structured !include accepts file with select (one value) or properties (a filtered mapping).
+# runMode defaults to direct; runMode: owner uses fresh workers and owner-agent wake-ups.
+# {cycleReset} is mode-aware: fresh thread for owner, fresh provider context for direct.
 stageSuffix: !includeText ./pipelines/stage.md
 autoStageSuffix: !includeText ./pipelines/auto.md
 loopSuffix: !includeText ./pipelines/loop.md
@@ -10,6 +12,8 @@ pipelines:
   - !include ./pipelines/standard-local.yaml
   - !include ./pipelines/standard-plan.yaml
   - !include ./pipelines/goal.yaml
+  - !include ./pipelines/goal-direct.yaml
   - !include ./pipelines/epic.yaml
   - !include ./pipelines/epic-story.yaml
   - !include ./pipelines/loop.yaml
+  - !include ./pipelines/loop-direct.yaml

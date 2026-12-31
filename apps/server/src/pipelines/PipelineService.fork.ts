@@ -113,6 +113,11 @@ export interface PipelineStartRunInput {
   readonly verifierModel?: string | undefined;
 }
 
+interface PipelineStageStartOptions {
+  readonly restart?: boolean;
+  readonly freshContext?: boolean;
+}
+
 /** A run action's target. `requestedBy` null means a trusted operate-scope caller (RPC). */
 export interface PipelineRunTargetInput {
   readonly runId: PipelineRunId;
@@ -313,6 +318,11 @@ type RunStates = ReadonlyMap<PipelineRunId, PipelineRunState>;
 
 const failure = (message: string, cause?: unknown) =>
   new PipelineError({ message, ...(cause === undefined ? {} : { cause }) });
+
+const isDirectPipeline = (
+  definitions: PipelineDefinitions.PipelineDefinitionsState,
+  pipelineId: PipelineId,
+) => (definitions.runModes[pipelineId] ?? "direct") === "direct";
 
 const findStage = (
   pipelines: ReadonlyArray<PipelineDefinition>,
@@ -560,6 +570,7 @@ const make = Effect.gen(function* () {
     readonly modelSelection?: PipelinesStartStageInput["modelSelection"];
     readonly automation?: PipelineAutomation;
     readonly promptAppendix?: string;
+    readonly freshContext?: boolean;
   }) {
     const previous = (yield* SubscriptionRef.get(statesRef)).get(input.threadId);
     const { pipelines, stageSuffix, autoStageSuffix } = yield* definitions.current;
@@ -631,6 +642,7 @@ const make = Effect.gen(function* () {
         text: renderedPrompt,
         attachments: [],
         ...(modelSelection === undefined ? {} : { modelSelection }),
+        ...(input.freshContext === true ? { freshContext: true } : {}),
         mode: "queue",
         createdBy: "user",
         creationSource: input.creationSource,
@@ -649,17 +661,20 @@ const make = Effect.gen(function* () {
     });
   });
 
-  const startStage: PipelineService["Service"]["startStage"] = Effect.fn(
-    "PipelineService.startStage",
-  )(function* (input) {
+  const startStageWithOptions = Effect.fn("PipelineService.startStageWithOptions")(function* (
+    input: PipelinesStartStageInput,
+    options: PipelineStageStartOptions = {},
+  ) {
     const { pipelines } = yield* definitions.current;
     const stage = yield* findStage(pipelines, input.pipelineId, input.stageId);
     const current = (yield* SubscriptionRef.get(statesRef)).get(input.threadId);
     const seenCurrent =
-      input.expected === null
-        ? current === undefined
-        : current?.pipelineId === input.expected.pipelineId &&
-          current.stageId === input.expected.stageId;
+      options.restart === true
+        ? true
+        : input.expected === null
+          ? current === undefined
+          : current?.pipelineId === input.expected.pipelineId &&
+            current.stageId === input.expected.stageId;
     if (!seenCurrent) {
       return yield* failure("This thread's pipeline stage changed since you looked.");
     }
@@ -677,6 +692,11 @@ const make = Effect.gen(function* () {
         "A sub-agent stage is already running in a child thread. Wait for it to finish.",
       );
     }
+    if (options.restart === true && current !== undefined) {
+      const states = new Map(yield* SubscriptionRef.get(statesRef));
+      states.delete(input.threadId);
+      yield* persist(states);
+    }
     const pipelineInput =
       input.input ?? (current?.pipelineId === input.pipelineId ? current.input : thread.title);
     return yield* sendStage({
@@ -691,8 +711,12 @@ const make = Effect.gen(function* () {
       ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
       ...(input.automation === undefined ? {} : { automation: input.automation }),
       ...(input.promptAppendix === undefined ? {} : { promptAppendix: input.promptAppendix }),
+      ...(options.freshContext === true ? { freshContext: true } : {}),
     });
   }, lock.withPermits(1));
+
+  const startStage: PipelineService["Service"]["startStage"] = (input) =>
+    startStageWithOptions(input);
 
   const recordStage: PipelineService["Service"]["recordStage"] = Effect.fn(
     "PipelineService.recordStage",
@@ -843,12 +867,16 @@ const make = Effect.gen(function* () {
     return CommandId.make(`pipeline-run:${run.runId}:wake:${kind}:${run.cycle}:${hash}`);
   };
 
-  /** Sends one wake-up to the owner thread. False when the owner is gone or the send failed. */
+  /**
+   * Sends one wake-up to the owner thread. False when the owner is gone or the send failed.
+   * Direct runs deliberately skip the agent wake-up and report it as handled, so waits do not retry.
+   */
   const notifyOwner = Effect.fn("PipelineService.notifyOwner")(function* (
     run: PipelineRunState,
     kind: "worker" | "approval" | "rejections" | "end" | "cycle",
     text: string,
   ) {
+    if (isDirectPipeline(yield* definitions.current, run.pipelineId)) return true;
     const ownerShell = yield* getShell(run.ownerThreadId);
     if (ownerShell === null || ownerShell.deletedAt !== null) return false;
     const detail =
@@ -1033,11 +1061,14 @@ const make = Effect.gen(function* () {
         `Reached the cycle limit of ${run.maxCycles}; the last cycle was ${outcome}.`,
       );
     }
+    const direct = isDirectPipeline(yield* definitions.current, run.pipelineId);
+    // Direct mode keeps the worker and uses verifying + no verifier as the persisted
+    // "restart this worker" marker. Owner mode keeps the existing fresh-launch path.
     const advanced: PipelineRunState = {
       ...recorded,
       cycle: run.cycle + 1,
-      status: "running",
-      workerThreadId: null,
+      status: direct ? "verifying" : "running",
+      workerThreadId: direct ? run.workerThreadId : null,
       verifierThreadId: null,
     };
     if (outcome === "rejected" && consecutiveRejections >= 5) {
@@ -1091,8 +1122,14 @@ const make = Effect.gen(function* () {
     stage: PipelineStage,
     resend = false,
   ) {
-    if (run.workerThreadId === null) return;
-    const { loopSuffix } = yield* definitions.current;
+    const workerThreadId = run.workerThreadId;
+    if (workerThreadId === null) return false;
+    const definitionState = yield* definitions.current;
+    const { loopSuffix } = definitionState;
+    const direct = isDirectPipeline(definitionState, run.pipelineId);
+    const restart =
+      direct &&
+      (run.history.length > 0 || (yield* SubscriptionRef.get(statesRef)).has(workerThreadId));
     const projectRoot = yield* runFiles.projectRoot(run.projectId);
     const dir = projectRoot === null ? null : path.join(projectRoot, runDirRelative(run.runId));
     const progress =
@@ -1101,35 +1138,46 @@ const make = Effect.gen(function* () {
       dir === null ? null : yield* runFiles.readTextFile(path.join(dir, RUN_VERIFICATION_FILE));
     const appendix = buildWorkerAppendix({
       loopSuffixTemplate: loopSuffix ?? LOOP_SUFFIX_DEFAULT,
-      params: { input: run.input, cycle: run.cycle, maxCycles: run.maxCycles },
+      params: {
+        input: run.input,
+        cycle: run.cycle,
+        maxCycles: run.maxCycles,
+        cycleReset: direct ? "with fresh provider context in the same thread" : "in a fresh thread",
+      },
       progress,
       progressNote: run.progressNote,
       lastVerification: lastVerificationBody(verification),
       pendingFindings: run.pendingFindings,
     });
-    yield* startStage({
-      pipelineId: run.pipelineId,
-      stageId: stage.id,
-      commandId: CommandId.make(
-        resend
-          ? runRetryCommandId(run.runId, run.cycle, "worker-stage-1")
-          : runCommandId(run.runId, run.cycle, "worker-stage-1"),
-      ),
-      threadId: run.workerThreadId,
-      expected: null,
-      input: run.input,
-      automation: "auto",
-      promptAppendix: appendix,
-      creationSource: "server",
-    }).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("could not start the worker's first stage; the next pass retries", {
-          runId: run.runId,
-          cycle: run.cycle,
-          cause,
-        }),
+    const result = yield* Effect.result(
+      startStageWithOptions(
+        {
+          pipelineId: run.pipelineId,
+          stageId: stage.id,
+          commandId: CommandId.make(
+            resend
+              ? runRetryCommandId(run.runId, run.cycle, "worker-stage-1")
+              : runCommandId(run.runId, run.cycle, "worker-stage-1"),
+          ),
+          threadId: workerThreadId,
+          expected: null,
+          input: run.input,
+          automation: "auto",
+          promptAppendix: appendix,
+          creationSource: "server",
+        },
+        { restart, freshContext: restart },
       ),
     );
+    if (Result.isFailure(result)) {
+      yield* Effect.logWarning("could not start the worker's first stage; the next pass retries", {
+        runId: run.runId,
+        cycle: run.cycle,
+        cause: result.failure,
+      });
+      return false;
+    }
+    return true;
   });
 
   /** Poll bounds for worktree provisioning, which runs as a thread setup stage after launch. */
@@ -1369,6 +1417,16 @@ const make = Effect.gen(function* () {
       run.workerThreadId === null
         ? undefined
         : (yield* SubscriptionRef.get(statesRef)).get(run.workerThreadId);
+    if (
+      run.verifierThreadId === null &&
+      workerState?.status === "done" &&
+      run.history.length > 0 &&
+      isDirectPipeline(yield* definitions.current, run.pipelineId)
+    ) {
+      // The hold interrupted a direct restart, not a verifier turn. Restore its marker.
+      yield* saveRun({ ...run, status: "verifying", holdUntil: null });
+      return true;
+    }
     if (workerState?.status === "done" && run.verifierThreadId !== null) {
       // The cut-off turn was the verifier's.
       const verifierShell = yield* getShell(run.verifierThreadId);
@@ -1536,6 +1594,53 @@ const make = Effect.gen(function* () {
     return true;
   });
 
+  /** Restarts a direct run's reused worker after its previous cycle was recorded. */
+  const restartDirectWorker = Effect.fn("PipelineService.restartDirectWorker")(function* (
+    run: PipelineRunState,
+    pipeline: PipelineDefinition,
+  ) {
+    const workerThreadId = run.workerThreadId;
+    if (workerThreadId === null) {
+      yield* saveRun({ ...run, status: "running" });
+      return true;
+    }
+    const workerShell = yield* getShell(workerThreadId);
+    if (workerShell === null || workerShell.deletedAt !== null) {
+      yield* recordCycle(
+        { ...run, workerThreadId: null },
+        "failed",
+        "The worker thread was deleted.",
+      );
+      return true;
+    }
+    if (
+      workerShell.status === "failed" &&
+      workerShell.lastErrorClass === "usage_limit" &&
+      workerShell.activeRunId === null
+    ) {
+      yield* holdForLimit(run, workerShell);
+      return true;
+    }
+    if (workerShell.activeRunId !== null || workerShell.pendingRuntimeRequest !== null)
+      return false;
+    const stage = pipeline.stages[0];
+    if (stage === undefined) {
+      yield* endRun(run, "failed", `Pipeline "${pipeline.name}" has no stages.`);
+      return false;
+    }
+    const started = yield* startWorkerStage(run, pipeline, stage);
+    if (!started) return false;
+    const running = yield* saveRun({
+      ...run,
+      status: "running",
+      waiting: null,
+      detail: null,
+      holdUntil: null,
+    });
+    yield* settleFinishedCycle(running);
+    return true;
+  });
+
   /**
    * Reads the run record and the observed thread states and performs the next
    * missing action. All control state comes from the record and the threads;
@@ -1551,7 +1656,8 @@ const make = Effect.gen(function* () {
       yield* settleRunThreads(run);
       return false;
     }
-    const { pipelines } = yield* definitions.current;
+    const definitionState = yield* definitions.current;
+    const { pipelines } = definitionState;
     const pipeline = pipelines.find((entry) => entry.id === run.pipelineId);
     if (pipeline === undefined) {
       yield* endRun(
@@ -1565,6 +1671,13 @@ const make = Effect.gen(function* () {
       return yield* reconcileLimitHold(run, pipeline);
     }
     if (run.waiting?.kind === "rejections") return false;
+    if (
+      run.status === "verifying" &&
+      run.verifierThreadId === null &&
+      isDirectPipeline(definitionState, run.pipelineId)
+    ) {
+      return yield* restartDirectWorker(run, pipeline);
+    }
     if (run.status === "verifying") {
       return yield* reconcileVerifier(run, pipeline);
     }
@@ -2520,10 +2633,13 @@ const make = Effect.gen(function* () {
     if (run.waiting?.kind !== "rejections") {
       return yield* failure("This run is not paused after rejections.");
     }
-    // The pause path already advanced the cycle, so clearing the wait relaunches the worker.
+    // The pause path already advanced the cycle. Direct mode restores its restart marker;
+    // owner mode clears the wait so the normal fresh-worker launch runs.
     const resumed = yield* saveRun({
       ...run,
-      status: "running",
+      status: isDirectPipeline(yield* definitions.current, run.pipelineId)
+        ? "verifying"
+        : "running",
       waiting: null,
       consecutiveRejections: 0,
       detail: null,

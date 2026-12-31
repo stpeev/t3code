@@ -40,7 +40,9 @@ import { verifierThreadTitle, workerThreadTitle } from "./pipelineRunPrompts.for
 import * as PipelineReportsExclude from "./pipelineReportsExclude.fork.ts";
 
 const goal = PipelineId.make("goal");
+const direct = PipelineId.make("goal-direct");
 const gated = PipelineId.make("gated");
+const directGated = PipelineId.make("gated-direct");
 const work = PipelineStageId.make("work");
 const plan = PipelineStageId.make("plan");
 const ownerId = ThreadId.make("thread-owner");
@@ -61,12 +63,30 @@ const definitions = {
       id: goal,
       name: "Goal",
       automation: "auto" as const,
+      runMode: "owner",
+      stages: [{ id: work, name: "Work", prompt: "Work {input}." }],
+    },
+    {
+      id: direct,
+      name: "Goal direct",
+      automation: "auto" as const,
       stages: [{ id: work, name: "Work", prompt: "Work {input}." }],
     },
     {
       id: gated,
       name: "Gated",
       automation: "auto" as const,
+      runMode: "owner",
+      stages: [
+        { id: plan, name: "Plan", prompt: "Plan {input}.", approval: true },
+        { id: work, name: "Work", prompt: "Work {input}." },
+      ],
+    },
+    {
+      id: directGated,
+      name: "Gated direct",
+      automation: "auto" as const,
+      runMode: "direct",
       stages: [
         { id: plan, name: "Plan", prompt: "Plan {input}.", approval: true },
         { id: work, name: "Work", prompt: "Work {input}." },
@@ -577,6 +597,7 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
           assert.deepEqual(workerLaunch.input.group, { id: `run-${runId}`, name: "Loop: Goal" });
           assert.deepEqual(workerLaunch.input.workspaceStrategy, { type: "root" });
           assert.include(rig.sent[0]!.text, "This is cycle 1 of 3 of a loop run");
+          assert.include(rig.sent[0]!.text, "in a fresh thread each cycle");
           assert.include(rig.sent[0]!.text, "## Progress so far");
 
           yield* driveCycle(rig, 1, "PIPELINE: DONE", "PIPELINE: VERIFIED");
@@ -1054,6 +1075,89 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
         assert.equal(ended.history[0]!.cycle, 2);
         assert.equal(ended.history[19]!.cycle, 21);
         assert.equal(ended.totals.verified, 21);
+      }),
+    ),
+  );
+
+  it.effect("direct mode reuses one worker with fresh context and keeps fresh verifiers", () =>
+    withRig((rig) =>
+      Effect.gen(function* () {
+        yield* rig.startRun({ pipelineId: direct, maxCycles: 3 });
+        const first = yield* rig.waitForRun((run) => run.workerThreadId !== null);
+        const workerId = first.workerThreadId!;
+        yield* rig.waitForThreadState(workerId);
+        yield* rig.finishTurn(workerId, "PIPELINE: DONE");
+        const firstVerification = yield* rig.waitForRun(
+          (run) => run.status === "verifying" && run.verifierThreadId !== null,
+        );
+        const firstVerifier = firstVerification.verifierThreadId!;
+        yield* rig.finishTurn(firstVerifier, "PIPELINE: VERIFIED");
+        yield* rig.waitForRun(
+          (run) => run.cycle === 2 && run.status === "running" && run.workerThreadId === workerId,
+        );
+
+        const firstFreshSend = rig.sent.find(
+          (send) => send.threadId === workerId && send.freshContext === true,
+        );
+        assert.include(firstFreshSend!.text, "cycle 2 of 3");
+        assert.include(firstFreshSend!.text, "with fresh provider context in the same thread");
+        assert.notInclude(firstFreshSend!.text, "in a fresh thread each cycle");
+        assert.equal(
+          rig.launched.filter((launch) => launch.input.title.includes(" · cycle ")).length,
+          1,
+        );
+        assert.equal(rig.sent.filter((send) => send.threadId === ownerId).length, 0);
+
+        yield* rig.finishTurn(workerId, "PIPELINE: DONE");
+        const secondVerification = yield* rig.waitForRun(
+          (run) => run.cycle === 2 && run.status === "verifying" && run.verifierThreadId !== null,
+        );
+        const secondVerifier = secondVerification.verifierThreadId!;
+        assert.notEqual(secondVerifier, firstVerifier);
+        yield* rig.finishTurn(secondVerifier, "PIPELINE: VERIFIED");
+        yield* rig.waitForRun(
+          (run) => run.cycle === 3 && run.status === "running" && run.workerThreadId === workerId,
+        );
+
+        assert.equal(
+          rig.sent.filter((send) => send.threadId === workerId && send.freshContext === true)
+            .length,
+          2,
+        );
+        assert.equal(
+          rig.launched.filter((launch) => launch.input.title.includes(" · verify ")).length,
+          2,
+        );
+        assert.equal(
+          rig.launched.filter((launch) => launch.input.title.includes(" · cycle ")).length,
+          1,
+        );
+        assert.equal(rig.sent.filter((send) => send.threadId === ownerId).length, 0);
+      }),
+    ),
+  );
+
+  it.effect("direct mode keeps human approval without waking an owner agent", () =>
+    withRig((rig) =>
+      Effect.gen(function* () {
+        const started = yield* rig.startRun({ pipelineId: directGated, maxCycles: 2 });
+        const running = yield* rig.waitForRun((run) => run.workerThreadId !== null);
+        const workerId = running.workerThreadId!;
+        yield* rig.waitForThreadState(workerId);
+        yield* rig.finishTurn(workerId, "PIPELINE: DONE");
+        const waiting = yield* rig.waitForRun(
+          (run) => run.waiting?.kind === "approval" && run.waiting.ownerNotified,
+        );
+        assert.equal(waiting.waiting?.ownerNotified, true);
+        assert.equal(rig.sent.filter((send) => send.threadId === ownerId).length, 0);
+
+        yield* rig.service.approveRunStage({ runId: started.runId, requestedBy: null });
+        const snapshot = yield* rig.service.current;
+        assert.equal(
+          snapshot.threads.find((thread) => thread.threadId === workerId)?.stageId,
+          work,
+        );
+        assert.equal(rig.sent.filter((send) => send.threadId === ownerId).length, 0);
       }),
     ),
   );

@@ -1,0 +1,5 @@
+id: goal-direct
+name: Goal direct
+automation: auto
+maxContinuations: 5
+stages: !include { file: ./goal.yaml, select: stages }

@@ -74,6 +74,7 @@ const definitions: PipelineDefinitions.PipelineDefinitionsState = {
   ...suffixes,
   loopSuffix: null,
   loopVerifyPrompt: null,
+  runModes: {},
   pipelines: [
     {
       id: ticket,

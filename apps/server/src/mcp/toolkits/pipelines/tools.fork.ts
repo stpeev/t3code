@@ -77,7 +77,7 @@ const PipelineStartTool = Tool.make("pipeline_start", {
 
 const PipelineRunStartTool = Tool.make("pipeline_run_start", {
   description:
-    "Start a loop run: the pipeline repeats on the same input, each cycle in a fresh worker thread, up to maxCycles. When a worker finishes, a fresh verifier thread checks its claim; the run ends at the cycle limit, after two cycles in a row find nothing left, or after three failed cycles in a row. The calling thread becomes the owner and is woken only when a worker waits or the run ends. Retries with the same commandId return the existing run.",
+    "Start a loop run: the pipeline repeats on the same input up to maxCycles. Pipelines default to direct mode: one worker is reused with freshContext each cycle and owner-agent wake-ups are skipped. A pipeline declaring runMode: owner instead uses a fresh worker thread each cycle and sends owner-agent wake-ups. Both modes use a fresh verifier thread per cycle and keep the calling thread for human stop/approvals. Runs end at the cycle limit, after two cycles in a row find nothing left, or after three failed cycles in a row. Retries with the same commandId return the existing run.",
   parameters: Schema.Struct({
     commandId: Schema.optional(CommandId),
     pipelineId: PipelineId,

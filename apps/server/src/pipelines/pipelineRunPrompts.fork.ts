@@ -5,7 +5,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 
 /** Built-in loop prompts used for every loop run. */
 export const LOOP_SUFFIX_DEFAULT =
-  "This is cycle {cycle} of {maxCycles} of a loop run. The same request starts again in a fresh thread each cycle. Nothing carries over except the progress and the last verification below. Do what they show as open or rejected first. If nothing is open, choose the next piece of work the request calls for. Stage reports in `.pipeline-reports/` that are older than this cycle belong to earlier cycles: treat them as history, not as this cycle's plan. Before your final verdict, write the updated progress of the whole run to `.pipeline-reports/loop-progress.md` in the workspace you are in then: first what is still open and how to check it, then what is finished. Keep it under 20,000 characters by folding old finished items together. If you find nothing left to do for the request, say so there.";
+  "This is cycle {cycle} of {maxCycles} of a loop run. The same request starts again {cycleReset} each cycle. Nothing carries over except the progress and the last verification below. Do what they show as open or rejected first. If nothing is open, choose the next piece of work the request calls for. Stage reports in `.pipeline-reports/` that are older than this cycle belong to earlier cycles: treat them as history, not as this cycle's plan. Before your final verdict, write the updated progress of the whole run to `.pipeline-reports/loop-progress.md` in the workspace you are in then: first what is still open and how to check it, then what is finished. Keep it under 20,000 characters by folding old finished items together. If you find nothing left to do for the request, say so there.";
 
 export const LOOP_VERIFY_PROMPT_DEFAULT =
   "A worker thread finished cycle {cycle} of a loop run and reported it done. You did not do that work; do not trust the report. Request: {input}. Read `.pipeline-reports/loop-progress.md` and the stage reports beside it, then check the actual outcome: code, tests, builds and pull request state. Do not change, create or delete any file; your reply is recorded for you. Say what you checked and what you found, then end your reply with exactly one of these lines: `PIPELINE: VERIFIED` (what the cycle claims is true; more work may remain), `PIPELINE: REJECTED: <what is wrong or missing>`, `PIPELINE: DONE` (the claim is true and the whole request is fulfilled).";
@@ -32,13 +32,19 @@ export interface RunTemplateParams {
   readonly input: string;
   readonly cycle: number;
   readonly maxCycles: number;
+  /** Defaults to the direct-mode phrase; owner mode passes its phrase explicitly. */
+  readonly cycleReset?: string;
 }
 
 const fillRunTemplate = (template: string, params: RunTemplateParams): string =>
   template
     .replaceAll("{input}", params.input)
     .replaceAll("{cycle}", String(params.cycle))
-    .replaceAll("{maxCycles}", String(params.maxCycles));
+    .replaceAll("{maxCycles}", String(params.maxCycles))
+    .replaceAll(
+      "{cycleReset}",
+      params.cycleReset ?? "with fresh provider context in the same thread",
+    );
 
 export const cutChars = (text: string, max: number): { text: string; cut: boolean } =>
   text.length <= max ? { text, cut: false } : { text: text.slice(0, max), cut: true };

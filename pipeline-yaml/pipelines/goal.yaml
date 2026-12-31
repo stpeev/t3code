@@ -2,6 +2,7 @@ id: goal
 name: Goal
 automation: auto
 maxContinuations: 5
+runMode: owner
 stages:
   - id: work
     name: Work

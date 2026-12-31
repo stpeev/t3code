@@ -58,6 +58,7 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         autoStageSuffix: null,
         loopSuffix: null,
         loopVerifyPrompt: null,
+        runModes: {},
       });
     }).pipe(Effect.provide(layerDefinitions())),
   );
@@ -80,11 +81,17 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         "standard-local",
         "standard-plan",
         "goal",
+        "goal-direct",
         "epic",
         "epic-story",
         "loop",
+        "loop-direct",
       ]);
       assert.deepEqual(state.issues, []);
+      assert.equal(state.runModes["goal"], "owner");
+      assert.equal(state.runModes["goal-direct"], "direct");
+      assert.equal(state.runModes["standard"], "direct");
+      assert.equal(state.runModes["loop-direct"], "direct");
       assert.strictEqual(
         state.stageSuffix,
         starterFiles.find((file) => file.path === "pipelines/stage.md")!.text,
@@ -194,6 +201,7 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         autoStageSuffix: null,
         loopSuffix: null,
         loopVerifyPrompt: null,
+        runModes: {},
       });
       assert.deepEqual((yield* definitions.listFiles()).files, []);
       const readError = yield* Effect.flip(definitions.readFile({ path: "pipelines.json" }));

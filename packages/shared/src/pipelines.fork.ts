@@ -8,9 +8,14 @@ import * as Schema from "effect/Schema";
 
 export const PIPELINE_DEFAULTS_DIRECTORY = "pipeline-yaml";
 
+export const PipelineRunMode = Schema.Literals(["owner", "direct"]);
+export type PipelineRunMode = typeof PipelineRunMode.Type;
+
 export interface PipelinesFileState {
   readonly pipelines: ReadonlyArray<PipelineDefinition>;
   readonly issues: ReadonlyArray<string>;
+  /** Fork-owned per-pipeline loop behavior; absent in YAML means "direct". */
+  readonly runModes: Readonly<Record<string, PipelineRunMode>>;
   /** Top-level "stageSuffix" from the file, appended to every stage prompt; null: the default. */
   readonly stageSuffix: string | null;
   /** Top-level "autoStageSuffix", appended only in auto mode; null: the default. */
@@ -29,6 +34,8 @@ const LoopPromptsFields = Schema.Struct({
   loopVerifyPrompt: Schema.optional(Schema.String),
 });
 const decodeLoopPrompts = Schema.decodeUnknownResult(LoopPromptsFields);
+const RunModeFields = Schema.Struct({ runMode: Schema.optional(PipelineRunMode) });
+const decodeRunMode = Schema.decodeUnknownResult(RunModeFields);
 
 const firstDuplicate = (values: ReadonlyArray<string>) =>
   values.find((value, index) => values.indexOf(value) !== index);
@@ -45,6 +52,7 @@ export function decodePipelinesValue(
       issues: [
         `${options?.file ?? "pipelines.yaml"} must contain a pipelines list: ${file.failure.message}`,
       ],
+      runModes: {},
       stageSuffix: null,
       autoStageSuffix: null,
       loopSuffix: null,
@@ -53,6 +61,7 @@ export function decodePipelinesValue(
   }
   const pipelines: PipelineDefinition[] = [];
   const issues: string[] = [];
+  const runModes: Record<string, PipelineRunMode> = {};
   for (const [index, entry] of file.success.pipelines.entries()) {
     const label = `Pipeline ${index + 1}`;
     if (pipelines.length === MAX_PIPELINES) {
@@ -65,6 +74,11 @@ export function decodePipelinesValue(
       continue;
     }
     const pipeline = decoded.success;
+    const decodedRunMode = decodeRunMode(entry);
+    if (Result.isFailure(decodedRunMode)) {
+      issues.push(`${label}: runMode must be "owner" or "direct".`);
+      continue;
+    }
     const duplicateStageId = firstDuplicate(pipeline.stages.map((stage) => stage.id));
     if (pipelines.some((other) => other.id === pipeline.id)) {
       issues.push(`${label}: id "${pipeline.id}" is already used by another pipeline.`);
@@ -72,6 +86,7 @@ export function decodePipelinesValue(
       issues.push(`${label} ("${pipeline.id}"): stage id "${duplicateStageId}" is used twice.`);
     } else {
       pipelines.push(pipeline);
+      runModes[pipeline.id] = decodedRunMode.success.runMode ?? "direct";
     }
   }
   const loopPrompts = decodeLoopPrompts(value);
@@ -82,6 +97,7 @@ export function decodePipelinesValue(
   return {
     pipelines,
     issues,
+    runModes,
     stageSuffix: file.success.stageSuffix ?? null,
     autoStageSuffix: file.success.autoStageSuffix ?? null,
     loopSuffix: loopPromptFields?.loopSuffix ?? null,

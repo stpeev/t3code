@@ -78,9 +78,11 @@ describe("pipelinesStarterFiles", () => {
       "pipelines/standard-local.yaml",
       "pipelines/standard-plan.yaml",
       "pipelines/goal.yaml",
+      "pipelines/goal-direct.yaml",
       "pipelines/epic.yaml",
       "pipelines/epic-story.yaml",
       "pipelines/loop.yaml",
+      "pipelines/loop-direct.yaml",
     ]);
     for (const file of files) {
       expect(file.text).toBe(

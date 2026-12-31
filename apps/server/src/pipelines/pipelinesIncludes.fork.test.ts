@@ -280,8 +280,13 @@ it.effect("reassembles the canonical YAML source tree", () =>
     );
     const localSource = split["/cfg/pipelines/standard-local.yaml"]!;
     const standardSource = split["/cfg/pipelines/standard.yaml"]!;
+    const directSource = split["/cfg/pipelines/goal-direct.yaml"]!;
+    const goalSource = split["/cfg/pipelines/goal.yaml"]!;
     assert.isTrue(localSource.includes("file: ./standard-plan.yaml"));
     assert.isTrue(standardSource.includes("file: ./standard-local.yaml"));
+    assert.isFalse(directSource.includes("runMode:"));
+    assert.isTrue(directSource.includes("file: ./goal.yaml"));
+    assert.isTrue(goalSource.includes("runMode: owner"));
     const value = yield* parseYamlWithIncludes({
       text: split["/cfg/pipelines.yaml"]!,
       dir: "/cfg",
@@ -293,11 +298,23 @@ it.effect("reassembles the canonical YAML source tree", () =>
     assert.deepEqual(state.issues, []);
     assert.deepEqual(
       state.pipelines.map((pipeline) => pipeline.id),
-      ["standard", "standard-local", "standard-plan", "goal", "epic", "epic-story", "loop"],
+      [
+        "standard",
+        "standard-local",
+        "standard-plan",
+        "goal",
+        "goal-direct",
+        "epic",
+        "epic-story",
+        "loop",
+        "loop-direct",
+      ],
     );
     const planPipeline = state.pipelines.find((pipeline) => pipeline.id === "standard-plan")!;
     const standard = state.pipelines.find((pipeline) => pipeline.id === "standard")!;
     const local = state.pipelines.find((pipeline) => pipeline.id === "standard-local")!;
+    const goal = state.pipelines.find((pipeline) => pipeline.id === "goal")!;
+    const direct = state.pipelines.find((pipeline) => pipeline.id === "goal-direct")!;
     const planStageIds = ["plan", "create-worktree", "challenge-design", "design-review"];
     const sharedStageIds = [...planStageIds, "in-progress", "code-review", "test", "local-done"];
     assert.deepEqual(
@@ -324,6 +341,11 @@ it.effect("reassembles the canonical YAML source tree", () =>
     assert.deepEqual(standard.stages.slice(0, planStageIds.length), planPipeline.stages);
     assert.deepEqual(local.stages.slice(0, planStageIds.length), planPipeline.stages);
     assert.deepEqual(standard.stages.slice(0, sharedStageIds.length), local.stages);
+    assert.deepEqual(direct.stages, goal.stages);
+    assert.equal(state.runModes["goal"], "owner");
+    assert.equal(state.runModes["goal-direct"], "direct");
+    assert.equal(state.runModes["standard"], "direct");
+    assert.equal(state.runModes["loop-direct"], "direct");
     assert.strictEqual(state.stageSuffix, split["/cfg/pipelines/stage.md"]);
     assert.strictEqual(state.autoStageSuffix, split["/cfg/pipelines/auto.md"]);
     assert.strictEqual(state.loopSuffix, split["/cfg/pipelines/loop.md"]);

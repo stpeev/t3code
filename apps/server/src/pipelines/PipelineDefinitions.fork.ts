@@ -18,7 +18,7 @@ import type {
 } from "@t3tools/contracts/pipelineFiles.fork";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { decodePipelinesValue } from "@t3tools/shared/pipelines";
+import { decodePipelinesValue, type PipelineRunMode } from "@t3tools/shared/pipelines";
 import { pipelinesStarterFiles } from "@t3tools/shared/pipelinesNode";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -67,6 +67,7 @@ interface PipelineRoot {
 export interface PipelineDefinitionsState {
   readonly pipelines: ReadonlyArray<PipelineDefinition>;
   readonly issues: ReadonlyArray<string>;
+  readonly runModes: Readonly<Record<string, PipelineRunMode>>;
   readonly stageSuffix: string | null;
   readonly autoStageSuffix: string | null;
   readonly loopSuffix: string | null;
@@ -106,6 +107,7 @@ const EMPTY_STATE: PipelineDefinitionsState = {
   autoStageSuffix: null,
   loopSuffix: null,
   loopVerifyPrompt: null,
+  runModes: {},
 };
 
 const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride?: string | null) {
@@ -368,6 +370,7 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
           autoStageSuffix: null,
           loopSuffix: null,
           loopVerifyPrompt: null,
+          runModes: {},
         } satisfies PipelineDefinitionsState),
       ),
     );
@@ -391,6 +394,7 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
                           autoStageSuffix: null,
                           loopSuffix: null,
                           loopVerifyPrompt: null,
+                          runModes: {},
                         },
                   ),
               }),
@@ -404,6 +408,7 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
           autoStageSuffix: null,
           loopSuffix: null,
           loopVerifyPrompt: null,
+          runModes: {},
         } satisfies PipelineDefinitionsState),
       ),
     );
@@ -713,6 +718,7 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
             autoStageSuffix: null,
             loopSuffix: null,
             loopVerifyPrompt: null,
+            runModes: {},
           }
         : yield* stateFromYaml(liveRoot, rootText.text);
     if (state.issues.length > 0 && !force) {

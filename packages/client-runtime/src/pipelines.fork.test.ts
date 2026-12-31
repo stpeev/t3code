@@ -169,6 +169,16 @@ describe("planPipelineCommand", () => {
     expect(plan("/pipeline ticket")).toMatchObject({ ok: true, task: "" });
   });
 
+  it("accepts loop-direct as a pipeline id", () => {
+    const loopDirect = { ...ticket, id: PipelineId.make("loop-direct"), name: "Loop direct" };
+    expect(
+      planPipelineCommand(
+        { prompt: "/pipeline loop-direct research this", pipelines: [loopDirect], newThread: true },
+        mSource,
+      ),
+    ).toMatchObject({ ok: true, pipeline: { id: "loop-direct" }, task: "research this" });
+  });
+
   it("leaves other prompts alone and says why it can't start a pipeline", () => {
     expect(plan("/pipelines ticket")).toBe(null);
     expect(plan("Run /pipeline ticket")).toBe(null);

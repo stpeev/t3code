@@ -30,6 +30,29 @@ pipelines:
     expect(state.issues).toEqual([]);
   });
 
+  it("reads run modes and defaults undeclared pipelines to direct", () => {
+    const state = decode({
+      pipelines: [
+        { ...pipeline("direct"), runMode: "direct" },
+        { ...pipeline("explicit"), runMode: "owner" },
+        pipeline("default"),
+      ],
+    });
+
+    expect(state.issues).toEqual([]);
+    expect(state.runModes).toEqual({ direct: "direct", explicit: "owner", default: "direct" });
+  });
+
+  it("skips only a pipeline with an invalid run mode", () => {
+    const state = decode({
+      pipelines: [{ ...pipeline("bad"), runMode: "other" }, pipeline("good")],
+    });
+
+    expect(state.pipelines.map((entry) => entry.id)).toEqual(["good"]);
+    expect(state.issues).toEqual(['Pipeline 1: runMode must be "owner" or "direct".']);
+    expect(state.runModes).toEqual({ good: "direct" });
+  });
+
   it("reports a value that is not a pipelines mapping as one problem", () => {
     for (const raw of ["", "[]", "pipelines: {}"]) {
       const state = decodeYaml(raw);
