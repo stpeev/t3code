@@ -75,6 +75,8 @@ describe("pipelinesStarterFiles", () => {
       "pipelines/loop.md",
       "pipelines/loop-verify.md",
       "pipelines/standard.yaml",
+      "pipelines/standard-local.yaml",
+      "pipelines/standard-plan.yaml",
       "pipelines/goal.yaml",
       "pipelines/epic.yaml",
       "pipelines/epic-story.yaml",

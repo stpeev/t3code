@@ -100,6 +100,126 @@ it.effect("resolves nested includes relative to each file, and text includes as 
   }),
 );
 
+it.effect("splices an included sequence into the containing sequence", () =>
+  Effect.gen(function* () {
+    const value = yield* parseYamlWithIncludes({
+      text: "stages:\n  - !include ./stages.yaml\n  - id: done\n",
+      dir: "/cfg",
+      host: host({
+        "/cfg/stages.yaml": "- id: plan\n- id: test\n",
+      }),
+    });
+
+    assert.deepEqual(value, {
+      stages: [{ id: "plan" }, { id: "test" }, { id: "done" }],
+    });
+  }),
+);
+
+it.effect("selects one property with structured !include", () =>
+  Effect.gen(function* () {
+    const value = yield* parseYamlWithIncludes({
+      text: "stages:\n  - !include { file: ./plan.yaml, select: stages }\n  - id: implement\n",
+      dir: "/cfg",
+      host: host({
+        "/cfg/plan.yaml": [
+          "id: standard-plan",
+          "name: Standard plan",
+          "stages:",
+          "  - id: plan",
+          "  - id: design-review",
+          "",
+        ].join("\n"),
+      }),
+    });
+
+    assert.deepEqual(value, {
+      stages: [{ id: "plan" }, { id: "design-review" }, { id: "implement" }],
+    });
+  }),
+);
+
+it.effect("projects selected properties with structured !include", () =>
+  Effect.gen(function* () {
+    const value = yield* parseYamlWithIncludes({
+      text: "value: !include { file: ./plan.yaml, properties: [id, stages] }\n",
+      dir: "/cfg",
+      host: host({
+        "/cfg/plan.yaml": [
+          "id: standard-plan",
+          "name: Standard plan",
+          "automation: manual",
+          "stages:",
+          "  - id: plan",
+          "",
+        ].join("\n"),
+      }),
+    });
+
+    assert.deepEqual(value, {
+      value: { id: "standard-plan", stages: [{ id: "plan" }] },
+    });
+  }),
+);
+
+it.effect("accepts a structured include without a selector", () =>
+  Effect.gen(function* () {
+    const value = yield* parseYamlWithIncludes({
+      text: "value: !include { file: ./plan.yaml }\n",
+      dir: "/cfg",
+      host: host({ "/cfg/plan.yaml": "id: plan\nname: Plan\n" }),
+    });
+
+    assert.deepEqual(value, { value: { id: "plan", name: "Plan" } });
+  }),
+);
+
+it.effect("validates structured include options and selected properties", () =>
+  Effect.gen(function* () {
+    const cases = [
+      {
+        text: "value: !include { file: ./plan.yaml, select: missing }\n",
+        files: { "/cfg/plan.yaml": "id: plan\n" },
+        message: 'property "missing"',
+      },
+      {
+        text: "value: !include { file: ./plan.yaml, properties: [id, missing] }\n",
+        files: { "/cfg/plan.yaml": "id: plan\n" },
+        message: "missing",
+      },
+      {
+        text: "value: !include { file: ./plan.yaml, select: id, properties: [id] }\n",
+        files: { "/cfg/plan.yaml": "id: plan\n" },
+        message: "mutually exclusive",
+      },
+      {
+        text: "value: !include { file: ./plan.yaml, properties: [] }\n",
+        files: { "/cfg/plan.yaml": "id: plan\n" },
+        message: "non-empty array",
+      },
+      {
+        text: "value: !include { file: ./plan.yaml, unknown: true }\n",
+        files: { "/cfg/plan.yaml": "id: plan\n" },
+        message: "unknown option",
+      },
+    ];
+
+    for (const testCase of cases) {
+      const result = yield* Effect.result(
+        parseYamlWithIncludes({
+          text: testCase.text,
+          dir: "/cfg",
+          host: host(testCase.files),
+        }),
+      );
+      assert.isTrue(Result.isFailure(result));
+      if (Result.isFailure(result)) {
+        assert.isTrue(result.failure.message.includes(testCase.message));
+      }
+    }
+  }),
+);
+
 it.effect("names the file it could not read", () =>
   Effect.gen(function* () {
     const result = yield* Effect.result(
@@ -158,6 +278,10 @@ it.effect("reassembles the canonical YAML source tree", () =>
     const split = Object.fromEntries(
       pipelinesStarterFiles().map((file) => [`/cfg/${file.path}`, file.text]),
     );
+    const localSource = split["/cfg/pipelines/standard-local.yaml"]!;
+    const standardSource = split["/cfg/pipelines/standard.yaml"]!;
+    assert.isTrue(localSource.includes("file: ./standard-plan.yaml"));
+    assert.isTrue(standardSource.includes("file: ./standard-local.yaml"));
     const value = yield* parseYamlWithIncludes({
       text: split["/cfg/pipelines.yaml"]!,
       dir: "/cfg",
@@ -169,8 +293,37 @@ it.effect("reassembles the canonical YAML source tree", () =>
     assert.deepEqual(state.issues, []);
     assert.deepEqual(
       state.pipelines.map((pipeline) => pipeline.id),
-      ["standard", "goal", "epic", "epic-story", "loop"],
+      ["standard", "standard-local", "standard-plan", "goal", "epic", "epic-story", "loop"],
     );
+    const planPipeline = state.pipelines.find((pipeline) => pipeline.id === "standard-plan")!;
+    const standard = state.pipelines.find((pipeline) => pipeline.id === "standard")!;
+    const local = state.pipelines.find((pipeline) => pipeline.id === "standard-local")!;
+    const planStageIds = ["plan", "create-worktree", "challenge-design", "design-review"];
+    const sharedStageIds = [...planStageIds, "in-progress", "code-review", "test", "local-done"];
+    assert.deepEqual(
+      planPipeline.stages.map((stage) => stage.id),
+      planStageIds,
+    );
+    assert.deepEqual(
+      standard.stages.map((stage) => stage.id),
+      [
+        ...sharedStageIds,
+        "pr",
+        "testing-done",
+        "screenshots",
+        "babysit-pr",
+        "ready-to-merge",
+        "followups",
+        "done",
+      ],
+    );
+    assert.deepEqual(
+      local.stages.map((stage) => stage.id),
+      sharedStageIds,
+    );
+    assert.deepEqual(standard.stages.slice(0, planStageIds.length), planPipeline.stages);
+    assert.deepEqual(local.stages.slice(0, planStageIds.length), planPipeline.stages);
+    assert.deepEqual(standard.stages.slice(0, sharedStageIds.length), local.stages);
     assert.strictEqual(state.stageSuffix, split["/cfg/pipelines/stage.md"]);
     assert.strictEqual(state.autoStageSuffix, split["/cfg/pipelines/auto.md"]);
     assert.strictEqual(state.loopSuffix, split["/cfg/pipelines/loop.md"]);

@@ -75,7 +75,15 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
 
       assert.deepEqual(result, { path: definitions.configPath, created: true });
       // The seeded tree is exactly the canonical default, suffixes included.
-      assert.deepEqual(pipelineIds(state), ["standard", "goal", "epic", "epic-story", "loop"]);
+      assert.deepEqual(pipelineIds(state), [
+        "standard",
+        "standard-local",
+        "standard-plan",
+        "goal",
+        "epic",
+        "epic-story",
+        "loop",
+      ]);
       assert.deepEqual(state.issues, []);
       assert.strictEqual(
         state.stageSuffix,

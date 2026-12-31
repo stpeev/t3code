@@ -1,11 +1,14 @@
 # Canonical default pipeline configuration, split by pipeline.
 # !include splices a parsed YAML document; !includeText splices a raw file.
+# Structured !include accepts file with select (one value) or properties (a filtered mapping).
 stageSuffix: !includeText ./pipelines/stage.md
 autoStageSuffix: !includeText ./pipelines/auto.md
 loopSuffix: !includeText ./pipelines/loop.md
 loopVerifyPrompt: !includeText ./pipelines/loop-verify.md
 pipelines:
   - !include ./pipelines/standard.yaml
+  - !include ./pipelines/standard-local.yaml
+  - !include ./pipelines/standard-plan.yaml
   - !include ./pipelines/goal.yaml
   - !include ./pipelines/epic.yaml
   - !include ./pipelines/epic-story.yaml

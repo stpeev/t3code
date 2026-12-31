@@ -17,7 +17,7 @@ const CONFIG_FILE_MAX_CHARS = 200_000;
 export const PipelinesConfigFile = Schema.Struct({
   /** Path relative to the config directory, using "/" separators. */
   path: Schema.String,
-  /** True when the root config reaches this file through !include / !includeText. */
+  /** True when the root config reaches this file through an include tag. */
   included: Schema.Boolean,
 });
 export type PipelinesConfigFile = typeof PipelinesConfigFile.Type;

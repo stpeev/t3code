@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Uses the same path semantics as the standalone installer.
 import * as NodePath from "node:path";
 
+import { pipelinesStarterFiles } from "@t3tools/shared/pipelinesNode";
 import { describe, expect, it } from "vite-plus/test";
 
 import { installPipelines } from "./install-pipelines.fork.ts";
@@ -52,7 +53,7 @@ describe("installPipelines", () => {
     const result = installPipelines({ targetDir, force: false, fs });
 
     expect(result.status).toBe("installed");
-    expect(result.files).toHaveLength(7);
+    expect(result.files).toHaveLength(pipelinesStarterFiles().length);
     expect(writes.at(-1)).toBe(target("pipelines.yaml"));
     expect(disk.get(target("pipelines/standard.yaml"))).toContain("id: standard");
     expect(disk.get(target("pipelines/stage.md"))).toContain("PIPELINE: DONE");
