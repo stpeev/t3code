@@ -72,6 +72,7 @@ it.layer(NodeServices.layer)("pipelineCopyToSource", (it) => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-detect-" });
+      yield* fs.makeDirectory(path.join(root, ".git"), { recursive: true });
       const nested = path.join(root, "apps", "server", "src");
       yield* fs.makeDirectory(nested, { recursive: true });
       yield* fs.makeDirectory(path.join(root, "pipeline-yaml"), { recursive: true });
@@ -83,6 +84,31 @@ it.layer(NodeServices.layer)("pipelineCopyToSource", (it) => {
 
       const outside = yield* fs.makeTempDirectoryScoped({ prefix: "t3-detect-outside-" });
       assert.strictEqual(yield* detectPipelineSourceRoot(outside), null);
+    }),
+  );
+
+  it.effect("skips packaged assets and requires a Git checkout", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-detect-packaged-" });
+      const moduleDir = path.join(root, "apps", "server", "dist", "chunks");
+      yield* fs.makeDirectory(moduleDir, { recursive: true });
+      yield* fs.makeDirectory(path.join(root, ".git"), { recursive: true });
+      for (const dir of [
+        path.join(root, "pipeline-yaml"),
+        path.join(root, "apps", "server", "dist", "pipeline-yaml"),
+      ]) {
+        yield* fs.makeDirectory(dir, { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "pipelines.yaml"), "pipelines: []\n");
+      }
+      assert.strictEqual(yield* detectPipelineSourceRoot(moduleDir), root);
+
+      const installed = yield* fs.makeTempDirectoryScoped({ prefix: "t3-detect-installed-" });
+      const installedAssets = path.join(installed, "dist", "pipeline-yaml");
+      yield* fs.makeDirectory(installedAssets, { recursive: true });
+      yield* fs.writeFileString(path.join(installedAssets, "pipelines.yaml"), "pipelines: []\n");
+      assert.strictEqual(yield* detectPipelineSourceRoot(installedAssets), null);
     }),
   );
 

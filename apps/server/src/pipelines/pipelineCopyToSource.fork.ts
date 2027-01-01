@@ -56,9 +56,9 @@ export function planPipelineCopyToSource(
 }
 
 /**
- * Walks up from startDir until a directory holding pipeline-yaml/pipelines.yaml is
- * found — the source checkout this server runs from. Null for installed runtimes and
- * app bundles, which have no such directory above them.
+ * Walks up from startDir until a Git checkout holding pipeline-yaml/pipelines.yaml is
+ * found. Packaged asset directories are not checkouts; installed runtimes outside a
+ * checkout return null.
  */
 export const detectPipelineSourceRoot = Effect.fn("PipelineCopyToSource.detectPipelineSourceRoot")(
   function* (startDir: string) {
@@ -67,7 +67,12 @@ export const detectPipelineSourceRoot = Effect.fn("PipelineCopyToSource.detectPi
       const path = yield* Path.Path;
       let dir = startDir;
       while (true) {
-        if (yield* fs.exists(path.join(dir, "pipeline-yaml", "pipelines.yaml"))) return dir;
+        if (
+          (yield* fs.exists(path.join(dir, ".git"))) &&
+          (yield* fs.exists(path.join(dir, "pipeline-yaml", "pipelines.yaml")))
+        ) {
+          return dir;
+        }
         const parent = path.dirname(dir);
         if (parent === dir) return null;
         dir = parent;
