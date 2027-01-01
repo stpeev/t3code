@@ -80,6 +80,12 @@ same-region semantic overlap. Structure fork changes to avoid it:
   lists, RPC scope maps, CSS highlight blocks), the fork appends via a fork-owned
   const that the upstream site spreads (`| ...FORK_COMMANDS`, `[...PATHS,
   ...FORK_PATHS]`) so both sides' additions auto-merge instead of conflicting.
+- **Fork CSS that selects upstream-owned DOM hooks fails silently.** A fork
+  stylesheet targeting upstream `data-*` attributes or DOM structure (e.g. the
+  composer banner cap in `apps/web/src/index.fork.css`) produces no rebase
+  conflict when upstream renames them — the selector just stops matching.
+  Re-verify such selectors against the rendered DOM after every sync; a
+  fixture-based test does not catch the drift.
 
 Deeply diverged components (upstream reworks the same component the fork feature
 lives in — right panel, sidebar, selection toolbar, diff panel, VCS driver) cannot

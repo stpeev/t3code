@@ -90,3 +90,25 @@
     background-color: color-mix(in oklab, var(--primary) 14%, transparent);
   }
 }
+
+/* Bound the composer banner stack on phone viewports — the same max-sm query useMediaQuery
+   resolves — so accumulated notices cannot squash the composer (fork issue #3). The
+   pending-question top drawer keeps upstream's own sizing, and the draft hero's detached stack
+   is out of flow, so neither is targeted. */
+@media (max-width: 639px) {
+  [data-chat-composer-form]
+    [data-slot="composer-banner-attachment"]
+    > div:has(> [data-composer-banner-stack="true"]):not(:has([data-chat-composer-top-drawer])) {
+    max-height: 30dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  /* Flex children would otherwise shrink to fit the cap instead of scrolling. Without the cap
+     the column is unconstrained, so this never changes the uncapped layout. */
+  [data-chat-composer-form]
+    [data-slot="composer-banner-attachment"]
+    > div:has(> [data-composer-banner-stack="true"]):not(:has([data-chat-composer-top-drawer]))
+    > * {
+    flex-shrink: 0;
+  }
+}
