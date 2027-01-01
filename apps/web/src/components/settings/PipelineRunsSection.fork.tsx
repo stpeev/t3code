@@ -221,8 +221,8 @@ export function PipelineRunsSection(props: {
       <div className="flex flex-col gap-3 px-4 py-3">
         <p className="text-xs text-muted-foreground">
           <T>
-            Loop runs repeat a pipeline and verify each cycle in another thread. Stop ends a live
-            run; Resume continues one paused after five rejections.
+            Loop runs repeat a pipeline and verify each cycle in a fresh sub-agent of the worker.
+            Stop ends a live run; Resume continues one paused after five rejections.
           </T>
         </p>
         <ul className="flex flex-col gap-2">

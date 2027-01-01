@@ -6972,6 +6972,128 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
+  it.effect("a detached sub-agent finishes beside a settled parent without waking it", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const sink = yield* EventSink.EventSinkV2;
+      const parentThreadId = ThreadId.make("detached-subagent-parent");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("detached-subagent-parent:create"),
+        threadId: parentThreadId,
+        projectId: ProjectId.make("detached-subagent-project"),
+        title: "Detached sub-agent parent",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: process.cwd(),
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("detached-subagent-parent:message"),
+        threadId: parentThreadId,
+        messageId: MessageId.make("detached-subagent-parent:message"),
+        text: "Finish the worker turn.",
+        attachments: [],
+        modelSelection,
+        dispatchMode: { type: "start_immediately" },
+      });
+      const parentRun = (yield* orchestrator.getThreadProjection(parentThreadId)).runs[0]!;
+      const now = yield* DateTime.now;
+      yield* sink.write({
+        commandId: CommandId.make("command:runtime-reconcile:detached-subagent-parent"),
+        events: [
+          {
+            id: EventId.make("detached-subagent-parent:completed"),
+            type: "run.updated",
+            threadId: parentThreadId,
+            runId: parentRun.id,
+            occurredAt: now,
+            payload: { ...parentRun, status: "completed", completedAt: now },
+          },
+        ],
+      });
+      const settled = yield* orchestrator.getThreadProjection(parentThreadId);
+      assert.equal(settled.runs[0]?.status, "completed");
+      const parentMessageCount = settled.messages.length;
+      const delegate = (
+        commandId: string,
+        createdBy: "agent" | "system",
+        creationSource: "mcp" | "server",
+      ) =>
+        orchestrator.dispatch({
+          type: "delegated_task.request",
+          createdBy,
+          creationSource,
+          commandId: CommandId.make(commandId),
+          parentThreadId,
+          parentRunId: parentRun.id,
+          parentNodeId: parentRun.rootNodeId!,
+          task: "Verify the worker's actual outcome.",
+          title: "Verify cycle 1",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        });
+
+      const rejected = yield* delegate(
+        "detached-subagent-parent:ordinary-delegate",
+        "agent",
+        "mcp",
+      ).pipe(Effect.flip);
+      assert.instanceOf(rejected, Orchestrator.OrchestratorDispatchError);
+      assert.equal(rejected.cause, `Parent run ${parentRun.id} is not active.`);
+
+      yield* delegate("detached-subagent-parent:delegate", "system", "server");
+      const parent = yield* orchestrator.getThreadProjection(parentThreadId);
+      const task = parent.subagents[0]!;
+      const childThreadId = task.childThreadId!;
+      assert.equal(task.origin, "app_owned");
+      assert.equal(task.runId, parentRun.id);
+      assert.equal(task.status, "running");
+      assert.equal(task.completionDelivery?.state, "disposed");
+      const child = yield* orchestrator.getThreadProjection(childThreadId);
+      assert.equal(child.thread.lineage.parentThreadId, parentThreadId);
+      assert.equal(child.thread.lineage.relationshipToParent, "subagent");
+      assert.deepEqual(child.thread.forkedFrom, { type: "node", nodeId: task.id });
+      assert.equal(child.thread.worktreePath, process.cwd());
+      const childRun = child.runs[0]!;
+
+      yield* sink.write({
+        commandId: CommandId.make("command:runtime-reconcile:detached-subagent-child"),
+        events: [
+          {
+            id: EventId.make("detached-subagent-child:completed"),
+            type: "run.updated",
+            threadId: childThreadId,
+            runId: childRun.id,
+            occurredAt: now,
+            payload: { ...childRun, status: "completed", completedAt: now },
+          },
+        ],
+      });
+      yield* orchestrator.recoverDelegatedTasks;
+
+      const finished = yield* orchestrator.getThreadProjection(parentThreadId);
+      assert.equal(finished.subagents[0]?.status, "completed");
+      assert.equal(finished.subagents[0]?.completionDelivery?.state, "disposed");
+      assert.isNotNull(finished.subagents[0]?.result);
+      assert.lengthOf(finished.runs, 1);
+      assert.equal(finished.runs[0]?.status, "completed");
+      assert.isUndefined(finished.runs[0]?.delegatedCompletion);
+      assert.lengthOf(finished.messages, parentMessageCount);
+
+      const replayed = yield* delegate("detached-subagent-parent:delegate", "system", "server");
+      assert.isTrue(replayed.replayed);
+      assert.lengthOf((yield* orchestrator.getThreadProjection(parentThreadId)).subagents, 1);
+    }),
+  );
+
   it.effect("cancels preparing work on archive and keeps it cancelled through replay", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;

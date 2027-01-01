@@ -1,6 +1,6 @@
 # Pipeline loop runs
 
-A loop run repeats a pipeline on the same request, up to a cycle limit you choose. In **direct mode** (the default), one worker thread is reused and each cycle starts with fresh provider context (`freshContext`, like `/clear`). In **owner mode** (`runMode: owner`), each cycle runs in a **fresh worker thread**. In both modes, a **fresh verifier thread** checks the actual outcome — code, tests, builds and, when the pipeline calls for one, pull request state — instead of trusting the worker's report. The verifier changes no files.
+A loop run repeats a pipeline on the same request, up to a cycle limit you choose. In **direct mode** (the default), one worker thread is reused and each cycle starts with fresh provider context (`freshContext`, like `/clear`). In **owner mode** (`runMode: owner`), each cycle runs in a **fresh worker thread**. In both modes, a **fresh verifier sub-agent of that cycle's worker** checks the actual outcome — code, tests, builds and, when the pipeline calls for one, pull request state — instead of trusting the worker's report. It has fresh provider context and changes no files.
 
 Use a loop run when one pass is not enough: iterative improvement of a feature, working through a list of issues, or research that deepens each round.
 
@@ -16,7 +16,7 @@ The `loop` and `loop-direct` pipelines are starters, not valid loop targets. `pi
 
 Loop runs require both `loopSuffix` and `loopVerifyPrompt` in `pipelines.yaml`. If either is missing, starting or reconciling the run fails with a configuration error; TypeScript has no fallback prompt text. Ordinary non-loop pipelines do not require these fields.
 
-Pipelines without a `runMode` declaration default to direct mode. To try it without the owner pipeline, start a run from an ordinary thread with `pipeline_run_start` and `pipelineId: "goal-direct"`. `goal-direct` reuses `goal`'s exact stages: the same worker is reset with `freshContext` each cycle, verifiers stay fresh, and no owner-agent wake-ups are sent. The calling thread remains available for human stop and approvals. `goal` declares `runMode: owner`; use `pipelineId: "goal"` for the owner-mode control.
+Pipelines without a `runMode` declaration default to direct mode. To try it without the owner pipeline, start a run from an ordinary thread with `pipeline_run_start` and `pipelineId: "goal-direct"`. `goal-direct` reuses `goal`'s exact stages: the same worker is reset with `freshContext` each cycle, each verifier is a fresh sub-agent, and no owner-agent wake-ups are sent. The calling thread remains available for human stop and approvals. `goal` declares `runMode: owner`; use `pipelineId: "goal"` for the owner-mode control.
 
 ## What carries between cycles
 
@@ -54,15 +54,15 @@ Direct mode sends no owner-agent wake-ups. Waits and approval gates still pause 
 
 ## Control a run from Settings
 
-**Settings → Pipelines → Loop runs** lists every run with its pipeline, status, cycle, totals, and links to the owner, worker, and verifier threads.
+**Settings → Pipelines → Loop runs** lists every run with its pipeline, status, cycle, totals, and links to the owner, worker, and current verifier sub-agent.
 
 - **Stop** ends a live run. It asks for confirmation because it interrupts the worker or verifier turn in flight.
 - **Resume** continues a run paused after five rejections.
 
-Each cycle's threads appear in the sidebar under a **Loop: \<pipeline\>** group; finished threads are settled automatically.
+Worker threads appear in the sidebar under a **Loop: \<pipeline\>** group. Verifier sub-agents nest under their worker instead of adding top-level sidebar entries. Finished threads are settled automatically.
 
 ## Caveats
 
 - **A cycle of `standard` opens pull requests without asking.** Auto mode treats pushes and PRs as authorized, and the cycle ends when its PR is merged — so a loop over `standard` advances at the rate someone merges.
 - **Approval gates pause the cycle.** A stage with an approval gate waits for the owner (or you, in the worker thread) before the next stage starts. In `epic-story`, Ready's gate runs before Report sends the readiness notification, and final Done keeps the existing PR watch active for later checks and review comments.
-- **Long runs create many threads.** A 100-cycle owner-mode run creates up to 200 threads (worker + verifier per cycle). Direct mode reuses its worker, so it creates up to 101 (one worker + one verifier per cycle). Threads are grouped and settled, but the sidebar still lists them.
+- **Long runs create many sub-agents.** A 100-cycle owner-mode run creates up to 200 threads (worker + verifier per cycle), and direct mode up to 101. Workers are grouped and settled; verifiers nest under their worker instead of filling the sidebar.

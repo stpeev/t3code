@@ -12270,7 +12270,7 @@
   "1c8fbdd3d75ac3ae": [{ "i": 1, "v": "v" }, " 上のスレッド"],
   "3d9761e81798fcd8": "再開",
   "7e47bac34bc3263b": "Stop run",
-  "422ea3b7c50baa91": "Loop runs repeat a pipeline and verify each cycle in another thread. Stop ends a live run; Resume continues one paused after five rejections.",
+  "2cd59a2a143807ec": "Loop runs repeat a pipeline and verify each cycle in a fresh sub-agent of the worker. Stop ends a live run; Resume continues one paused after five rejections.",
   "8cebd63fc4c967d5": "失敗したステップだけが再実行されます。それより前に完了したものは保持されます。",
   "bc1e0a2a0f1e9552": "要対応",
   "baafd874834e2074": "判断へ移動",

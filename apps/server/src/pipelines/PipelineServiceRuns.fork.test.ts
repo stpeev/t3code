@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { CommandId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, NodeId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2ProviderFailureClass,
@@ -619,6 +619,82 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
     ),
   );
 
+  it.effect("live verifier launch dispatches a native detached sub-agent", () =>
+    Effect.gen(function* () {
+      const parentThreadId = ThreadId.make("thread-worker-live");
+      const parentRunId = RunId.make("run-worker-live");
+      const parentNodeId = NodeId.make("node-worker-root");
+      const childThreadId = ThreadId.make("thread-verifier-live");
+      let dispatched: unknown;
+      let readFilter: unknown;
+      const threads = {
+        getThreadRecords: (threadId: ThreadId, fields: unknown, filter: unknown) =>
+          Effect.sync(() => {
+            assert.equal(threadId, parentThreadId);
+            assert.deepEqual(fields, ["runs"]);
+            readFilter = filter;
+            return { runs: [{ id: parentRunId, rootNodeId: parentNodeId }] };
+          }),
+        dispatch: (command: unknown) =>
+          Effect.sync(() => {
+            dispatched = command;
+            return {
+              sequence: 1,
+              storedEvents: [
+                {
+                  event: {
+                    type: "subagent.updated",
+                    payload: { origin: "app_owned", childThreadId },
+                  },
+                },
+                {
+                  event: {
+                    type: "thread.created",
+                    payload: {
+                      id: childThreadId,
+                      worktreePath: "/fake/project",
+                      lineage: { parentThreadId, relationshipToParent: "subagent" },
+                    },
+                  },
+                },
+              ],
+            };
+          }),
+      } as unknown as Pick<
+        ThreadManagementService.ThreadManagementServiceShape,
+        "getThreadRecords" | "dispatch"
+      >;
+      const input = {
+        commandId: CommandId.make("command:subagent-launch-live"),
+        parentThreadId,
+        title: "Goal · verify 1",
+        prompt: "Verify cycle 1.",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      } satisfies PipelineService.DetachedVerifierLaunchInput;
+
+      const launched = yield* PipelineService.launchDetachedVerifier(threads, input);
+
+      assert.deepEqual(readFilter, { latestRunLimit: 1 });
+      assert.deepEqual(dispatched, {
+        type: "delegated_task.request",
+        commandId: input.commandId,
+        parentThreadId,
+        parentRunId,
+        parentNodeId,
+        task: "Verify cycle 1.",
+        title: "Goal · verify 1",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        createdBy: "system",
+        creationSource: "server",
+      });
+      assert.deepEqual(launched, { threadId: childThreadId, worktreePath: "/fake/project" });
+    }),
+  );
+
   it.effect("rejects new runs when either required loop prompt is missing", () =>
     Effect.gen(function* () {
       for (const options of [{ omitLoopSuffix: true }, { omitLoopVerifyPrompt: true }]) {
@@ -671,6 +747,7 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
           assert.equal(rig.launched.length, 1);
           const workerLaunch = rig.launched[0]!;
           assert.equal(workerLaunch.input.title, "Owner · Goal · cycle 1");
+          assert.isUndefined(workerLaunch.input.parentThreadId);
           assert.deepEqual(workerLaunch.input.group, { id: `run-${runId}`, name: "Loop: Goal" });
           assert.deepEqual(workerLaunch.input.workspaceStrategy, { type: "root" });
           assert.include(rig.sent[0]!.text, "This is cycle 1 of 3 of a loop run");
@@ -689,6 +766,8 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
           assert.equal(advanced!.history[0]!.outcome, "verified");
           assert.equal(rig.launched[2]!.input.title, "Owner · Goal · cycle 2");
           assert.notEqual(rig.launched[2]!.threadId, rig.launched[0]!.threadId);
+          assert.equal(rig.launched[1]!.input.parentThreadId, rig.launched[0]!.threadId);
+          assert.isUndefined(rig.launched[2]!.input.parentThreadId);
           // The finished cycle's threads are settled once the next worker exists.
           assert.include(rig.closed, rig.launched[0]!.threadId);
           assert.include(rig.closed, rig.launched[1]!.threadId);
@@ -1181,7 +1260,7 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
     ),
   );
 
-  it.effect("direct mode reuses one worker with fresh context and keeps fresh verifiers", () =>
+  it.effect("direct mode nests fresh verifiers under its reused worker", () =>
     withRig((rig) =>
       Effect.gen(function* () {
         yield* rig.startRun({ pipelineId: direct, maxCycles: 3 });
@@ -1226,9 +1305,11 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
             .length,
           2,
         );
-        assert.equal(
-          rig.launched.filter((launch) => launch.input.title.includes(" · verify ")).length,
-          2,
+        assert.deepEqual(
+          rig.launched
+            .filter((launch) => launch.input.title.includes(" · verify "))
+            .map((launch) => launch.input.parentThreadId),
+          [workerId, workerId],
         );
         assert.equal(
           rig.launched.filter((launch) => launch.input.title.includes(" · cycle ")).length,

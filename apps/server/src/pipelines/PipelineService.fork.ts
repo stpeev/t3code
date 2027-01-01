@@ -242,12 +242,7 @@ export class PipelineEventSource extends Context.Service<
   }
 >()("t3/pipelines/PipelineService.fork/PipelineEventSource") {}
 
-/**
- * Spawns a child thread for a sub-agent stage. Wraps ThreadLaunchService.
- * Delegate-task infrastructure is not reused: delegated_task.request requires
- * parentRunId + parentNodeId from an active parent run, which an idle pipeline
- * parent doesn't have.
- */
+/** Spawns a child thread for a sub-agent stage. Wraps ThreadLaunchService. */
 export class PipelineChildLaunch extends Context.Service<
   PipelineChildLaunch,
   {
@@ -262,7 +257,10 @@ export class PipelineChildLaunch extends Context.Service<
   }
 >()("t3/pipelines/PipelineService.fork/PipelineChildLaunch") {}
 
-/** Launches a run's worker or verifier thread. Wraps ThreadLaunchService. */
+/**
+ * Launches a run's worker, or its verifier as a detached sub-agent when parentThreadId is set.
+ * Workers wrap ThreadLaunchService; verifiers use native delegated-task lineage.
+ */
 export class PipelineRunLaunch extends Context.Service<
   PipelineRunLaunch,
   {
@@ -276,6 +274,8 @@ export class PipelineRunLaunch extends Context.Service<
       readonly modelSelection: ModelSelection;
       readonly runtimeMode: RuntimeMode;
       readonly interactionMode: ProviderInteractionMode;
+      /** Launch a detached verifier sub-agent of this worker instead of a top-level thread. */
+      readonly parentThreadId?: ThreadId | undefined;
     }) => Effect.Effect<
       { readonly threadId: ThreadId; readonly worktreePath: string | null },
       PipelineError
@@ -318,6 +318,80 @@ type RunStates = ReadonlyMap<PipelineRunId, PipelineRunState>;
 
 const failure = (message: string, cause?: unknown) =>
   new PipelineError({ message, ...(cause === undefined ? {} : { cause }) });
+
+export type DetachedVerifierLaunchInput = {
+  readonly commandId: CommandId;
+  readonly parentThreadId: ThreadId;
+  readonly title: string;
+  readonly prompt: string;
+  readonly modelSelection: ModelSelection;
+  readonly runtimeMode: RuntimeMode;
+  readonly interactionMode: ProviderInteractionMode;
+};
+
+/** Launches a polled verifier with native sub-agent lineage and no parent completion wake. */
+export const launchDetachedVerifier = Effect.fn("PipelineService.launchDetachedVerifier")(
+  function* (
+    threads: Pick<
+      ThreadManagementService.ThreadManagementServiceShape,
+      "getThreadRecords" | "dispatch"
+    >,
+    input: DetachedVerifierLaunchInput,
+  ) {
+    const parentThreadId = input.parentThreadId;
+    const parent = yield* threads
+      .getThreadRecords(parentThreadId, ["runs"], { latestRunLimit: 1 })
+      .pipe(
+        Effect.mapError((cause) =>
+          failure(`Could not read the sub-agent's parent run: ${cause.message}`, cause),
+        ),
+      );
+    const parentRun = parent.runs[0];
+    if (parentRun === undefined || parentRun.rootNodeId === null) {
+      return yield* failure("The sub-agent's parent has no run to attach to.");
+    }
+    const launched = yield* threads
+      .dispatch({
+        type: "delegated_task.request",
+        commandId: input.commandId,
+        parentThreadId,
+        parentRunId: parentRun.id,
+        parentNodeId: parentRun.rootNodeId,
+        task: input.prompt,
+        title: input.title,
+        modelSelection: input.modelSelection,
+        runtimeMode: input.runtimeMode,
+        interactionMode: input.interactionMode,
+        createdBy: "system",
+        creationSource: "server",
+      })
+      .pipe(
+        Effect.mapError((cause) =>
+          failure(`Could not launch the detached sub-agent: ${cause.message}`, cause),
+        ),
+      );
+    const task = launched.storedEvents.find(
+      (stored) =>
+        stored.event.type === "subagent.updated" && stored.event.payload.origin === "app_owned",
+    )?.event;
+    if (task?.type !== "subagent.updated" || task.payload.childThreadId === null) {
+      return yield* failure("The detached sub-agent task was not created.");
+    }
+    const childThreadId = task.payload.childThreadId;
+    const created = launched.storedEvents.find(
+      (stored) =>
+        stored.event.type === "thread.created" && stored.event.payload.id === childThreadId,
+    )?.event;
+    if (
+      created?.type !== "thread.created" ||
+      created.payload.lineage.relationshipToParent !== "subagent" ||
+      created.payload.lineage.parentThreadId !== parentThreadId
+    ) {
+      return yield* failure("The child did not gain native sub-agent lineage.");
+    }
+    return { threadId: childThreadId, worktreePath: created.payload.worktreePath };
+  },
+);
 
 const isDirectPipeline = (
   definitions: PipelineDefinitions.PipelineDefinitionsState,
@@ -1315,6 +1389,11 @@ const make = Effect.gen(function* () {
     pipeline: PipelineDefinition,
     workerShell: PipelineThreadShell,
   ) {
+    const workerThreadId = run.workerThreadId;
+    if (workerThreadId === null) {
+      yield* recordCycle(run, "failed", "The worker thread was missing before verification.");
+      return true;
+    }
     const projectRoot = yield* runFiles.projectRoot(run.projectId);
     const workerWorkspace = workerShell.worktreePath ?? projectRoot;
     let progressNote: string | null = null;
@@ -1362,6 +1441,7 @@ const make = Effect.gen(function* () {
       .launchThread({
         commandId: CommandId.make(runCommandId(run.runId, run.cycle, "verifier-launch")),
         projectId: run.projectId,
+        parentThreadId: workerThreadId,
         title: verifierThreadTitle(title, run.cycle, run.ownerThreadTitle),
         group: runGroup(run.runId, pipeline.name),
         workspaceStrategy:
@@ -2872,8 +2952,24 @@ const liveSeams = Layer.mergeAll(
     PipelineRunLaunch,
     Effect.gen(function* () {
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+      const threads = yield* ThreadManagementService.ThreadManagementService;
       return PipelineRunLaunch.of({
         launchThread: Effect.fn("PipelineRunLaunch.launchThread")(function* (input) {
+          const parentThreadId = input.parentThreadId;
+          if (parentThreadId !== undefined) {
+            if (input.initialText === undefined) {
+              return yield* failure("A verifier sub-agent needs its verification prompt.");
+            }
+            return yield* launchDetachedVerifier(threads, {
+              commandId: input.commandId,
+              parentThreadId,
+              title: input.title,
+              prompt: input.initialText,
+              modelSelection: input.modelSelection,
+              runtimeMode: input.runtimeMode,
+              interactionMode: input.interactionMode,
+            });
+          }
           const result = yield* threadLaunch
             .launch({
               commandId: input.commandId,
