@@ -28,6 +28,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { stringify as toYaml } from "yaml";
@@ -41,6 +42,8 @@ import * as PipelineReportsExclude from "./pipelineReportsExclude.fork.ts";
 
 const goal = PipelineId.make("goal");
 const direct = PipelineId.make("goal-direct");
+const loop = PipelineId.make("loop");
+const loopDirect = PipelineId.make("loop-direct");
 const gated = PipelineId.make("gated");
 const directGated = PipelineId.make("gated-direct");
 const work = PipelineStageId.make("work");
@@ -54,6 +57,8 @@ const starterFiles = pipelinesStarterFiles();
 const suffixes = {
   stageSuffix: starterFiles.find((file) => file.path === "pipelines/stage.md")!.text,
   autoStageSuffix: starterFiles.find((file) => file.path === "pipelines/auto.md")!.text,
+  loopSuffix: starterFiles.find((file) => file.path === "pipelines/loop.md")!.text,
+  loopVerifyPrompt: starterFiles.find((file) => file.path === "pipelines/loop-verify.md")!.text,
 };
 
 const definitions = {
@@ -71,6 +76,20 @@ const definitions = {
       name: "Goal direct",
       automation: "auto" as const,
       stages: [{ id: work, name: "Work", prompt: "Work {input}." }],
+    },
+    {
+      id: loop,
+      name: "Loop",
+      automation: "auto" as const,
+      stages: [{ id: work, name: "Work", prompt: "Start one loop run with pipeline_run_start" }],
+    },
+    {
+      id: loopDirect,
+      name: "Loop direct",
+      automation: "auto" as const,
+      stages: [
+        { id: work, name: "Work", prompt: "Start one direct loop run with pipeline_run_start" },
+      ],
     },
     {
       id: gated,
@@ -212,6 +231,8 @@ interface RigOptions {
   seedStored?: Array<readonly [ThreadId, OrchestrationV2DomainEvent]>;
   loopSuffix?: string;
   loopVerifyPrompt?: string;
+  omitLoopSuffix?: boolean;
+  omitLoopVerifyPrompt?: boolean;
   /** Launch returns a null worktree path; the test provisions it later, like the real setup stage. */
   deferWorktreeProvisioning?: boolean;
 }
@@ -243,11 +264,14 @@ const withRig = <A, E, R>(body: (rig: Rig) => Effect.Effect<A, E, R>, options: R
       yield* fs.writeFileString(
         path.join(stateDir, PIPELINES_FILE_NAME),
         toYaml({
-          ...suffixes,
-          ...(options.loopSuffix === undefined ? {} : { loopSuffix: options.loopSuffix }),
-          ...(options.loopVerifyPrompt === undefined
+          stageSuffix: suffixes.stageSuffix,
+          autoStageSuffix: suffixes.autoStageSuffix,
+          ...(options.omitLoopSuffix === true
             ? {}
-            : { loopVerifyPrompt: options.loopVerifyPrompt }),
+            : { loopSuffix: options.loopSuffix ?? suffixes.loopSuffix }),
+          ...(options.omitLoopVerifyPrompt === true
+            ? {}
+            : { loopVerifyPrompt: options.loopVerifyPrompt ?? suffixes.loopVerifyPrompt }),
           pipelines: definitions.pipelines,
         }),
       );
@@ -579,6 +603,59 @@ const driveCycle = (
   });
 
 it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
+  it.effect("rejects loop starter pipelines as loop targets before launching threads", () =>
+    withRig((rig) =>
+      Effect.gen(function* () {
+        for (const pipelineId of [loop, loopDirect]) {
+          const result = yield* Effect.result(rig.startRun({ pipelineId }));
+          assert.isTrue(Result.isFailure(result));
+          if (Result.isFailure(result)) {
+            assert.include(result.failure.message, "cannot be loop targets");
+          }
+        }
+        assert.deepEqual(yield* rig.getRuns(), []);
+        assert.lengthOf(rig.launched, 0);
+      }),
+    ),
+  );
+
+  it.effect("rejects new runs when either required loop prompt is missing", () =>
+    Effect.gen(function* () {
+      for (const options of [{ omitLoopSuffix: true }, { omitLoopVerifyPrompt: true }]) {
+        yield* withRig(
+          (rig) =>
+            Effect.gen(function* () {
+              const result = yield* Effect.result(rig.startRun());
+              assert.isTrue(Result.isFailure(result));
+              if (Result.isFailure(result)) {
+                assert.include(result.failure.message, "require loopSuffix and loopVerifyPrompt");
+              }
+              assert.deepEqual(yield* rig.getRuns(), []);
+              assert.lengthOf(rig.launched, 0);
+            }),
+          options,
+        );
+      }
+    }),
+  );
+
+  it.effect("fails a persisted run before launching when a required prompt is missing", () =>
+    withRig(
+      (rig) =>
+        Effect.gen(function* () {
+          const failed = yield* rig.waitForRun((run) => run.status === "failed");
+          assert.include(failed.detail ?? "", "require loopSuffix and loopVerifyPrompt");
+          assert.lengthOf(rig.launched, 0);
+        }),
+      {
+        runsFile: JSON.stringify({
+          runs: [makeRunRecord({ status: "running", workerThreadId: null })],
+        }),
+        omitLoopVerifyPrompt: true,
+      },
+    ),
+  );
+
   it.effect(
     "a verified cycle launches the next worker in a new thread, in the starting workspace and group",
     () =>
@@ -640,6 +717,9 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
             "record the others as remaining in your progress for the next cycle",
           );
           assert.include(prompt, "If you find nothing left to do for the request, say so there");
+          assert.include(prompt, "overrides any broader stage or goal wording");
+          assert.include(prompt, "Remaining tasks are not a FAILED or WAITING condition");
+          assert.include(prompt, "A stage-level DONE means the selected cycle task");
         }),
       ),
   );
@@ -703,10 +783,13 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
         const log = rig.files.get(`${runDir(started.runId)}/verification-log.md`);
         assert.include(log ?? "", "cycle=1");
         assert.include(log ?? "", "outcome=rejected");
-        // The verifier's own prompt forbids file changes.
+        // The verifier's own prompt forbids file changes and scopes PR and cycle checks.
+        const verifierPrompt = rig.launched[1]!.input.initialText ?? "";
+        assert.include(verifierPrompt, "Do not change, create or delete any file");
+        assert.include(verifierPrompt, "when the pipeline calls for one, pull request state");
         assert.include(
-          rig.launched[1]!.input.initialText ?? "",
-          "Do not change, create or delete any file",
+          verifierPrompt,
+          "A stage-level DONE for one cycle task is not whole-request DONE",
         );
       }),
     ),

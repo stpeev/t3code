@@ -20,9 +20,9 @@ export interface PipelinesFileState {
   readonly stageSuffix: string | null;
   /** Top-level "autoStageSuffix", appended only in auto mode; null: the default. */
   readonly autoStageSuffix: string | null;
-  /** Top-level "loopSuffix", appended to every loop cycle's stage-1 prompt; null: the built-in. */
+  /** Top-level "loopSuffix", appended to every loop cycle's stage-1 prompt; null: missing; loop runs fail fast. */
   readonly loopSuffix: string | null;
-  /** Top-level "loopVerifyPrompt", the loop verifier's first message; null: the built-in. */
+  /** Top-level "loopVerifyPrompt", the loop verifier's first message; null: missing; loop runs fail fast. */
   readonly loopVerifyPrompt: string | null;
 }
 

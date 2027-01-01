@@ -34,5 +34,5 @@ stages:
     approval: false
   - id: done
     name: Done
-    prompt: "Nothing to do here — every stage before this one is finished. Just end your reply with `PIPELINE: DONE` and stop."
+    prompt: "No implementation work remains. Follow the shared stage reporting rule and end with the verdict that matches the result."
     approval: false

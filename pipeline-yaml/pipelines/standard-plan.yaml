@@ -9,15 +9,15 @@ stages:
     approval: false
   - id: create-worktree
     name: Create worktree
-    prompt: The design should have been created by now. Move it in a worktree following the /create-branch instructions.
+    prompt: Read .pipeline-reports/plan.md for the spec path written during the plan stage. Move this thread and that spec into a worktree following the /create-branch instructions, then record the spec's new absolute path in .pipeline-reports/create-worktree.md.
     approval: false
   - id: challenge-design
     name: Challenge design
-    prompt: /challenge-design on the spec written by the previous stage
+    prompt: Read .pipeline-reports/create-worktree.md for the spec path, then run /challenge-design on that spec.
     approval: true
     execution: sub-agent
   - id: design-review
     name: Design review
-    prompt: /review-spec of the same spec
+    prompt: Read the same spec path from .pipeline-reports/create-worktree.md, then run /review-spec on that spec.
     approval: false
     execution: sub-agent

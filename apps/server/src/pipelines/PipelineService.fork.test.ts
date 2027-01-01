@@ -41,6 +41,7 @@ import * as Stream from "effect/Stream";
 import { stringify as toYaml } from "yaml";
 
 import * as ServerConfig from "../config.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as PipelineDefinitions from "./PipelineDefinitions.fork.ts";
 import * as PipelineService from "./PipelineService.fork.ts";
@@ -212,7 +213,11 @@ const withService = <A, E, R>(
     sent: ReadonlyArray<ThreadManagementService.ThreadManagementSendInput>,
     publish: (event: OrchestrationV2DomainEvent) => Effect.Effect<boolean>,
     takeSent: Effect.Effect<ThreadManagementService.ThreadManagementSendInput>,
-    spawned: ReadonlyArray<{ parentThreadId: ThreadId; prompt: string }>,
+    spawned: ReadonlyArray<{
+      parentThreadId: ThreadId;
+      prompt: string;
+      workspaceStrategy: ThreadLaunchService.ThreadLaunchWorkspaceStrategy;
+    }>,
   ) => Effect.Effect<A, E, R>,
   slugs: ReadonlyArray<string> = defaultCatalogSlugs,
 ) =>
@@ -225,7 +230,11 @@ const withService = <A, E, R>(
       toYaml({ ...suffixes, pipelines: definitions.pipelines }),
     );
     const sent: Array<ThreadManagementService.ThreadManagementSendInput> = [];
-    const spawned: Array<{ parentThreadId: ThreadId; prompt: string }> = [];
+    const spawned: Array<{
+      parentThreadId: ThreadId;
+      prompt: string;
+      workspaceStrategy: ThreadLaunchService.ThreadLaunchWorkspaceStrategy;
+    }> = [];
     const sentQueue = yield* Queue.unbounded<ThreadManagementService.ThreadManagementSendInput>();
     const events = yield* PubSub.unbounded<OrchestrationV2DomainEvent>();
     const layerFakes = Layer.mergeAll(
@@ -311,7 +320,11 @@ const withService = <A, E, R>(
         PipelineService.PipelineChildLaunch.of({
           spawnSubAgent: (input) =>
             Effect.sync(() => {
-              spawned.push({ parentThreadId: input.parentThreadId, prompt: input.prompt });
+              spawned.push({
+                parentThreadId: input.parentThreadId,
+                prompt: input.prompt,
+                workspaceStrategy: input.workspaceStrategy,
+              });
               return { childThreadId: ThreadId.make(`child-${input.parentThreadId}`) };
             }),
         }),
@@ -1362,6 +1375,7 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
           yield* service.startStage(subAgentStart());
           assert.lengthOf(spawned, 1);
           assert.equal(spawned[0]!.parentThreadId, threadId);
+          assert.deepEqual(spawned[0]!.workspaceStrategy, { type: "root" });
           assert.include(spawned[0]!.prompt, "Work");
           assert.lengthOf(sent, 0);
           const states = yield* savedStages(service);
@@ -1370,6 +1384,20 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
         }),
       ).pipe(Effect.provide(layerConfig())),
     );
+
+    it.effect("launches a sub-agent in the parent's existing worktree", () => {
+      const parent = makeThread();
+      parent.worktreePath = "/fake/parent-worktree";
+      return withService(parent, (service, _sent, _publish, _takeSent, spawned) =>
+        Effect.gen(function* () {
+          yield* service.startStage(subAgentStart());
+          assert.deepEqual(spawned[0]!.workspaceStrategy, {
+            type: "existing_worktree",
+            worktreePath: "/fake/parent-worktree",
+          });
+        }),
+      ).pipe(Effect.provide(layerConfig()));
+    });
 
     it.effect("duplicate start is rejected while childThreadId is set", () =>
       withService(makeThread(), (service) =>

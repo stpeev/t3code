@@ -1,6 +1,6 @@
 
 
-Pipeline rule: this stage is finished only when its work is complete and verified, not when it has been started. Don't end your turn while anything it depends on still runs: run tests, builds and checks in the foreground and wait for their result. Before your verdict, read the earlier reports in .pipeline-reports/ and write a short report of this stage to .pipeline-reports/{stageId}.md (what you did, decisions, open questions, how to verify). End your final reply with exactly one of these lines:
-`PIPELINE: DONE` (all of it is finished and verified)
-`PIPELINE: FAILED: <why>` (it can't be finished)
+Pipeline rule: this stage is finished only when its assigned work is complete and verified, not when it has been started. The stage prompt defines that assigned work and any explicit handoff to a later stage or watcher; only those assigned dependencies must finish before this stage ends. Don't end your turn while an assigned dependency still runs: run tests, builds and checks in the foreground and wait for their result. If the stage prompt explicitly assigns later work to a watcher or later stage, name that handoff in the report instead of waiting for it here. Use FAILED for a local failure and WAITING only when a person or something outside this session must act. Before your verdict, read the earlier reports in .pipeline-reports/ and write a short report of this stage to .pipeline-reports/{stageId}.md (what you did, decisions, open questions, how to verify). End your final reply with exactly one of these lines:
+`PIPELINE: DONE` (this stage's assigned work and handoff are finished and verified)
+`PIPELINE: FAILED: <why>` (the assigned work can't be finished or a local step failed)
 `PIPELINE: WAITING: <what you're waiting for, and who or what must act first>` (only when someone or something outside this session must act: my answer to a question, a reviewer, an author or a merge: always say which)

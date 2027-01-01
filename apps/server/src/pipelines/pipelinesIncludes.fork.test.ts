@@ -9,7 +9,6 @@ import {
   PipelinesIncludeError,
   type IncludeHost,
 } from "./pipelinesIncludes.fork.ts";
-import { LOOP_SUFFIX_DEFAULT } from "./pipelineRunPrompts.fork.ts";
 
 const normalize = (path: string) => {
   const parts: string[] = [];
@@ -316,6 +315,9 @@ it.effect("reassembles the canonical YAML source tree", () =>
     const local = state.pipelines.find((pipeline) => pipeline.id === "standard-local")!;
     const goal = state.pipelines.find((pipeline) => pipeline.id === "goal")!;
     const direct = state.pipelines.find((pipeline) => pipeline.id === "goal-direct")!;
+    const epicStory = state.pipelines.find((pipeline) => pipeline.id === "epic-story")!;
+    const loopOwner = state.pipelines.find((pipeline) => pipeline.id === "loop")!;
+    const loopDirect = state.pipelines.find((pipeline) => pipeline.id === "loop-direct")!;
     const planStageIds = ["plan", "create-worktree", "challenge-design", "design-review"];
     const sharedStageIds = [...planStageIds, "in-progress", "code-review", "test", "local-done"];
     assert.deepEqual(
@@ -343,6 +345,30 @@ it.effect("reassembles the canonical YAML source tree", () =>
     assert.deepEqual(local.stages.slice(0, planStageIds.length), planPipeline.stages);
     assert.deepEqual(standard.stages.slice(0, sharedStageIds.length), local.stages);
     assert.deepEqual(direct.stages, goal.stages);
+
+    const createWorktree = planPipeline.stages[1]!;
+    const challenge = planPipeline.stages[2]!;
+    const implement = local.stages.find((stage) => stage.id === "in-progress")!;
+    const localTest = local.stages.find((stage) => stage.id === "test")!;
+    const epicTest = epicStory.stages.find((stage) => stage.id === "test")!;
+    const ready = epicStory.stages.find((stage) => stage.id === "ready")!;
+    const report = epicStory.stages.find((stage) => stage.id === "report")!;
+    const epicDone = epicStory.stages.find((stage) => stage.id === "done")!;
+    assert.include(createWorktree.prompt, ".pipeline-reports/plan.md");
+    assert.include(challenge.prompt, ".pipeline-reports/create-worktree.md");
+    assert.include(implement.prompt, "Implement that spec");
+    assert.isFalse(implement.prompt.includes("Implement ."));
+    assert.include(localTest.prompt, "independent review of the final diff");
+    assert.include(epicTest.prompt, "independent review of the final diff");
+    assert.include(goal.stages[0]!.verifyPrompt ?? "", "current cycle task");
+    assert.equal(ready.approval, true);
+    assert.isUndefined(report.approval);
+    assert.include(report.prompt, "preceding approval gate authorizes");
+    assert.include(epicDone.prompt, "keep the existing PR watch active");
+    assert.include(loopDirect.stages[0]!.prompt, "target run continues independently");
+    assert.include(loopOwner.stages[0]!.prompt, "asynchronous run is an external wait");
+    assert.include(loopOwner.stages[1]!.prompt, "`failed`");
+
     assert.equal(state.runModes["goal"], "owner");
     assert.equal(state.runModes["goal-direct"], "direct");
     assert.equal(state.runModes["standard"], "direct");
@@ -350,7 +376,12 @@ it.effect("reassembles the canonical YAML source tree", () =>
     assert.strictEqual(state.stageSuffix, split["/cfg/pipelines/stage.md"]);
     assert.strictEqual(state.autoStageSuffix, split["/cfg/pipelines/auto.md"]);
     assert.strictEqual(state.loopSuffix, split["/cfg/pipelines/loop.md"]);
-    assert.strictEqual(state.loopSuffix, `${LOOP_SUFFIX_DEFAULT}\n`);
     assert.strictEqual(state.loopVerifyPrompt, split["/cfg/pipelines/loop-verify.md"]);
+    assert.include(state.stageSuffix ?? "", "assigned work");
+    assert.include(state.loopSuffix ?? "", "overrides any broader stage or goal wording");
+    assert.include(
+      state.loopVerifyPrompt ?? "",
+      "when the pipeline calls for one, pull request state",
+    );
   }),
 );

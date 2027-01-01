@@ -6,7 +6,7 @@ stages:
   - !include { file: ./standard-plan.yaml, select: stages }
   - id: in-progress
     name: In progress
-    prompt: The plan is approved now. Implement . Commit locally; don't push or open a PR yet.
+    prompt: The spec and its review decisions are ready. Read .pipeline-reports/create-worktree.md for the spec path and .pipeline-reports/challenge-design.md plus .pipeline-reports/design-review.md for the decisions. Implement that spec. Commit locally; don't push or open a PR yet.
     approval: false
     execution: sub-agent
   - id: code-review
@@ -16,10 +16,10 @@ stages:
     execution: sub-agent
   - id: test
     name: Test
-    prompt: Propose conducting local experiments in attempt to replicate the conditions being address with the change and then verify the change itself using the same experimental setup. Also evaluate whether new tests (e2e, integration, unit) are needed. If so, propose to write some. Run all `affected tests` (including e2e) of every module this change touches, and wait for each to finish. Fix what fails and run them again until all pass, then give me the passed, failed and skipped counts per suite.
+    prompt: Propose conducting local experiments in attempt to replicate the conditions being address with the change and then verify the change itself using the same experimental setup. Also evaluate whether new tests (e2e, integration, unit) are needed. If so, propose to write some, then conduct the experiments and write those tests rather than stopping at a proposal. Run all `affected tests` (including e2e) of every module this change touches, and wait for each to finish. Fix what fails and run them again until all pass. After any fix, obtain an independent review of the final diff and address its findings before ending. Then give me the passed, failed and skipped counts per suite.
     approval: false
     execution: sub-agent
   - id: local-done
     name: Local done
     prompt: |-
-      All local deliverables are done (code reviewed, tests green). Commit locally; don't push or open a PR. End your reply with `PIPELINE: DONE`.
+      If all local deliverables are complete (code reviewed, tests green), commit locally; don't push or open a PR. End with the verdict that matches the result.

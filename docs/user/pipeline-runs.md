@@ -1,6 +1,6 @@
 # Pipeline loop runs
 
-A loop run repeats a pipeline on the same request, up to a cycle limit you choose. In **direct mode** (the default), one worker thread is reused and each cycle starts with fresh provider context (`freshContext`, like `/clear`). In **owner mode** (`runMode: owner`), each cycle runs in a **fresh worker thread**. In both modes, a **fresh verifier thread** checks the actual outcome — code, tests, builds, pull request state — instead of trusting the worker's report. The verifier changes no files.
+A loop run repeats a pipeline on the same request, up to a cycle limit you choose. In **direct mode** (the default), one worker thread is reused and each cycle starts with fresh provider context (`freshContext`, like `/clear`). In **owner mode** (`runMode: owner`), each cycle runs in a **fresh worker thread**. In both modes, a **fresh verifier thread** checks the actual outcome — code, tests, builds and, when the pipeline calls for one, pull request state — instead of trusting the worker's report. The verifier changes no files.
 
 Use a loop run when one pass is not enough: iterative improvement of a feature, working through a list of issues, or research that deepens each round.
 
@@ -12,6 +12,10 @@ You can also run the shipped `loop` pipeline on a thread (`/pipeline loop <reque
 
 For a slash command, use `/pipeline loop-direct <request>`. This starts a short-lived direct starter that reports the run id and exits; it does not leave an owner agent watching the run. It defaults to the `goal-direct` target, and you can name another direct pipeline and cycle count in the request. Monitor the run under **Settings → Pipelines → Loop runs**.
 
+The `loop` and `loop-direct` pipelines are starters, not valid loop targets. `pipeline_run_start` rejects them so a run cannot recursively start another run.
+
+Loop runs require both `loopSuffix` and `loopVerifyPrompt` in `pipelines.yaml`. If either is missing, starting or reconciling the run fails with a configuration error; TypeScript has no fallback prompt text. Ordinary non-loop pipelines do not require these fields.
+
 Pipelines without a `runMode` declaration default to direct mode. To try it without the owner pipeline, start a run from an ordinary thread with `pipeline_run_start` and `pipelineId: "goal-direct"`. `goal-direct` reuses `goal`'s exact stages: the same worker is reset with `freshContext` each cycle, verifiers stay fresh, and no owner-agent wake-ups are sent. The calling thread remains available for human stop and approvals. `goal` declares `runMode: owner`; use `pipelineId: "goal"` for the owner-mode control.
 
 ## What carries between cycles
@@ -22,6 +26,12 @@ Provider conversation context is reset each cycle: owner mode uses a new T3 thre
 - **The run directory** under `.pipeline-reports/runs/<run-id>/`, written by the server: `verification.md` (the last cycles' verdicts), `verification-log.md` (one line per cycle, never trimmed), and a copy of the latest progress file.
 
 Stage reports in `.pipeline-reports/` from earlier cycles are history, not the current cycle's plan.
+
+## Cycle tasks and verdicts
+
+When analysis finds several tasks, a cycle takes exactly one and records the rest in the progress file. A stage-level `PIPELINE: DONE` means that cycle task and its explicit handoffs are complete and verified; it does not mean the whole request is fulfilled. Remaining tasks are not a `FAILED` or `WAITING` condition. The loop verifier uses `VERIFIED` when the cycle claim holds and more work remains, and reserves `DONE` for a fulfilled whole request.
+
+Local failures use `FAILED`. `WAITING` is only for a person or something outside the session that must act. A stage prompt can assign later work to a watcher or later stage; that explicit handoff is named in the stage report instead of blocking the current stage.
 
 ## What ends or pauses a run
 
@@ -54,5 +64,5 @@ Each cycle's threads appear in the sidebar under a **Loop: \<pipeline\>** group;
 ## Caveats
 
 - **A cycle of `standard` opens pull requests without asking.** Auto mode treats pushes and PRs as authorized, and the cycle ends when its PR is merged — so a loop over `standard` advances at the rate someone merges.
-- **Approval gates pause the cycle.** A stage with an approval gate waits for the owner (or you, in the worker thread) before the next stage starts.
+- **Approval gates pause the cycle.** A stage with an approval gate waits for the owner (or you, in the worker thread) before the next stage starts. In `epic-story`, Ready's gate runs before Report sends the readiness notification, and final Done keeps the existing PR watch active for later checks and review comments.
 - **Long runs create many threads.** A 100-cycle owner-mode run creates up to 200 threads (worker + verifier per cycle). Direct mode reuses its worker, so it creates up to 101 (one worker + one verifier per cycle). Threads are grouped and settled, but the sidebar still lists them.

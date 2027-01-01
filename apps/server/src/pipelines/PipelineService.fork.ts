@@ -63,8 +63,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as PipelineDefinitions from "./PipelineDefinitions.fork.ts";
 import * as PipelineReportsExclude from "./pipelineReportsExclude.fork.ts";
 import {
-  LOOP_SUFFIX_DEFAULT,
-  LOOP_VERIFY_PROMPT_DEFAULT,
+  LOOP_STARTER_PIPELINE_IDS,
   MAX_CYCLE_DETAIL_CHARS,
   MAX_HISTORY_CYCLES,
   PROGRESS_FILE_NAME,
@@ -255,6 +254,7 @@ export class PipelineChildLaunch extends Context.Service<
     readonly spawnSubAgent: (input: {
       readonly parentThreadId: ThreadId;
       readonly projectId: ProjectId;
+      readonly workspaceStrategy: ThreadLaunchService.ThreadLaunchWorkspaceStrategy;
       readonly title: string;
       readonly prompt: string;
       readonly modelSelection: ModelSelection;
@@ -611,6 +611,10 @@ const make = Effect.gen(function* () {
         .spawnSubAgent({
           parentThreadId: input.threadId,
           projectId: input.projectId,
+          workspaceStrategy:
+            thread.worktreePath === null
+              ? { type: "root" }
+              : { type: "existing_worktree", worktreePath: thread.worktreePath },
           title: `${input.stage.name} (${pipeline?.name ?? input.pipelineId})`,
           prompt: renderedPrompt,
           modelSelection: modelSelection ?? thread.modelSelection,
@@ -1126,6 +1130,14 @@ const make = Effect.gen(function* () {
     if (workerThreadId === null) return false;
     const definitionState = yield* definitions.current;
     const { loopSuffix } = definitionState;
+    if (loopSuffix === null) {
+      yield* endRun(
+        run,
+        "failed",
+        "loopSuffix is missing from pipelines.yaml; no built-in default is used.",
+      );
+      return false;
+    }
     const direct = isDirectPipeline(definitionState, run.pipelineId);
     const restart =
       direct &&
@@ -1137,7 +1149,7 @@ const make = Effect.gen(function* () {
     const verification =
       dir === null ? null : yield* runFiles.readTextFile(path.join(dir, RUN_VERIFICATION_FILE));
     const appendix = buildWorkerAppendix({
-      loopSuffixTemplate: loopSuffix ?? LOOP_SUFFIX_DEFAULT,
+      loopSuffixTemplate: loopSuffix,
       params: {
         input: run.input,
         cycle: run.cycle,
@@ -1338,6 +1350,14 @@ const make = Effect.gen(function* () {
     }
     const title = run.worker?.title ?? pipeline.name;
     const { loopVerifyPrompt } = yield* definitions.current;
+    if (loopVerifyPrompt === null) {
+      yield* endRun(
+        run,
+        "failed",
+        "loopVerifyPrompt is missing from pipelines.yaml; no built-in default is used.",
+      );
+      return false;
+    }
     const launched = yield* runLaunch
       .launchThread({
         commandId: CommandId.make(runCommandId(run.runId, run.cycle, "verifier-launch")),
@@ -1348,7 +1368,7 @@ const make = Effect.gen(function* () {
           workerShell.worktreePath === null
             ? { type: "root" }
             : { type: "existing_worktree", worktreePath: workerShell.worktreePath },
-        initialText: renderLoopVerifyPrompt(loopVerifyPrompt ?? LOOP_VERIFY_PROMPT_DEFAULT, {
+        initialText: renderLoopVerifyPrompt(loopVerifyPrompt, {
           input: run.input,
           cycle: run.cycle,
           maxCycles: run.maxCycles,
@@ -1438,6 +1458,14 @@ const make = Effect.gen(function* () {
         return false;
       }
       const { loopVerifyPrompt } = yield* definitions.current;
+      if (loopVerifyPrompt === null) {
+        yield* endRun(
+          run,
+          "failed",
+          "loopVerifyPrompt is missing from pipelines.yaml; no built-in default is used.",
+        );
+        return true;
+      }
       const retryId = runRetryCommandId(run.runId, run.cycle, "limit-resume-verifier");
       const sent = yield* threadManagement
         .sendToThread({
@@ -1445,7 +1473,7 @@ const make = Effect.gen(function* () {
           commandId: CommandId.make(retryId),
           threadId: run.verifierThreadId,
           messageId: MessageId.make(`${retryId}:message`),
-          text: `${renderLoopVerifyPrompt(loopVerifyPrompt ?? LOOP_VERIFY_PROMPT_DEFAULT, {
+          text: `${renderLoopVerifyPrompt(loopVerifyPrompt, {
             input: run.input,
             cycle: run.cycle,
             maxCycles: run.maxCycles,
@@ -1657,13 +1685,21 @@ const make = Effect.gen(function* () {
       return false;
     }
     const definitionState = yield* definitions.current;
-    const { pipelines } = definitionState;
+    const { pipelines, loopSuffix, loopVerifyPrompt } = definitionState;
     const pipeline = pipelines.find((entry) => entry.id === run.pipelineId);
     if (pipeline === undefined) {
       yield* endRun(
         run,
         "failed",
         `The pipeline "${run.pipelineId}" is no longer in pipelines.yaml.`,
+      );
+      return false;
+    }
+    if (loopSuffix === null || loopVerifyPrompt === null) {
+      yield* endRun(
+        run,
+        "failed",
+        "Loop runs require loopSuffix and loopVerifyPrompt in pipelines.yaml; no built-in defaults are used.",
       );
       return false;
     }
@@ -1840,10 +1876,21 @@ const make = Effect.gen(function* () {
 
   /** Creates a run record; the reconciler launches the first worker. Retries by commandId return the existing run. */
   const startRun = Effect.fn("PipelineService.startRun")(function* (input: PipelineStartRunInput) {
-    const { pipelines } = yield* definitions.current;
+    const definitionState = yield* definitions.current;
+    const { pipelines, loopSuffix, loopVerifyPrompt } = definitionState;
     const pipeline = pipelines.find((entry) => entry.id === input.pipelineId);
     if (pipeline === undefined) {
       return yield* failure(`There is no pipeline "${input.pipelineId}" in pipelines.yaml.`);
+    }
+    if (LOOP_STARTER_PIPELINE_IDS.has(input.pipelineId)) {
+      return yield* failure(
+        "Loop starter pipelines cannot be loop targets. Choose a work pipeline such as goal or goal-direct.",
+      );
+    }
+    if (loopSuffix === null || loopVerifyPrompt === null) {
+      return yield* failure(
+        "Loop runs require loopSuffix and loopVerifyPrompt in pipelines.yaml; no built-in defaults are used.",
+      );
     }
     if (pipeline.stages.length === 0) {
       return yield* failure(`Pipeline "${pipeline.name}" has no stages.`);
@@ -2921,7 +2968,7 @@ const liveSeams = Layer.mergeAll(
               modelSelection: input.modelSelection,
               runtimeMode: "full-access",
               interactionMode: "default",
-              workspaceStrategy: { type: "root" },
+              workspaceStrategy: input.workspaceStrategy,
               initialMessage: { text: input.prompt, attachments: [] },
               createdBy: "user",
               creationSource: "server",

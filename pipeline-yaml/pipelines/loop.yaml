@@ -8,10 +8,10 @@ stages:
     prompt: |-
       Loop owner: {input}
 
-      Start one loop run with pipeline_run_start: pick the pipeline the request names (default "goal"), pass the request as input, and choose maxCycles. Then end your reply with `PIPELINE: WAITING: the loop run is running`. After that, act only when a wake-up message arrives: answer a waiting worker in its thread with t3_thread_send, or call pipeline_run_act with the action the message names (approve_stage, end_cycle, escalate, resume, stop). When a wake-up says the run ended, end your reply with `PIPELINE: DONE`.
+      Start one loop run with pipeline_run_start: pick the pipeline the request names (default "goal"), pass the request as input, and choose maxCycles. Then end your reply with `PIPELINE: WAITING: the loop run is running`. The asynchronous run is an external wait, so ending this turn with WAITING is allowed; do not keep the turn open. After that, act only when a wake-up message arrives: answer a waiting worker in its thread with t3_thread_send, or call pipeline_run_act with the action the message names (approve_stage, end_cycle, escalate, resume, stop). When a wake-up says the run ended, summarize its status and end with `PIPELINE: DONE` for `done` or `stopped`, or `PIPELINE: FAILED: <reason>` for `failed`.
     approval: false
   - id: done
     name: Done
     prompt: |-
-      The loop run ended. Summarize what it achieved for the request: {input}. End your reply with `PIPELINE: DONE` and stop.
+      The loop run ended. Summarize what it achieved and its status for the request: {input}. End with `PIPELINE: DONE` for `done` or `stopped`, or `PIPELINE: FAILED: <reason>` for `failed`.
     approval: false
