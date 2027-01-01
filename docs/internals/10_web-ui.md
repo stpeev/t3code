@@ -50,6 +50,13 @@ and density. Slots that need a control render `Button`.
 expansion and dismissal transitions. Put buttons like Retry in the stack item's `actions`.
 Pass `onDismiss` and `dismissLabel` for a labeled `ComposerBanner.Dismiss` button.
 
+Fork constraint (issue #3): `apps/web/src/index.fork.css` caps the stack's column height on phone
+viewports from outside the primitive, selecting upstream-owned hooks (`data-chat-composer-form`,
+`data-slot="composer-banner-attachment"`, `data-composer-banner-stack`, the Column's place in the
+DOM). An upstream rename silently disables the cap — no rebase conflict, and the guard test
+renders a fixture, not the real `ChatComposer`. Re-check the selector against the rendered DOM
+after every sync.
+
 ## Handlers in large components
 
 V8 gives every closure created in one render a single shared scope. A memoized handler keeps

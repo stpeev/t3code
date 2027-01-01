@@ -5,11 +5,13 @@ import { T, useMessages } from "gt-react";
 import { Button } from "./ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { contextUsageStatusBannerItem } from "./chat/ComposerContextUsage.fork";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 
 /**
- * Fork-owned parts of ChatView: the always-on context usage status line with
- * its Compact action. ChatView calls this hook and reads the returned banner
- * item where the fork adds it to the composer banner stack.
+ * Fork-owned parts of ChatView: the context usage status line with its Compact
+ * action, hidden on phone viewports (fork issue #3, owner decision 2027-01-01:
+ * phones then show no context indicator). ChatView adds the returned item to
+ * the composer banner stack.
  */
 export function useChatViewFork({
   routeThreadKey,
@@ -29,6 +31,7 @@ export function useChatViewFork({
   composerRef: { readonly current: { compactContext: () => void } | null };
 }) {
   const m = useMessages();
+  const isMobileViewport = useMediaQuery("max-sm");
   const compactBannerAction = (() => {
     const button = (
       <Button
@@ -53,7 +56,7 @@ export function useChatViewFork({
     );
   })();
   const contextUsageStatusBanner =
-    activeContextWindow !== null
+    activeContextWindow !== null && !isMobileViewport
       ? contextUsageStatusBannerItem(
           `context-usage-status:${routeThreadKey}`,
           activeContextWindow,
