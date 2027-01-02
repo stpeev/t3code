@@ -427,21 +427,29 @@ export function renderPipelineStagePrompt(
   return `${body}\n${rule}${autoRule}`;
 }
 
-/** The verifier turn sent after a stage reports DONE on a stage with verifyPrompt. */
+/** Fills the configured stage-verifier template; its prompt text lives outside TypeScript. */
 export function renderPipelineVerifyPrompt(
+  template: string,
   stageName: string,
   stageId: PipelineStageId,
   verifyPrompt: string,
   input: string,
 ): string {
-  return (
-    `Verify the "${stageName}" stage of this pipeline, which just reported DONE. ` +
-    "Read .pipeline-reports/ (especially the stage's own report and any earlier ones) and the " +
-    `diff this stage produced. Acceptance criteria: ${verifyPrompt.replaceAll("{input}", input)}\n\n` +
-    `Append your verdict to .pipeline-reports/${stageId}.verify.md. End your final reply with ` +
-    "exactly one of these lines:\n`PIPELINE: VERIFIED` (the stage meets the criteria)\n" +
-    "`PIPELINE: REJECTED: <what is missing or wrong>`"
-  );
+  const criteria = verifyPrompt.replaceAll("{input}", input);
+  return template.replaceAll(/\{(stageName|stageId|verifyPrompt|input)\}/g, (placeholder) => {
+    switch (placeholder) {
+      case "{stageName}":
+        return stageName;
+      case "{stageId}":
+        return stageId;
+      case "{verifyPrompt}":
+        return criteria;
+      case "{input}":
+        return input;
+      default:
+        return placeholder;
+    }
+  });
 }
 
 /**

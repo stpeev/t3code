@@ -8,5 +8,5 @@ stages:
     prompt: |-
       Direct loop starter: {input}
 
-      Start one direct loop run with pipeline_run_start: pick the target pipeline named in the request (default "goal-direct"), pass the request as input, and choose maxCycles. The target must use direct mode (no runMode declaration or runMode: direct); if it declares runMode: owner, ask for a direct variant instead. This starter stage is complete once the run id exists; the target run continues independently and is not a dependency of this stage. Report the run id and end your reply with `PIPELINE: DONE`. Do not wait for owner wake-ups; direct mode sends none. Monitor the run in Settings → Pipelines → Loop runs.
+      Start one direct loop run with pipeline_run_start: pick the target pipeline named in the request (default "goal-loop-direct"), pass the request as input, and choose maxCycles. The target must use direct mode (no runMode declaration or runMode: direct); if it declares runMode: owner, ask for a direct variant instead. This starter stage is complete once the run id exists; the target run continues independently and is not a dependency of this stage. Report the run id and end your reply with `PIPELINE: DONE`. Do not wait for owner wake-ups; direct mode sends none. Monitor the run in Settings → Pipelines → Loop runs.
     approval: false

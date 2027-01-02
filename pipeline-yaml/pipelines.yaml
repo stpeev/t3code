@@ -7,12 +7,15 @@ stageSuffix: !includeText ./pipelines/stage.md
 autoStageSuffix: !includeText ./pipelines/auto.md
 loopSuffix: !includeText ./pipelines/loop.md
 loopVerifyPrompt: !includeText ./pipelines/loop-verify.md
+stageVerifyPrompt: !includeText ./pipelines/stage-verify.md
 pipelines:
   - !include ./pipelines/standard.yaml
   - !include ./pipelines/standard-local.yaml
   - !include ./pipelines/standard-plan.yaml
   - !include ./pipelines/goal.yaml
   - !include ./pipelines/goal-direct.yaml
+  - !include ./pipelines/goal-loop.yaml
+  - !include ./pipelines/goal-loop-direct.yaml
   - !include ./pipelines/epic.yaml
   - !include ./pipelines/epic-story.yaml
   - !include ./pipelines/loop.yaml

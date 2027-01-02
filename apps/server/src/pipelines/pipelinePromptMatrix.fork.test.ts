@@ -359,17 +359,20 @@ it.effect("suppresses nested-starter findings only when the service rejects the 
   }),
 );
 
-it.effect("uses no fallback prompt when YAML loop prompts are missing", () =>
+it.effect("uses no fallback prompt when YAML prompt templates are missing", () =>
   Effect.gen(function* () {
     const audit = yield* auditCanonicalPipelinePrompts();
     const cases = generatePipelinePromptCases({
       ...audit.state,
       loopSuffix: null,
       loopVerifyPrompt: null,
+      stageVerifyPrompt: null,
     });
     const firstLoop = cases.find((testCase) => testCase.flags.loop && testCase.stageIndex === 0)!;
     assert.isFalse(firstLoop.prompts.worker.includes("This is cycle"));
     assert.isFalse(firstLoop.prompts.worker.includes("## Progress so far"));
     assert.strictEqual(firstLoop.prompts.loopVerifier, null);
+    const firstStageVerification = cases.find((testCase) => testCase.flags.verifyPrompt)!;
+    assert.strictEqual(firstStageVerification.prompts.stageVerifier, null);
   }),
 );

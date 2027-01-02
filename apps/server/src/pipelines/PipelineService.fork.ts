@@ -1964,7 +1964,7 @@ const make = Effect.gen(function* () {
     }
     if (LOOP_STARTER_PIPELINE_IDS.has(input.pipelineId)) {
       return yield* failure(
-        "Loop starter pipelines cannot be loop targets. Choose a work pipeline such as goal or goal-direct.",
+        "Loop starter pipelines cannot be loop targets. Choose a work pipeline instead.",
       );
     }
     if (loopSuffix === null || loopVerifyPrompt === null) {
@@ -2154,7 +2154,7 @@ const make = Effect.gen(function* () {
     threadId: ThreadId,
     runStatus: string,
   ) {
-    const { pipelines } = yield* definitions.current;
+    const { pipelines, stageVerifyPrompt } = yield* definitions.current;
     const state = (yield* SubscriptionRef.get(statesRef)).get(threadId);
     if (
       state === undefined ||
@@ -2325,6 +2325,24 @@ const make = Effect.gen(function* () {
     if (reading?.verdict === "done") {
       // Verify before asking for approval, so the person approves work the verifier passed.
       if (stage.verifyPrompt !== undefined) {
+        if (stageVerifyPrompt === null) {
+          const detail =
+            "stageVerifyPrompt is missing from pipelines.yaml; no built-in default is used.";
+          yield* save({
+            threadId,
+            pipelineId: state.pipelineId,
+            stageId: state.stageId,
+            input: state.input,
+            status: "failed",
+            detail,
+            history: [
+              ...state.history,
+              { stageId: state.stageId, outcome: "failed", detail, at: now },
+            ],
+            continuations: state.continuations,
+          });
+          return;
+        }
         const commandId = CommandId.make(`pipeline-verify:${SecureRandom.uuidV4Unsafe()}`);
         const verifyModel = yield* resolveDeclaredModel({
           threadId,
@@ -2338,7 +2356,13 @@ const make = Effect.gen(function* () {
             commandId,
             threadId,
             messageId: MessageId.make(`pipeline-verify-message:${commandId}`),
-            text: renderPipelineVerifyPrompt(stage.name, stage.id, stage.verifyPrompt, state.input),
+            text: renderPipelineVerifyPrompt(
+              stageVerifyPrompt,
+              stage.name,
+              stage.id,
+              stage.verifyPrompt,
+              state.input,
+            ),
             attachments: [],
             ...(verifyModel === undefined ? {} : { modelSelection: verifyModel }),
             mode: "queue",

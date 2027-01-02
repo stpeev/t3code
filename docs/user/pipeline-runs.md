@@ -8,15 +8,17 @@ Use a loop run when one pass is not enough: iterative improvement of a feature, 
 
 Ask your agent in a thread to start a loop run, naming the pipeline, the request, and the cycle limit. The agent calls `pipeline_run_start`; your thread becomes the run's **owner**.
 
-You can also run the shipped `loop` pipeline on a thread (`/pipeline loop <request>`). Its first stage starts one owner-mode run and then waits; wake-up messages tell it what to do next.
+You can also run the shipped `loop` pipeline on a thread (`/pipeline loop <request>`). Its first stage starts one owner-mode run and then waits; wake-up messages tell it what to do next. It defaults to the `goal-loop` target.
 
-For a slash command, use `/pipeline loop-direct <request>`. This starts a short-lived direct starter that reports the run id and exits; it does not leave an owner agent watching the run. It defaults to the `goal-direct` target, and you can name another direct pipeline and cycle count in the request. Monitor the run under **Settings → Pipelines → Loop runs**.
+For a slash command, use `/pipeline loop-direct <request>`. This starts a short-lived direct starter that reports the run id and exits; it does not leave an owner agent watching the run. It defaults to the `goal-loop-direct` target, and you can name another direct pipeline and cycle count in the request. Monitor the run under **Settings → Pipelines → Loop runs**.
 
 The `loop` and `loop-direct` pipelines are starters, not valid loop targets. `pipeline_run_start` rejects them so a run cannot recursively start another run.
 
 Loop runs require both `loopSuffix` and `loopVerifyPrompt` in `pipelines.yaml`. If either is missing, starting or reconciling the run fails with a configuration error; TypeScript has no fallback prompt text. Ordinary non-loop pipelines do not require these fields.
 
-Pipelines without a `runMode` declaration default to direct mode. To try it without the owner pipeline, start a run from an ordinary thread with `pipeline_run_start` and `pipelineId: "goal-direct"`. `goal-direct` reuses `goal`'s exact stages: the same worker is reset with `freshContext` each cycle, each verifier is a fresh sub-agent, and no owner-agent wake-ups are sent. The calling thread remains available for human stop and approvals. `goal` declares `runMode: owner`; use `pipelineId: "goal"` for the owner-mode control.
+A stage with its own `verifyPrompt` also requires the top-level `stageVerifyPrompt` template; without it, that stage fails with a configuration error instead of using a TypeScript fallback. The template supports `{stageName}`, `{stageId}`, `{verifyPrompt}`, and `{input}`. If you maintain a copied `pipelines.yaml`, add the top-level `stageVerifyPrompt` template and its referenced `pipelines/stage-verify.md` file from the canonical `pipeline-yaml/` tree before running such a stage.
+
+Pipelines without a `runMode` declaration default to direct mode. Loop starters default to `goal-loop` for owner mode and `goal-loop-direct` for direct mode. These variants omit the per-stage `verifyPrompt` because the independent loop verifier checks each cycle. The original `goal` and `goal-direct` remain available for standalone runs with stage verification. To start a run yourself, use `pipeline_run_start` with `pipelineId: "goal-loop-direct"` for direct mode or `pipelineId: "goal-loop"` for owner mode. Direct mode resets the same worker with `freshContext` each cycle and sends no owner-agent wake-ups; the calling thread remains available for human stop and approvals.
 
 ## What carries between cycles
 

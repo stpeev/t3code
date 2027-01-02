@@ -131,4 +131,22 @@ pipelines:
     expect(without.stageSuffix).toBeNull();
     expect(without.autoStageSuffix).toBeNull();
   });
+
+  it("reads stageVerifyPrompt without inventing a fallback", () => {
+    const configured = decode({ pipelines: [], stageVerifyPrompt: "Verify {stageName}" });
+    expect(configured.stageVerifyPrompt).toBe("Verify {stageName}");
+    expect(decode({ pipelines: [] }).stageVerifyPrompt).toBeNull();
+
+    const invalid = decode({ pipelines: [], stageVerifyPrompt: 42 });
+    expect(invalid.stageVerifyPrompt).toBeNull();
+    expect(invalid.issues[0]).toMatch(/^stageVerifyPrompt must be a non-blank string: /);
+
+    const empty = decode({ pipelines: [], stageVerifyPrompt: "" });
+    expect(empty.stageVerifyPrompt).toBeNull();
+    expect(empty.issues[0]).toMatch(/^stageVerifyPrompt must be a non-blank string: /);
+
+    const padded = decode({ pipelines: [], stageVerifyPrompt: "\nVerify {stageName}\n" });
+    expect(padded.stageVerifyPrompt).toBe("\nVerify {stageName}\n");
+    expect(padded.issues).toEqual([]);
+  });
 });

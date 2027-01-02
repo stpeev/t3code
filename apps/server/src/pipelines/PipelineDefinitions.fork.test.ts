@@ -58,6 +58,7 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         autoStageSuffix: null,
         loopSuffix: null,
         loopVerifyPrompt: null,
+        stageVerifyPrompt: null,
         runModes: {},
       });
     }).pipe(Effect.provide(layerDefinitions())),
@@ -82,6 +83,8 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         "standard-plan",
         "goal",
         "goal-direct",
+        "goal-loop",
+        "goal-loop-direct",
         "epic",
         "epic-story",
         "loop",
@@ -90,6 +93,8 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
       assert.deepEqual(state.issues, []);
       assert.equal(state.runModes["goal"], "owner");
       assert.equal(state.runModes["goal-direct"], "direct");
+      assert.equal(state.runModes["goal-loop"], "owner");
+      assert.equal(state.runModes["goal-loop-direct"], "direct");
       assert.equal(state.runModes["standard"], "direct");
       assert.equal(state.runModes["loop-direct"], "direct");
       assert.strictEqual(
@@ -107,6 +112,10 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
       assert.strictEqual(
         state.loopVerifyPrompt,
         starterFiles.find((file) => file.path === "pipelines/loop-verify.md")!.text,
+      );
+      assert.strictEqual(
+        state.stageVerifyPrompt,
+        starterFiles.find((file) => file.path === "pipelines/stage-verify.md")!.text,
       );
       for (const file of starterFiles) {
         assert.strictEqual(yield* fs.readFileString(path.join(stateDir, file.path)), file.text);
@@ -201,6 +210,7 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         autoStageSuffix: null,
         loopSuffix: null,
         loopVerifyPrompt: null,
+        stageVerifyPrompt: null,
         runModes: {},
       });
       assert.deepEqual((yield* definitions.listFiles()).files, []);

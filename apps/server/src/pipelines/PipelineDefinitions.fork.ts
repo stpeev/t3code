@@ -72,6 +72,7 @@ export interface PipelineDefinitionsState {
   readonly autoStageSuffix: string | null;
   readonly loopSuffix: string | null;
   readonly loopVerifyPrompt: string | null;
+  readonly stageVerifyPrompt: string | null;
 }
 
 export class PipelineDefinitions extends Context.Service<
@@ -107,6 +108,7 @@ const EMPTY_STATE: PipelineDefinitionsState = {
   autoStageSuffix: null,
   loopSuffix: null,
   loopVerifyPrompt: null,
+  stageVerifyPrompt: null,
   runModes: {},
 };
 
@@ -370,6 +372,7 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
           autoStageSuffix: null,
           loopSuffix: null,
           loopVerifyPrompt: null,
+          stageVerifyPrompt: null,
           runModes: {},
         } satisfies PipelineDefinitionsState),
       ),
@@ -394,6 +397,7 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
                           autoStageSuffix: null,
                           loopSuffix: null,
                           loopVerifyPrompt: null,
+                          stageVerifyPrompt: null,
                           runModes: {},
                         },
                   ),
@@ -408,6 +412,7 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
           autoStageSuffix: null,
           loopSuffix: null,
           loopVerifyPrompt: null,
+          stageVerifyPrompt: null,
           runModes: {},
         } satisfies PipelineDefinitionsState),
       ),
@@ -718,6 +723,7 @@ const make = Effect.fn("PipelineDefinitions.make")(function* (sourceRootOverride
             autoStageSuffix: null,
             loopSuffix: null,
             loopVerifyPrompt: null,
+            stageVerifyPrompt: null,
             runModes: {},
           }
         : yield* stateFromYaml(liveRoot, rootText.text);
