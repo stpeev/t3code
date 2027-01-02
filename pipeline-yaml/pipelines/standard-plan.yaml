@@ -14,7 +14,7 @@ stages:
   - id: challenge-design
     name: Challenge design
     prompt: Read .pipeline-reports/create-worktree.md for the spec path, then run /challenge-design on that spec.
-    approval: true
+    approval: false
     execution: sub-agent
   - id: design-review
     name: Design review

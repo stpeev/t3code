@@ -11,7 +11,7 @@ stages:
 
       Work on the goal assigned in this turn until that assigned work is achieved and verified. In a loop run, the loop appendix assigns exactly one cycle task; otherwise the assignment is the whole goal. Run tests, builds and checks in the foreground and wait for their result; don't stop early.
     verifyPrompt: "Is the work assigned in the worker turn achieved: {input}? In a loop run, judge only the current cycle task defined by the loop appendix and progress, not the whole goal. Check the actual outcome (code, tests, and PR state when the pipeline calls for a PR), not just the plan. If anything assigned is missing, REJECT with what is left."
-    approval: true
+    approval: false
   - id: done
     name: Done
     prompt: "No implementation work remains. Follow the shared stage reporting rule and end with the verdict that matches the result."
