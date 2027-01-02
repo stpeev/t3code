@@ -3,6 +3,7 @@ import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import {
   ORCHESTRATION_V2_SHELL_MESSAGE_SNIPPET_MAX_CHARS,
+  OrchestrationV2Command,
   OrchestrationV2ThreadShellJson,
   truncateShellMessageSnippetText,
 } from "./orchestrationV2.ts";
@@ -69,5 +70,49 @@ describe("shell message snippet bound", () => {
       ORCHESTRATION_V2_SHELL_MESSAGE_SNIPPET_MAX_CHARS + 1,
     );
     expect(truncateShellMessageSnippetText("short")).toBe("short");
+  });
+});
+
+const decodeOrchestrationV2Command = Schema.decodeUnknownSync(OrchestrationV2Command);
+
+describe("delegated_task.request parent anchoring", () => {
+  const base = {
+    type: "delegated_task.request",
+    createdBy: "system",
+    creationSource: "server",
+    commandId: "command:runless-decode",
+    parentThreadId: "thread:runless-parent",
+    task: "Break the epic into stories.",
+    title: "Breakdown (Epic)",
+    modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+  };
+
+  it("decodes a null parent run/node pair for run-less detached dispatch", () => {
+    const command = decodeOrchestrationV2Command({
+      ...base,
+      parentRunId: null,
+      parentNodeId: null,
+    });
+    expect(command.type).toBe("delegated_task.request");
+    if (command.type === "delegated_task.request") {
+      expect(command.parentRunId).toBeNull();
+      expect(command.parentNodeId).toBeNull();
+    }
+  });
+
+  it("still decodes a run-backed parent pair", () => {
+    const command = decodeOrchestrationV2Command({
+      ...base,
+      parentRunId: "run:parent",
+      parentNodeId: "node:parent-root",
+    });
+    if (command.type === "delegated_task.request") {
+      expect(command.parentRunId).toBe("run:parent");
+      expect(command.parentNodeId).toBe("node:parent-root");
+    } else {
+      throw new Error("expected delegated_task.request");
+    }
   });
 });

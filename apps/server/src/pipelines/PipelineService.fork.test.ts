@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
   CommandId,
+  NodeId,
   ProjectId,
   RunId,
   RuntimeRequestId,
@@ -41,7 +42,6 @@ import * as Stream from "effect/Stream";
 import { stringify as toYaml } from "yaml";
 
 import * as ServerConfig from "../config.ts";
-import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as PipelineDefinitions from "./PipelineDefinitions.fork.ts";
 import * as PipelineService from "./PipelineService.fork.ts";
@@ -216,7 +216,6 @@ const withService = <A, E, R>(
     spawned: ReadonlyArray<{
       parentThreadId: ThreadId;
       prompt: string;
-      workspaceStrategy: ThreadLaunchService.ThreadLaunchWorkspaceStrategy;
     }>,
   ) => Effect.Effect<A, E, R>,
   slugs: ReadonlyArray<string> = defaultCatalogSlugs,
@@ -233,7 +232,6 @@ const withService = <A, E, R>(
     const spawned: Array<{
       parentThreadId: ThreadId;
       prompt: string;
-      workspaceStrategy: ThreadLaunchService.ThreadLaunchWorkspaceStrategy;
     }> = [];
     const sentQueue = yield* Queue.unbounded<ThreadManagementService.ThreadManagementSendInput>();
     const events = yield* PubSub.unbounded<OrchestrationV2DomainEvent>();
@@ -323,7 +321,6 @@ const withService = <A, E, R>(
               spawned.push({
                 parentThreadId: input.parentThreadId,
                 prompt: input.prompt,
-                workspaceStrategy: input.workspaceStrategy,
               });
               return { childThreadId: ThreadId.make(`child-${input.parentThreadId}`) };
             }),
@@ -1375,7 +1372,6 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
           yield* service.startStage(subAgentStart());
           assert.lengthOf(spawned, 1);
           assert.equal(spawned[0]!.parentThreadId, threadId);
-          assert.deepEqual(spawned[0]!.workspaceStrategy, { type: "root" });
           assert.include(spawned[0]!.prompt, "Work");
           assert.lengthOf(sent, 0);
           const states = yield* savedStages(service);
@@ -1385,19 +1381,159 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
       ).pipe(Effect.provide(layerConfig())),
     );
 
-    it.effect("launches a sub-agent in the parent's existing worktree", () => {
-      const parent = makeThread();
-      parent.worktreePath = "/fake/parent-worktree";
-      return withService(parent, (service, _sent, _publish, _takeSent, spawned) =>
-        Effect.gen(function* () {
-          yield* service.startStage(subAgentStart());
-          assert.deepEqual(spawned[0]!.workspaceStrategy, {
-            type: "existing_worktree",
-            worktreePath: "/fake/parent-worktree",
-          });
-        }),
-      ).pipe(Effect.provide(layerConfig()));
-    });
+    it.effect("live stage spawn dispatches a native detached sub-agent of the parent", () =>
+      Effect.gen(function* () {
+        const parentThreadId = ThreadId.make("thread-stage-parent-live");
+        const parentRunId = RunId.make("run-stage-parent-live");
+        const parentNodeId = NodeId.make("node-stage-parent-root");
+        const childThreadId = ThreadId.make("thread-stage-child-live");
+        const modelSelection = makeThread().modelSelection;
+        let dispatched: unknown;
+        const threads = {
+          getThreadShell: (threadId: ThreadId) =>
+            Effect.sync(() => {
+              assert.equal(threadId, parentThreadId);
+              return { latestRunId: parentRunId };
+            }),
+          getThreadRecords: (threadId: ThreadId, fields: unknown, filter: unknown) =>
+            Effect.sync(() => {
+              assert.equal(threadId, parentThreadId);
+              assert.deepEqual(fields, ["runs"]);
+              assert.deepEqual(filter, { runIds: [parentRunId] });
+              return { runs: [{ id: parentRunId, rootNodeId: parentNodeId }] };
+            }),
+          dispatch: (command: unknown) =>
+            Effect.sync(() => {
+              dispatched = command;
+              return {
+                sequence: 1,
+                storedEvents: [
+                  {
+                    event: {
+                      type: "subagent.updated",
+                      payload: { origin: "app_owned", childThreadId },
+                    },
+                  },
+                  {
+                    event: {
+                      type: "thread.created",
+                      payload: {
+                        id: childThreadId,
+                        worktreePath: "/fake/parent-worktree",
+                        lineage: { parentThreadId, relationshipToParent: "subagent" },
+                      },
+                    },
+                  },
+                ],
+              };
+            }),
+        } as unknown as Pick<
+          ThreadManagementService.ThreadManagementServiceShape,
+          "getThreadShell" | "getThreadRecords" | "dispatch"
+        >;
+
+        const launched = yield* PipelineService.launchStageSubAgent(threads, {
+          parentThreadId,
+          title: "Challenge design (Standard local)",
+          prompt: "Run /challenge-design on the spec.",
+          modelSelection,
+        });
+
+        // No workspaceStrategy: the child inherits the parent's checkout, and the
+        // system/server pair makes it a detached sub-agent (no parent completion wake).
+        const { commandId, ...command } = dispatched as { commandId: string };
+        assert.match(commandId, /^pipeline-subagent:/);
+        assert.deepEqual(command, {
+          type: "delegated_task.request",
+          parentThreadId,
+          parentRunId,
+          parentNodeId,
+          task: "Run /challenge-design on the spec.",
+          title: "Challenge design (Standard local)",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          createdBy: "system",
+          creationSource: "server",
+        });
+        assert.deepEqual(launched, { childThreadId });
+      }),
+    );
+
+    it.effect("live stage spawn dispatches a run-less native detached sub-agent", () =>
+      Effect.gen(function* () {
+        const parentThreadId = ThreadId.make("thread-stage-parent-runless-live");
+        const childThreadId = ThreadId.make("thread-stage-child-runless-live");
+        const modelSelection = makeThread().modelSelection;
+        let readRuns = false;
+        let dispatched: unknown;
+        const threads = {
+          getThreadShell: (threadId: ThreadId) =>
+            Effect.sync(() => {
+              assert.equal(threadId, parentThreadId);
+              return { latestRunId: null };
+            }),
+          getThreadRecords: () =>
+            Effect.sync(() => {
+              readRuns = true;
+              return { runs: [] };
+            }),
+          dispatch: (command: unknown) =>
+            Effect.sync(() => {
+              dispatched = command;
+              return {
+                sequence: 1,
+                storedEvents: [
+                  {
+                    event: {
+                      type: "subagent.updated",
+                      payload: { origin: "app_owned", childThreadId },
+                    },
+                  },
+                  {
+                    event: {
+                      type: "thread.created",
+                      payload: {
+                        id: childThreadId,
+                        worktreePath: "/fake/parent-worktree",
+                        lineage: { parentThreadId, relationshipToParent: "subagent" },
+                      },
+                    },
+                  },
+                ],
+              };
+            }),
+        } as unknown as Pick<
+          ThreadManagementService.ThreadManagementServiceShape,
+          "getThreadShell" | "getThreadRecords" | "dispatch"
+        >;
+
+        const launched = yield* PipelineService.launchStageSubAgent(threads, {
+          parentThreadId,
+          title: "Breakdown (Epic)",
+          prompt: "Split the epic into stories.",
+          modelSelection,
+        });
+
+        assert.isFalse(readRuns);
+        const { commandId, ...command } = dispatched as { commandId: string };
+        assert.match(commandId, /^pipeline-subagent:/);
+        assert.deepEqual(command, {
+          type: "delegated_task.request",
+          parentThreadId,
+          parentRunId: null,
+          parentNodeId: null,
+          task: "Split the epic into stories.",
+          title: "Breakdown (Epic)",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          createdBy: "system",
+          creationSource: "server",
+        });
+        assert.deepEqual(launched, { childThreadId });
+      }),
+    );
 
     it.effect("duplicate start is rejected while childThreadId is set", () =>
       withService(makeThread(), (service) =>

@@ -4289,8 +4289,9 @@ export const OrchestrationV2Command = Schema.Union([
     ...OrchestrationV2CreationFields,
     commandId: CommandId,
     parentThreadId: ThreadId,
-    parentRunId: RunId,
-    parentNodeId: NodeId,
+    // A null pair is accepted only for detached system/server tasks on an idle run-less parent.
+    parentRunId: Schema.NullOr(RunId),
+    parentNodeId: Schema.NullOr(NodeId),
     task: TrimmedNonEmptyString,
     title: Schema.optional(TrimmedNonEmptyString),
     modelSelection: ModelSelection,

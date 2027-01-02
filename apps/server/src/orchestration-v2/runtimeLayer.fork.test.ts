@@ -7094,6 +7094,354 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
+  it.effect(
+    "a detached sub-agent can start beside a run-less parent without inventing a turn",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const sink = yield* EventSink.EventSinkV2;
+        const parentThreadId = ThreadId.make("detached-runless-subagent-parent");
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("detached-runless-subagent-parent:create"),
+          threadId: parentThreadId,
+          projectId: ProjectId.make("detached-runless-subagent-project"),
+          title: "Detached run-less sub-agent parent",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: process.cwd(),
+        });
+        const delegate = (
+          commandId: string,
+          createdBy: "agent" | "system",
+          creationSource: "mcp" | "server",
+        ) =>
+          orchestrator.dispatch({
+            type: "delegated_task.request",
+            createdBy,
+            creationSource,
+            commandId: CommandId.make(commandId),
+            parentThreadId,
+            parentRunId: null,
+            parentNodeId: null,
+            task: "Break the epic into stories.",
+            title: "Breakdown (Epic)",
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+          });
+
+        const rejected = yield* delegate(
+          "detached-runless-subagent-parent:ordinary-delegate",
+          "agent",
+          "mcp",
+        ).pipe(Effect.flip);
+        assert.instanceOf(rejected, Orchestrator.OrchestratorDispatchError);
+
+        yield* delegate("detached-runless-subagent-parent:delegate", "system", "server");
+        const parent = yield* orchestrator.getThreadProjection(parentThreadId);
+        assert.lengthOf(parent.runs, 0);
+        assert.lengthOf(parent.messages, 0);
+        const task = parent.subagents[0]!;
+        const childThreadId = task.childThreadId!;
+        assert.equal(task.origin, "app_owned");
+        assert.isNull(task.runId);
+        assert.equal(task.status, "running");
+        assert.equal(task.completionDelivery?.state, "disposed");
+        const taskNode = parent.nodes.find((node) => node.id === task.id)!;
+        assert.isNull(taskNode.runId);
+        assert.equal(taskNode.parentNodeId, task.parentNodeId);
+        assert.equal(taskNode.rootNodeId, task.parentNodeId);
+        const anchor = parent.nodes.find((node) => node.id === task.parentNodeId)!;
+        assert.equal(anchor.kind, "system");
+        assert.isNull(anchor.runId);
+        assert.isNull(anchor.parentNodeId);
+        assert.equal(anchor.rootNodeId, anchor.id);
+        const item = parent.turnItems.find(
+          (candidate) => candidate.type === "subagent" && candidate.subagentId === task.id,
+        )!;
+        assert.isNull(item.runId);
+
+        const child = yield* orchestrator.getThreadProjection(childThreadId);
+        assert.equal(child.thread.lineage.parentThreadId, parentThreadId);
+        assert.equal(child.thread.lineage.relationshipToParent, "subagent");
+        assert.deepEqual(child.thread.forkedFrom, { type: "node", nodeId: task.id });
+        assert.equal(child.thread.worktreePath, process.cwd());
+        const childRun = child.runs[0]!;
+        const spawn = child.contextTransfers.find(
+          (transfer) => transfer.type === "subagent_spawn",
+        )!;
+        assert.equal(spawn.sourcePoint.threadId, parentThreadId);
+        assert.isUndefined(spawn.sourcePoint.runId);
+        assert.equal(spawn.sourcePoint.turnItemId, item.id);
+        assert.isNull(spawn.sourceProviderInstanceId);
+        assert.equal(spawn.targetRunId, childRun.id);
+
+        const now = yield* DateTime.now;
+        yield* sink.write({
+          commandId: CommandId.make("command:runtime-reconcile:detached-runless-subagent-child"),
+          events: [
+            {
+              id: EventId.make("detached-runless-subagent-child:completed"),
+              type: "run.updated",
+              threadId: childThreadId,
+              runId: childRun.id,
+              occurredAt: now,
+              payload: { ...childRun, status: "completed", completedAt: now },
+            },
+          ],
+        });
+        yield* orchestrator.recoverDelegatedTasks;
+
+        const finished = yield* orchestrator.getThreadProjection(parentThreadId);
+        assert.equal(finished.subagents[0]?.status, "completed");
+        assert.isNull(finished.subagents[0]?.runId);
+        assert.equal(finished.subagents[0]?.completionDelivery?.state, "disposed");
+        assert.isNotNull(finished.subagents[0]?.result);
+        assert.lengthOf(finished.runs, 0);
+        assert.lengthOf(finished.messages, 0);
+
+        const replayed = yield* delegate(
+          "detached-runless-subagent-parent:delegate",
+          "system",
+          "server",
+        );
+        assert.isTrue(replayed.replayed);
+        const replayedParent = yield* orchestrator.getThreadProjection(parentThreadId);
+        assert.lengthOf(replayedParent.subagents, 1);
+        assert.lengthOf(
+          replayedParent.nodes.filter((node) => node.kind === "system"),
+          1,
+        );
+
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("detached-runless-subagent-parent:later-message"),
+          threadId: parentThreadId,
+          messageId: MessageId.make("detached-runless-subagent-parent:later-message"),
+          text: "Give the parent a real turn.",
+          attachments: [],
+          modelSelection,
+          dispatchMode: { type: "start_immediately" },
+        });
+        const parentRun = (yield* orchestrator.getThreadProjection(parentThreadId)).runs[0]!;
+        yield* sink.write({
+          commandId: CommandId.make("command:runtime-reconcile:detached-runless-parent-later"),
+          events: [
+            {
+              id: EventId.make("detached-runless-subagent-parent:later-completed"),
+              type: "run.updated",
+              threadId: parentThreadId,
+              runId: parentRun.id,
+              occurredAt: now,
+              payload: { ...parentRun, status: "completed", completedAt: now },
+            },
+          ],
+        });
+        const rejectedAfterRun = yield* delegate(
+          "detached-runless-subagent-parent:after-parent-run",
+          "system",
+          "server",
+        ).pipe(Effect.flip);
+        assert.instanceOf(rejectedAfterRun, Orchestrator.OrchestratorDispatchError);
+        assert.equal(rejectedAfterRun.cause, "Parent thread is not idle and run-less.");
+      }),
+  );
+
+  it.effect("run-less delegation rejects a mixed parent run/node pair", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const parentThreadId = ThreadId.make("detached-runless-mixed-pair-parent");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("detached-runless-mixed-pair-parent:create"),
+        threadId: parentThreadId,
+        projectId: ProjectId.make("detached-runless-mixed-pair-project"),
+        title: "Detached run-less mixed pair parent",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: process.cwd(),
+      });
+      const delegate = (
+        commandId: string,
+        parentRunId: RunId | null,
+        parentNodeId: NodeId | null,
+      ) =>
+        orchestrator.dispatch({
+          type: "delegated_task.request",
+          createdBy: "system",
+          creationSource: "server",
+          commandId: CommandId.make(commandId),
+          parentThreadId,
+          parentRunId,
+          parentNodeId,
+          task: "Break the epic into stories.",
+          title: "Breakdown (Epic)",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        });
+
+      for (const [commandId, runId, nodeId] of [
+        ["detached-runless-mixed-pair-parent:run-only", RunId.make("run-mixed-pair"), null],
+        ["detached-runless-mixed-pair-parent:node-only", null, NodeId.make("node-mixed-pair")],
+      ] as const) {
+        const rejected = yield* delegate(commandId, runId, nodeId).pipe(Effect.flip);
+        assert.instanceOf(rejected, Orchestrator.OrchestratorDispatchError);
+        assert.equal(rejected.cause, "Parent run and node must both be set or both be null.");
+      }
+      const parent = yield* orchestrator.getThreadProjection(parentThreadId);
+      assert.lengthOf(parent.subagents, 0);
+      assert.lengthOf(parent.runs, 0);
+    }),
+  );
+
+  it.effect("run-less delegation rejects an archived parent", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const parentThreadId = ThreadId.make("detached-runless-archived-parent");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("detached-runless-archived-parent:create"),
+        threadId: parentThreadId,
+        projectId: ProjectId.make("detached-runless-archived-project"),
+        title: "Detached run-less archived parent",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: process.cwd(),
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.archive",
+        commandId: CommandId.make("detached-runless-archived-parent:archive"),
+        threadId: parentThreadId,
+      });
+      const rejected = yield* orchestrator
+        .dispatch({
+          type: "delegated_task.request",
+          createdBy: "system",
+          creationSource: "server",
+          commandId: CommandId.make("detached-runless-archived-parent:delegate"),
+          parentThreadId,
+          parentRunId: null,
+          parentNodeId: null,
+          task: "Break the epic into stories.",
+          title: "Breakdown (Epic)",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        })
+        .pipe(Effect.flip);
+      assert.instanceOf(rejected, Orchestrator.OrchestratorDispatchError);
+      assert.equal(rejected.cause, "Parent thread is not idle and run-less.");
+    }),
+  );
+
+  it.effect("run-less delegation on a missing parent fails as a projection error", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const rejected = yield* orchestrator
+        .dispatch({
+          type: "delegated_task.request",
+          createdBy: "system",
+          creationSource: "server",
+          commandId: CommandId.make("detached-runless-missing-parent:delegate"),
+          parentThreadId: ThreadId.make("detached-runless-missing-parent"),
+          parentRunId: null,
+          parentNodeId: null,
+          task: "Break the epic into stories.",
+          title: "Breakdown (Epic)",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        })
+        .pipe(Effect.flip);
+      assert.instanceOf(rejected, Orchestrator.OrchestratorProjectionError);
+    }),
+  );
+
+  it.effect("a detached run-less sub-agent's question does not wake the parent", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const sink = yield* EventSink.EventSinkV2;
+      const parentThreadId = ThreadId.make("detached-runless-question-parent");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("detached-runless-question-parent:create"),
+        threadId: parentThreadId,
+        projectId: ProjectId.make("detached-runless-question-project"),
+        title: "Detached run-less question parent",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: process.cwd(),
+      });
+      yield* orchestrator.dispatch({
+        type: "delegated_task.request",
+        createdBy: "system",
+        creationSource: "server",
+        commandId: CommandId.make("detached-runless-question-parent:delegate"),
+        parentThreadId,
+        parentRunId: null,
+        parentNodeId: null,
+        task: "Break the epic into stories.",
+        title: "Breakdown (Epic)",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      });
+      const task = (yield* orchestrator.getThreadProjection(parentThreadId)).subagents[0]!;
+      const childThreadId = task.childThreadId!;
+      const childRun = (yield* orchestrator.getThreadProjection(childThreadId)).runs[0]!;
+      const now = yield* DateTime.now;
+      const questionEvent: OrchestrationV2DomainEvent = {
+        id: EventId.make(`${childThreadId}:question-event`),
+        type: "runtime-request.updated",
+        threadId: childThreadId,
+        runId: childRun.id,
+        occurredAt: now,
+        payload: {
+          id: RuntimeRequestId.make(`${childThreadId}:question`),
+          nodeId: childRun.rootNodeId!,
+          providerTurnId: null,
+          nativeRequestRef: null,
+          kind: "user_input",
+          status: "pending",
+          responseCapability: { type: "message" },
+          createdAt: now,
+          resolvedAt: null,
+        },
+      };
+      yield* sink.write({
+        commandId: CommandId.make("command:runtime-reconcile:detached-runless-question"),
+        events: [questionEvent],
+      });
+      const reactor = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor.pipe(
+        Effect.provide(DelegatedTaskQuestionReactor.layer),
+      );
+      yield* reactor.handle(questionEvent);
+      const after = yield* orchestrator.getThreadProjection(parentThreadId);
+      assert.lengthOf(after.runs, 0);
+      assert.lengthOf(after.messages, 0);
+    }),
+  );
+
   it.effect("cancels preparing work on archive and keeps it cancelled through replay", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;

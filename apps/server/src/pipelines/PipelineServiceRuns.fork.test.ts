@@ -628,6 +628,11 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
       let dispatched: unknown;
       let readFilter: unknown;
       const threads = {
+        getThreadShell: (threadId: ThreadId) =>
+          Effect.sync(() => {
+            assert.equal(threadId, parentThreadId);
+            return { latestRunId: parentRunId };
+          }),
         getThreadRecords: (threadId: ThreadId, fields: unknown, filter: unknown) =>
           Effect.sync(() => {
             assert.equal(threadId, parentThreadId);
@@ -662,7 +667,7 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
           }),
       } as unknown as Pick<
         ThreadManagementService.ThreadManagementServiceShape,
-        "getThreadRecords" | "dispatch"
+        "getThreadShell" | "getThreadRecords" | "dispatch"
       >;
       const input = {
         commandId: CommandId.make("command:subagent-launch-live"),
@@ -676,7 +681,7 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
 
       const launched = yield* PipelineService.launchDetachedVerifier(threads, input);
 
-      assert.deepEqual(readFilter, { latestRunLimit: 1 });
+      assert.deepEqual(readFilter, { runIds: [parentRunId] });
       assert.deepEqual(dispatched, {
         type: "delegated_task.request",
         commandId: input.commandId,
@@ -692,6 +697,96 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
         creationSource: "server",
       });
       assert.deepEqual(launched, { threadId: childThreadId, worktreePath: "/fake/project" });
+    }),
+  );
+
+  it.effect("live verifier launch still requires a visible parent run", () =>
+    Effect.gen(function* () {
+      const parentThreadId = ThreadId.make("thread-worker-runless-live");
+      const threads = {
+        getThreadShell: (threadId: ThreadId) =>
+          Effect.sync(() => {
+            assert.equal(threadId, parentThreadId);
+            return { latestRunId: null };
+          }),
+        getThreadRecords: () => Effect.die("run records should not be read"),
+        dispatch: () => Effect.die("dispatch should not be called"),
+      } as unknown as Pick<
+        ThreadManagementService.ThreadManagementServiceShape,
+        "getThreadShell" | "getThreadRecords" | "dispatch"
+      >;
+      const error = yield* PipelineService.launchDetachedVerifier(threads, {
+        commandId: CommandId.make("command:subagent-launch-runless"),
+        parentThreadId,
+        title: "Goal · verify 1",
+        prompt: "Verify cycle 1.",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      }).pipe(Effect.flip);
+
+      assert.include(error.message, "no run to attach to");
+    }),
+  );
+
+  it.effect("live verifier launch fails when the parent thread is gone", () =>
+    Effect.gen(function* () {
+      const parentThreadId = ThreadId.make("thread-worker-gone-live");
+      const threads = {
+        getThreadShell: (threadId: ThreadId) =>
+          Effect.sync(() => {
+            assert.equal(threadId, parentThreadId);
+            return null;
+          }),
+        getThreadRecords: () => Effect.die("run records should not be read"),
+        dispatch: () => Effect.die("dispatch should not be called"),
+      } as unknown as Pick<
+        ThreadManagementService.ThreadManagementServiceShape,
+        "getThreadShell" | "getThreadRecords" | "dispatch"
+      >;
+      const error = yield* PipelineService.launchDetachedVerifier(threads, {
+        commandId: CommandId.make("command:subagent-launch-gone"),
+        parentThreadId,
+        title: "Goal · verify 1",
+        prompt: "Verify cycle 1.",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      }).pipe(Effect.flip);
+
+      assert.include(error.message, "no longer exists");
+    }),
+  );
+
+  it.effect("live verifier launch fails when the shell-visible run is not attachable", () =>
+    Effect.gen(function* () {
+      const parentThreadId = ThreadId.make("thread-worker-unattachable-live");
+      const parentRunId = RunId.make("run-worker-unattachable-live");
+      for (const runs of [[], [{ id: parentRunId, rootNodeId: null }]]) {
+        const threads = {
+          getThreadShell: (threadId: ThreadId) =>
+            Effect.sync(() => {
+              assert.equal(threadId, parentThreadId);
+              return { latestRunId: parentRunId };
+            }),
+          getThreadRecords: () => Effect.sync(() => ({ runs })),
+          dispatch: () => Effect.die("dispatch should not be called"),
+        } as unknown as Pick<
+          ThreadManagementService.ThreadManagementServiceShape,
+          "getThreadShell" | "getThreadRecords" | "dispatch"
+        >;
+        const error = yield* PipelineService.launchDetachedVerifier(threads, {
+          commandId: CommandId.make("command:subagent-launch-unattachable"),
+          parentThreadId,
+          title: "Goal · verify 1",
+          prompt: "Verify cycle 1.",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        }).pipe(Effect.flip);
+
+        assert.include(error.message, "not attachable");
+      }
     }),
   );
 

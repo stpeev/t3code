@@ -75,7 +75,7 @@ export const PipelineStage = Schema.Struct({
   model: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
   /**
    * How this stage's work turn runs. "thread" (default): sent as a turn in
-   * the pipeline's thread. "sub-agent": server spawns a child thread sharing
+   * the pipeline's thread. "sub-agent": a native sub-agent child thread sharing
    * the parent's checkout. Verifier runs in parent; continuations unsupported.
    */
   execution: Schema.optional(PipelineStageExecution),
@@ -175,10 +175,10 @@ export const ThreadPipelineState = Schema.Struct({
    */
   continuations: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   /**
-   * The child thread running the current stage when the stage's execution
-   * mode is "sub-agent". Null/absent for "thread" stages. Cleared when the
-   * stage's work turn ends (verdict read, stage advanced). Defaults to null
-   * for older state files.
+   * The native sub-agent child thread running the current stage when the
+   * stage's execution mode is "sub-agent". Null/absent for "thread" stages.
+   * Cleared when the stage's work turn ends (verdict read, stage advanced).
+   * Defaults to null for older state files.
    */
   childThreadId: Schema.NullOr(ThreadId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   updatedAt: IsoDateTime,
