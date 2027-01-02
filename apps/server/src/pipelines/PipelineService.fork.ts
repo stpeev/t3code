@@ -1964,7 +1964,7 @@ const make = Effect.gen(function* () {
     }
     if (LOOP_STARTER_PIPELINE_IDS.has(input.pipelineId)) {
       return yield* failure(
-        "Loop starter pipelines cannot be loop targets. Choose a work pipeline such as goal-loop or goal-loop-direct.",
+        "Loop starter pipelines cannot be loop targets. Choose a work pipeline instead.",
       );
     }
     if (loopSuffix === null || loopVerifyPrompt === null) {

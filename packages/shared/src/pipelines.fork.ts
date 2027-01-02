@@ -1,3 +1,4 @@
+import { NonBlankString } from "@t3tools/contracts/baseSchemas";
 import {
   MAX_PIPELINES,
   PipelineDefinition,
@@ -37,7 +38,7 @@ const LoopPromptsFields = Schema.Struct({
 });
 const decodeLoopPrompts = Schema.decodeUnknownResult(LoopPromptsFields);
 const StageVerifyPromptFields = Schema.Struct({
-  stageVerifyPrompt: Schema.optional(Schema.String),
+  stageVerifyPrompt: Schema.optional(NonBlankString),
 });
 const decodeStageVerifyPrompt = Schema.decodeUnknownResult(StageVerifyPromptFields);
 const RunModeFields = Schema.Struct({ runMode: Schema.optional(PipelineRunMode) });
@@ -103,7 +104,9 @@ export function decodePipelinesValue(
   const loopPromptFields = Result.isFailure(loopPrompts) ? undefined : loopPrompts.success;
   const decodedStageVerifyPrompt = decodeStageVerifyPrompt(value);
   if (Result.isFailure(decodedStageVerifyPrompt)) {
-    issues.push(`stageVerifyPrompt must be a string: ${decodedStageVerifyPrompt.failure.message}`);
+    issues.push(
+      `stageVerifyPrompt must be a non-blank string: ${decodedStageVerifyPrompt.failure.message}`,
+    );
   }
   const stageVerifyPromptField = Result.isFailure(decodedStageVerifyPrompt)
     ? undefined

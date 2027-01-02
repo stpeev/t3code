@@ -388,6 +388,7 @@ it.effect("reassembles the canonical YAML source tree", () =>
     assert.strictEqual(state.loopSuffix, split["/cfg/pipelines/loop.md"]);
     assert.strictEqual(state.loopVerifyPrompt, split["/cfg/pipelines/loop-verify.md"]);
     assert.strictEqual(state.stageVerifyPrompt, split["/cfg/pipelines/stage-verify.md"]);
+    assert.isFalse(state.stageVerifyPrompt!.endsWith("\n"));
     assert.include(state.stageVerifyPrompt ?? "", "PIPELINE: VERIFIED");
     assert.include(state.stageVerifyPrompt ?? "", ".pipeline-reports/{stageId}.verify.md");
     assert.include(state.stageSuffix ?? "", "assigned work");
