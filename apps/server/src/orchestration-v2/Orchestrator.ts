@@ -12601,49 +12601,105 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // Client intake stamps commands as user and MCP as agent/mcp; only an internal caller can
       // combine system/server. Detached delivery is disposed below instead of waking the parent.
       const detached = command.createdBy === "system" && command.creationSource === "server";
-      const parentProjection = yield* projectionStore
-        .getRunProviderRecords(command.parentThreadId, command.parentRunId, command.parentNodeId)
-        .pipe(
-          Effect.mapError(
-            (cause) => new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
-          ),
+      const runless = command.parentRunId === null && command.parentNodeId === null;
+      if (command.parentRunId === null || command.parentNodeId === null) {
+        if (!runless) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "Parent run and node must both be set or both be null.",
+          });
+        }
+        if (!detached) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "Run-less delegation requires a detached system/server caller.",
+          });
+        }
+      }
+      const parentProjection = yield* (
+        runless
+          ? projectionStore.getThreadRecords(command.parentThreadId, []).pipe(
+              Effect.map(({ thread }) => ({
+                thread,
+                runs: [],
+                nodes: [],
+                providerThreads: [],
+                providerTurns: [],
+                attempts: [],
+              })),
+            )
+          : projectionStore.getRunProviderRecords(
+              command.parentThreadId,
+              command.parentRunId!,
+              command.parentNodeId!,
+            )
+      ).pipe(
+        Effect.mapError(
+          (cause) => new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
+        ),
+      );
+      const parentRun = runless
+        ? undefined
+        : parentProjection.runs.find((candidate) => candidate.id === command.parentRunId);
+      if (runless) {
+        const shell = yield* projectionStore
+          .getThreadShell(command.parentThreadId)
+          .pipe(
+            Effect.mapError(
+              (cause) =>
+                new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
+            ),
+          );
+        if (
+          shell === null ||
+          shell.archivedAt !== null ||
+          shell.deletedAt !== null ||
+          shell.activeRunId !== null ||
+          shell.latestRunId !== null
+        ) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "Parent thread is not idle and run-less.",
+          });
+        }
+      } else {
+        const parentCanDelegate =
+          parentRun !== undefined &&
+          (isActiveRun(parentRun) ||
+            (yield* detached
+              ? detachedSubagentOutlivesRun(parentRun)
+              : backgroundSubagentOutlivesRun(parentRun)));
+        if (!parentCanDelegate) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: `Parent run ${command.parentRunId} is not active.`,
+          });
+        }
+        if (yield* stopReachedRun(command, command.parentThreadId, parentRun.id)) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: `Parent run ${command.parentRunId} is stopping.`,
+          });
+        }
+        const parentNode = parentProjection.nodes.find(
+          (candidate) => candidate.id === command.parentNodeId,
         );
-      const parentRun = parentProjection.runs.find(
-        (candidate) => candidate.id === command.parentRunId,
-      );
-      const parentCanDelegate =
-        parentRun !== undefined &&
-        (isActiveRun(parentRun) ||
-          (yield* detached
-            ? detachedSubagentOutlivesRun(parentRun)
-            : backgroundSubagentOutlivesRun(parentRun)));
-      if (!parentCanDelegate) {
-        return yield* new OrchestratorDispatchError({
-          commandId: command.commandId,
-          commandType: command.type,
-          cause: `Parent run ${command.parentRunId} is not active.`,
-        });
-      }
-      if (yield* stopReachedRun(command, command.parentThreadId, parentRun.id)) {
-        return yield* new OrchestratorDispatchError({
-          commandId: command.commandId,
-          commandType: command.type,
-          cause: `Parent run ${command.parentRunId} is stopping.`,
-        });
-      }
-      const parentNode = parentProjection.nodes.find(
-        (candidate) => candidate.id === command.parentNodeId,
-      );
-      if (
-        parentNode === undefined ||
-        parentNode.runId !== parentRun.id ||
-        parentRun.rootNodeId === null
-      ) {
-        return yield* new OrchestratorDispatchError({
-          commandId: command.commandId,
-          commandType: command.type,
-          cause: `Parent node ${command.parentNodeId} is not part of active run ${parentRun.id}.`,
-        });
+        if (
+          parentNode === undefined ||
+          parentNode.runId !== parentRun.id ||
+          parentRun.rootNodeId === null
+        ) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: `Parent node ${command.parentNodeId} is not part of active run ${parentRun.id}.`,
+          });
+        }
       }
 
       const targetAdapter = yield* providerAdapters.get(command.modelSelection.instanceId).pipe(
@@ -12671,6 +12727,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
       });
       const taskTitle = subagentTitleDetail(command.task, command.title);
+      const standaloneParentNodeId = idAllocator.derive.delegatedTaskNode({
+        commandId: CommandId.make(`${command.commandId}:standalone-parent`),
+      });
+      const parentNodeId = command.parentNodeId ?? standaloneParentNodeId;
+      const parentRunId = parentRun?.id ?? null;
+      const rootNodeId = parentRun?.rootNodeId ?? standaloneParentNodeId;
       const childThread: OrchestrationV2AppThread = {
         ...makeSubagentChildThread({
           parentThread: parentProjection.thread,
@@ -12691,8 +12753,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const task: OrchestrationV2Subagent = {
         id: taskNodeId,
         threadId: command.parentThreadId,
-        runId: parentRun.id,
-        parentNodeId: command.parentNodeId,
+        runId: parentRunId,
+        parentNodeId,
         origin: "app_owned",
         createdBy: command.createdBy,
         driver: targetAdapter.driver,
@@ -12717,9 +12779,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const taskNode: OrchestrationV2ExecutionNode = {
         id: taskNodeId,
         threadId: command.parentThreadId,
-        runId: parentRun.id,
-        parentNodeId: command.parentNodeId,
-        rootNodeId: parentRun.rootNodeId,
+        runId: parentRunId,
+        parentNodeId,
+        rootNodeId,
         kind: "subagent",
         status: "running",
         countsForRun: false,
@@ -12731,13 +12793,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         startedAt: now,
         completedAt: null,
       };
-      const parentProviderTurn = providerTurnForRun(parentProjection, parentRun);
+      const parentProviderTurn =
+        parentRun === undefined ? undefined : providerTurnForRun(parentProjection, parentRun);
       const taskTurnItem: OrchestrationV2TurnItem = {
         id: taskTurnItemId,
         threadId: command.parentThreadId,
-        runId: parentRun.id,
+        runId: parentRunId,
         nodeId: taskNodeId,
-        providerThreadId: parentRun.providerThreadId,
+        providerThreadId: parentRun?.providerThreadId ?? null,
         providerTurnId: parentProviderTurn?.id ?? null,
         nativeItemRef: null,
         parentItemId: null,
@@ -12756,6 +12819,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         prompt: command.task,
         result: null,
       };
+      const standaloneParentNode: OrchestrationV2ExecutionNode = {
+        id: standaloneParentNodeId,
+        threadId: command.parentThreadId,
+        runId: null,
+        parentNodeId: null,
+        rootNodeId: standaloneParentNodeId,
+        kind: "system",
+        status: "completed",
+        countsForRun: false,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        runtimeRequestId: null,
+        checkpointScopeId: null,
+        startedAt: now,
+        completedAt: now,
+      };
       const emitEvent = emit(events, command);
 
       yield* emitEvent({
@@ -12766,10 +12846,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         occurredAt: now,
         payload: childThread,
       });
+      if (parentRun === undefined) {
+        yield* emitEvent({
+          type: "node.updated",
+          threadId: command.parentThreadId,
+          nodeId: standaloneParentNodeId,
+          driver: targetAdapter.driver,
+          providerInstanceId: command.modelSelection.instanceId,
+          occurredAt: now,
+          payload: standaloneParentNode,
+        });
+      }
       yield* emitEvent({
         type: "node.updated",
         threadId: command.parentThreadId,
-        runId: parentRun.id,
+        ...(parentRun === undefined ? {} : { runId: parentRun.id }),
         nodeId: taskNodeId,
         driver: targetAdapter.driver,
         providerInstanceId: command.modelSelection.instanceId,
@@ -12779,7 +12870,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       yield* emitEvent({
         type: "subagent.updated",
         threadId: command.parentThreadId,
-        runId: parentRun.id,
+        ...(parentRun === undefined ? {} : { runId: parentRun.id }),
         nodeId: taskNodeId,
         driver: targetAdapter.driver,
         providerInstanceId: command.modelSelection.instanceId,
@@ -12789,7 +12880,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       yield* emitEvent({
         type: "turn-item.updated",
         threadId: command.parentThreadId,
-        runId: parentRun.id,
+        ...(parentRun === undefined ? {} : { runId: parentRun.id }),
         nodeId: taskNodeId,
         driver: targetAdapter.driver,
         providerInstanceId: command.modelSelection.instanceId,
@@ -12836,12 +12927,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         type: "subagent_spawn",
         sourceThreadId: command.parentThreadId,
         targetThreadId: childThreadId,
-        sourcePoint: {
-          ...contextSourcePointForRun(parentProjection, parentRun),
-          turnItemId: taskTurnItemId,
-        },
+        sourcePoint:
+          parentRun === undefined
+            ? { threadId: command.parentThreadId, turnItemId: taskTurnItemId }
+            : {
+                ...contextSourcePointForRun(parentProjection, parentRun),
+                turnItemId: taskTurnItemId,
+              },
         basePoint: null,
-        sourceProviderInstanceId: parentRun.providerInstanceId,
+        sourceProviderInstanceId: parentRun?.providerInstanceId ?? null,
         targetProviderInstanceId: command.modelSelection.instanceId,
         targetRunId: childRun.id,
         status: "consumed",

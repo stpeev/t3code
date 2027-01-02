@@ -242,14 +242,15 @@ export class PipelineEventSource extends Context.Service<
   }
 >()("t3/pipelines/PipelineService.fork/PipelineEventSource") {}
 
-/** Spawns a child thread for a sub-agent stage. Wraps ThreadLaunchService. */
+/**
+ * Spawns a sub-agent stage as a native sub-agent child of the pipeline thread,
+ * attached to its visible run or a standalone node and sharing its checkout.
+ */
 export class PipelineChildLaunch extends Context.Service<
   PipelineChildLaunch,
   {
     readonly spawnSubAgent: (input: {
       readonly parentThreadId: ThreadId;
-      readonly projectId: ProjectId;
-      readonly workspaceStrategy: ThreadLaunchService.ThreadLaunchWorkspaceStrategy;
       readonly title: string;
       readonly prompt: string;
       readonly modelSelection: ModelSelection;
@@ -327,36 +328,53 @@ export type DetachedVerifierLaunchInput = {
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
+  /** Stage launches may attach to a standalone parent node when no visible run exists. */
+  readonly allowRunlessParent?: boolean;
 };
 
-/** Launches a polled verifier with native sub-agent lineage and no parent completion wake. */
+/** Launches a polled detached sub-agent with native lineage and no parent completion wake. */
 export const launchDetachedVerifier = Effect.fn("PipelineService.launchDetachedVerifier")(
   function* (
     threads: Pick<
       ThreadManagementService.ThreadManagementServiceShape,
-      "getThreadRecords" | "dispatch"
+      "getThreadShell" | "getThreadRecords" | "dispatch"
     >,
     input: DetachedVerifierLaunchInput,
   ) {
     const parentThreadId = input.parentThreadId;
-    const parent = yield* threads
-      .getThreadRecords(parentThreadId, ["runs"], { latestRunLimit: 1 })
+    const shell = yield* threads
+      .getThreadShell(parentThreadId)
       .pipe(
         Effect.mapError((cause) =>
-          failure(`Could not read the sub-agent's parent run: ${cause.message}`, cause),
+          failure(`Could not read the sub-agent's parent thread: ${cause.message}`, cause),
         ),
       );
-    const parentRun = parent.runs[0];
-    if (parentRun === undefined || parentRun.rootNodeId === null) {
+    if (shell === null) {
+      return yield* failure("The sub-agent's parent thread no longer exists.");
+    }
+    const parentRunId = shell.latestRunId;
+    const parentRun =
+      parentRunId === null
+        ? undefined
+        : yield* threads.getThreadRecords(parentThreadId, ["runs"], { runIds: [parentRunId] }).pipe(
+            Effect.mapError((cause) =>
+              failure(`Could not read the sub-agent's parent run: ${cause.message}`, cause),
+            ),
+            Effect.map((parent) => parent.runs[0]),
+          );
+    if (parentRunId === null && input.allowRunlessParent !== true) {
       return yield* failure("The sub-agent's parent has no run to attach to.");
+    }
+    if (parentRunId !== null && (parentRun === undefined || parentRun.rootNodeId === null)) {
+      return yield* failure("The sub-agent's shell-visible parent run is not attachable.");
     }
     const launched = yield* threads
       .dispatch({
         type: "delegated_task.request",
         commandId: input.commandId,
         parentThreadId,
-        parentRunId: parentRun.id,
-        parentNodeId: parentRun.rootNodeId,
+        parentRunId: parentRun?.id ?? null,
+        parentNodeId: parentRun?.rootNodeId ?? null,
         task: input.prompt,
         title: input.title,
         modelSelection: input.modelSelection,
@@ -392,6 +410,36 @@ export const launchDetachedVerifier = Effect.fn("PipelineService.launchDetachedV
     return { threadId: childThreadId, worktreePath: created.payload.worktreePath };
   },
 );
+
+/**
+ * Launches a sub-agent stage as a native detached sub-agent of the pipeline thread
+ * (true child lineage, parent's checkout inherited, no parent completion wake).
+ * A thread with no visible run uses a standalone parent node instead of a fabricated turn.
+ */
+export const launchStageSubAgent = Effect.fn("PipelineService.launchStageSubAgent")(function* (
+  threads: Pick<
+    ThreadManagementService.ThreadManagementServiceShape,
+    "getThreadShell" | "getThreadRecords" | "dispatch"
+  >,
+  input: {
+    readonly parentThreadId: ThreadId;
+    readonly title: string;
+    readonly prompt: string;
+    readonly modelSelection: ModelSelection;
+  },
+) {
+  const launched = yield* launchDetachedVerifier(threads, {
+    commandId: CommandId.make(`pipeline-subagent:${SecureRandom.uuidV4Unsafe()}`),
+    parentThreadId: input.parentThreadId,
+    title: input.title,
+    prompt: input.prompt,
+    modelSelection: input.modelSelection,
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    allowRunlessParent: true,
+  });
+  return { childThreadId: launched.threadId };
+});
 
 const isDirectPipeline = (
   definitions: PipelineDefinitions.PipelineDefinitionsState,
@@ -684,11 +732,6 @@ const make = Effect.gen(function* () {
       const spawned = yield* childLaunch
         .spawnSubAgent({
           parentThreadId: input.threadId,
-          projectId: input.projectId,
-          workspaceStrategy:
-            thread.worktreePath === null
-              ? { type: "root" }
-              : { type: "existing_worktree", worktreePath: thread.worktreePath },
           title: `${input.stage.name} (${pipeline?.name ?? input.pipelineId})`,
           prompt: renderedPrompt,
           modelSelection: modelSelection ?? thread.modelSelection,
@@ -3052,30 +3095,11 @@ const liveSeams = Layer.mergeAll(
   Layer.effect(
     PipelineChildLaunch,
     Effect.gen(function* () {
-      const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+      const threads = yield* ThreadManagementService.ThreadManagementService;
       return PipelineChildLaunch.of({
-        spawnSubAgent: Effect.fn("PipelineChildLaunch.spawnSubAgent")(function* (input) {
-          const commandId = CommandId.make(`pipeline-subagent:${SecureRandom.uuidV4Unsafe()}`);
-          const result = yield* threadLaunch
-            .launch({
-              commandId,
-              projectId: input.projectId,
-              title: input.title,
-              modelSelection: input.modelSelection,
-              runtimeMode: "full-access",
-              interactionMode: "default",
-              workspaceStrategy: input.workspaceStrategy,
-              initialMessage: { text: input.prompt, attachments: [] },
-              createdBy: "user",
-              creationSource: "server",
-            })
-            .pipe(
-              Effect.mapError((cause) =>
-                failure(`Could not launch child thread: ${cause.message}`, cause),
-              ),
-            );
-          return { childThreadId: result.threadId };
-        }),
+        spawnSubAgent: Effect.fn("PipelineChildLaunch.spawnSubAgent")((input) =>
+          launchStageSubAgent(threads, input),
+        ),
       });
     }),
   ),

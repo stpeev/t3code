@@ -220,6 +220,8 @@ const make = Effect.gen(function* () {
       const task = parent.subagents.find((candidate) => candidate.origin === "app_owned");
       if (
         task === undefined ||
+        // Detached tasks are polled, never woken — same filter as the run.updated path above.
+        task.completionDelivery?.state === "disposed" ||
         parent.thread.archivedAt !== null ||
         parent.thread.deletedAt !== null
       ) {
