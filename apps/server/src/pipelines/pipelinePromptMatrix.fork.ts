@@ -171,14 +171,16 @@ const makeCase = (
       stageSuffix: state.stageSuffix,
       autoStageSuffix: state.autoStageSuffix,
     }) + appendix;
-  const stageVerifier = flags.verifyPrompt
-    ? renderPipelineVerifyPrompt(
-        stage.name,
-        stage.id,
-        stage.verifyPrompt ?? "Check the actual outcome for {input}.",
-        MATRIX_INPUT,
-      )
-    : null;
+  const stageVerifier =
+    flags.verifyPrompt && state.stageVerifyPrompt !== null
+      ? renderPipelineVerifyPrompt(
+          state.stageVerifyPrompt,
+          stage.name,
+          stage.id,
+          stage.verifyPrompt ?? "Check the actual outcome for {input}.",
+          MATRIX_INPUT,
+        )
+      : null;
   const loopVerifier =
     flags.loop && loopVerifyPrompt !== null
       ? renderLoopVerifyPrompt(loopVerifyPrompt, params)

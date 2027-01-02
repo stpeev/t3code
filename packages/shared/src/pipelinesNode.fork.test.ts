@@ -74,6 +74,7 @@ describe("pipelinesStarterFiles", () => {
       "pipelines/auto.md",
       "pipelines/loop.md",
       "pipelines/loop-verify.md",
+      "pipelines/stage-verify.md",
       "pipelines/standard.yaml",
       "pipelines/standard-local.yaml",
       "pipelines/standard-plan.yaml",

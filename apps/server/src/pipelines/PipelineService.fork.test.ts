@@ -70,6 +70,7 @@ const starterFiles = pipelinesStarterFiles();
 const suffixes = {
   stageSuffix: starterFiles.find((file) => file.path === "pipelines/stage.md")!.text,
   autoStageSuffix: starterFiles.find((file) => file.path === "pipelines/auto.md")!.text,
+  stageVerifyPrompt: starterFiles.find((file) => file.path === "pipelines/stage-verify.md")!.text,
 };
 const definitions: PipelineDefinitions.PipelineDefinitionsState = {
   ...suffixes,
@@ -220,14 +221,19 @@ const withService = <A, E, R>(
     }>,
   ) => Effect.Effect<A, E, R>,
   slugs: ReadonlyArray<string> = defaultCatalogSlugs,
+  options: { readonly omitStageVerifyPrompt?: boolean } = {},
 ) =>
   Effect.gen(function* () {
     const { stateDir } = yield* ServerConfig.ServerConfig;
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const { stageVerifyPrompt: _omitted, ...withoutStageVerifyPrompt } = suffixes;
     yield* fs.writeFileString(
       path.join(stateDir, PIPELINES_FILE_NAME),
-      toYaml({ ...suffixes, pipelines: definitions.pipelines }),
+      toYaml({
+        ...(options.omitStageVerifyPrompt === true ? withoutStageVerifyPrompt : suffixes),
+        pipelines: definitions.pipelines,
+      }),
     );
     const sent: Array<ThreadManagementService.ThreadManagementSendInput> = [];
     const spawned: Array<{
@@ -1284,7 +1290,53 @@ it.layer(NodeServices.layer)("PipelineService", (it) => {
           instanceId: threadInstanceId,
           model: "claude-haiku-4-5",
         });
+        assert.include(sent[1]?.text, 'Verify the "Work" stage');
+        assert.include(sent[1]?.text, "Acceptance criteria: Is it done?");
+        assert.include(sent[1]?.text, ".pipeline-reports/work.verify.md");
       }),
+    ).pipe(Effect.provide(layerConfig())),
+  );
+
+  it.effect("fails verification without sending a fallback when stageVerifyPrompt is missing", () =>
+    withService(
+      makeThread(),
+      (service, sent, publish) =>
+        Effect.gen(function* () {
+          yield* service.startStage({
+            pipelineId: modelVerify,
+            stageId: work,
+            commandId: CommandId.make("command:missing-verify-template"),
+            threadId,
+            expected: null,
+            creationSource: "web",
+          });
+          yield* publish({
+            type: "message.updated",
+            threadId,
+            payload: {
+              threadId,
+              role: "assistant",
+              streaming: false,
+              text: "done.\nPIPELINE: DONE",
+            },
+          } as never);
+          yield* publish({
+            type: "run.updated",
+            threadId,
+            payload: { status: "completed", ordinal: 1 },
+          } as never);
+
+          const snapshot = Option.getOrThrow(
+            yield* service.subscribe.pipe(
+              Stream.filter((state) => state.threads[0]?.status === "failed"),
+              Stream.runHead,
+            ),
+          );
+          assert.include(snapshot.threads[0]?.detail, "stageVerifyPrompt is missing");
+          assert.lengthOf(sent, 1);
+        }),
+      defaultCatalogSlugs,
+      { omitStageVerifyPrompt: true },
     ).pipe(Effect.provide(layerConfig())),
   );
 

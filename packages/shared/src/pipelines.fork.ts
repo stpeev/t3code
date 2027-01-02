@@ -24,6 +24,8 @@ export interface PipelinesFileState {
   readonly loopSuffix: string | null;
   /** Top-level "loopVerifyPrompt", the loop verifier's first message; null: missing; loop runs fail fast. */
   readonly loopVerifyPrompt: string | null;
+  /** Top-level "stageVerifyPrompt" template; null: missing; stages with verifyPrompt fail rather than use a TS fallback. */
+  readonly stageVerifyPrompt: string | null;
 }
 
 const decodeEnvelope = Schema.decodeUnknownResult(PipelinesFileEnvelope);
@@ -34,6 +36,10 @@ const LoopPromptsFields = Schema.Struct({
   loopVerifyPrompt: Schema.optional(Schema.String),
 });
 const decodeLoopPrompts = Schema.decodeUnknownResult(LoopPromptsFields);
+const StageVerifyPromptFields = Schema.Struct({
+  stageVerifyPrompt: Schema.optional(Schema.String),
+});
+const decodeStageVerifyPrompt = Schema.decodeUnknownResult(StageVerifyPromptFields);
 const RunModeFields = Schema.Struct({ runMode: Schema.optional(PipelineRunMode) });
 const decodeRunMode = Schema.decodeUnknownResult(RunModeFields);
 
@@ -57,6 +63,7 @@ export function decodePipelinesValue(
       autoStageSuffix: null,
       loopSuffix: null,
       loopVerifyPrompt: null,
+      stageVerifyPrompt: null,
     };
   }
   const pipelines: PipelineDefinition[] = [];
@@ -94,6 +101,13 @@ export function decodePipelinesValue(
     issues.push(`loopSuffix and loopVerifyPrompt must be strings: ${loopPrompts.failure.message}`);
   }
   const loopPromptFields = Result.isFailure(loopPrompts) ? undefined : loopPrompts.success;
+  const decodedStageVerifyPrompt = decodeStageVerifyPrompt(value);
+  if (Result.isFailure(decodedStageVerifyPrompt)) {
+    issues.push(`stageVerifyPrompt must be a string: ${decodedStageVerifyPrompt.failure.message}`);
+  }
+  const stageVerifyPromptField = Result.isFailure(decodedStageVerifyPrompt)
+    ? undefined
+    : decodedStageVerifyPrompt.success;
   return {
     pipelines,
     issues,
@@ -102,6 +116,7 @@ export function decodePipelinesValue(
     autoStageSuffix: file.success.autoStageSuffix ?? null,
     loopSuffix: loopPromptFields?.loopSuffix ?? null,
     loopVerifyPrompt: loopPromptFields?.loopVerifyPrompt ?? null,
+    stageVerifyPrompt: stageVerifyPromptField?.stageVerifyPrompt ?? null,
   };
 }
 

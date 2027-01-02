@@ -7,6 +7,7 @@ stageSuffix: !includeText ./pipelines/stage.md
 autoStageSuffix: !includeText ./pipelines/auto.md
 loopSuffix: !includeText ./pipelines/loop.md
 loopVerifyPrompt: !includeText ./pipelines/loop-verify.md
+stageVerifyPrompt: !includeText ./pipelines/stage-verify.md
 pipelines:
   - !include ./pipelines/standard.yaml
   - !include ./pipelines/standard-local.yaml

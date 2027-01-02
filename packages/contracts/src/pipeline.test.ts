@@ -117,18 +117,18 @@ describe("renderPipelineStagePrompt suffixes", () => {
 });
 
 describe("renderPipelineVerifyPrompt", () => {
-  it("names the stage, the criteria and the verdict lines", () => {
+  it("fills the configured template without reprocessing placeholder-like values", () => {
     const rendered = renderPipelineVerifyPrompt(
+      'Verify "{stageName}" for {input}: {verifyPrompt}\n.pipeline-reports/{stageId}.verify.md\n{unknown}',
       "Review",
       PipelineStageId.make("review"),
       "check {input} is covered by tests",
-      "the login bug",
+      "the {stageName} login bug",
     );
-    expect(rendered).toContain('"Review"');
-    expect(rendered).toContain("check the login bug is covered by tests");
-    expect(rendered).toContain(".pipeline-reports/review.verify.md");
-    expect(rendered).toContain("PIPELINE: VERIFIED");
-    expect(rendered).toContain("PIPELINE: REJECTED: <what is missing or wrong>");
+    expect(rendered).toBe(
+      'Verify "Review" for the {stageName} login bug: check the {stageName} login bug is covered by tests\n' +
+        ".pipeline-reports/review.verify.md\n{unknown}",
+    );
   });
 });
 

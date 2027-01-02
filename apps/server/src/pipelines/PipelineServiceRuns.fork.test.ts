@@ -59,6 +59,7 @@ const suffixes = {
   autoStageSuffix: starterFiles.find((file) => file.path === "pipelines/auto.md")!.text,
   loopSuffix: starterFiles.find((file) => file.path === "pipelines/loop.md")!.text,
   loopVerifyPrompt: starterFiles.find((file) => file.path === "pipelines/loop-verify.md")!.text,
+  stageVerifyPrompt: starterFiles.find((file) => file.path === "pipelines/stage-verify.md")!.text,
 };
 
 const definitions = {

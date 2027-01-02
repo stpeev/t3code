@@ -14,7 +14,7 @@ For a slash command, use `/pipeline loop-direct <request>`. This starts a short-
 
 The `loop` and `loop-direct` pipelines are starters, not valid loop targets. `pipeline_run_start` rejects them so a run cannot recursively start another run.
 
-Loop runs require both `loopSuffix` and `loopVerifyPrompt` in `pipelines.yaml`. If either is missing, starting or reconciling the run fails with a configuration error; TypeScript has no fallback prompt text. Ordinary non-loop pipelines do not require these fields.
+Loop runs require both `loopSuffix` and `loopVerifyPrompt` in `pipelines.yaml`. If either is missing, starting or reconciling the run fails with a configuration error; TypeScript has no fallback prompt text. Ordinary non-loop pipelines do not require these fields. A stage with its own `verifyPrompt` also requires the top-level `stageVerifyPrompt` template; without it, that stage fails with a configuration error instead of using a TypeScript fallback.
 
 Pipelines without a `runMode` declaration default to direct mode. Loop starters default to `goal-loop` for owner mode and `goal-loop-direct` for direct mode. These variants omit the per-stage `verifyPrompt` because the independent loop verifier checks each cycle. The original `goal` and `goal-direct` remain available for standalone runs with stage verification. To start a run yourself, use `pipeline_run_start` with `pipelineId: "goal-loop-direct"` for direct mode or `pipelineId: "goal-loop"` for owner mode. Direct mode resets the same worker with `freshContext` each cycle and sends no owner-agent wake-ups; the calling thread remains available for human stop and approvals.
 
