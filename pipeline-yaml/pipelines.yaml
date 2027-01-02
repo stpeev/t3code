@@ -13,6 +13,8 @@ pipelines:
   - !include ./pipelines/standard-plan.yaml
   - !include ./pipelines/goal.yaml
   - !include ./pipelines/goal-direct.yaml
+  - !include ./pipelines/goal-loop.yaml
+  - !include ./pipelines/goal-loop-direct.yaml
   - !include ./pipelines/epic.yaml
   - !include ./pipelines/epic-story.yaml
   - !include ./pipelines/loop.yaml

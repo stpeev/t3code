@@ -1,0 +1,5 @@
+id: goal-loop-direct
+name: Goal loop direct
+automation: auto
+maxContinuations: 5
+stages: !include { file: ./goal-loop.yaml, select: stages }

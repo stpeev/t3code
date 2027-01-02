@@ -304,6 +304,8 @@ it.effect("reassembles the canonical YAML source tree", () =>
         "standard-plan",
         "goal",
         "goal-direct",
+        "goal-loop",
+        "goal-loop-direct",
         "epic",
         "epic-story",
         "loop",
@@ -315,6 +317,8 @@ it.effect("reassembles the canonical YAML source tree", () =>
     const local = state.pipelines.find((pipeline) => pipeline.id === "standard-local")!;
     const goal = state.pipelines.find((pipeline) => pipeline.id === "goal")!;
     const direct = state.pipelines.find((pipeline) => pipeline.id === "goal-direct")!;
+    const goalLoop = state.pipelines.find((pipeline) => pipeline.id === "goal-loop")!;
+    const goalLoopDirect = state.pipelines.find((pipeline) => pipeline.id === "goal-loop-direct")!;
     const epicStory = state.pipelines.find((pipeline) => pipeline.id === "epic-story")!;
     const loopOwner = state.pipelines.find((pipeline) => pipeline.id === "loop")!;
     const loopDirect = state.pipelines.find((pipeline) => pipeline.id === "loop-direct")!;
@@ -345,6 +349,8 @@ it.effect("reassembles the canonical YAML source tree", () =>
     assert.deepEqual(local.stages.slice(0, planStageIds.length), planPipeline.stages);
     assert.deepEqual(standard.stages.slice(0, sharedStageIds.length), local.stages);
     assert.deepEqual(direct.stages, goal.stages);
+    assert.deepEqual(goalLoopDirect.stages, goalLoop.stages);
+    assert.isTrue(goalLoop.stages.every((stage) => stage.verifyPrompt === undefined));
 
     const createWorktree = planPipeline.stages[1]!;
     const challenge = planPipeline.stages[2]!;
@@ -366,11 +372,15 @@ it.effect("reassembles the canonical YAML source tree", () =>
     assert.include(report.prompt, "preceding approval gate authorizes");
     assert.include(epicDone.prompt, "keep the existing PR watch active");
     assert.include(loopDirect.stages[0]!.prompt, "target run continues independently");
+    assert.include(loopDirect.stages[0]!.prompt, 'default "goal-loop-direct"');
     assert.include(loopOwner.stages[0]!.prompt, "asynchronous run is an external wait");
+    assert.include(loopOwner.stages[0]!.prompt, 'default "goal-loop"');
     assert.include(loopOwner.stages[1]!.prompt, "`failed`");
 
     assert.equal(state.runModes["goal"], "owner");
     assert.equal(state.runModes["goal-direct"], "direct");
+    assert.equal(state.runModes["goal-loop"], "owner");
+    assert.equal(state.runModes["goal-loop-direct"], "direct");
     assert.equal(state.runModes["standard"], "direct");
     assert.equal(state.runModes["loop-direct"], "direct");
     assert.strictEqual(state.stageSuffix, split["/cfg/pipelines/stage.md"]);

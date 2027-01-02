@@ -82,6 +82,8 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
         "standard-plan",
         "goal",
         "goal-direct",
+        "goal-loop",
+        "goal-loop-direct",
         "epic",
         "epic-story",
         "loop",
@@ -90,6 +92,8 @@ it.layer(NodeServices.layer)("PipelineDefinitions", (it) => {
       assert.deepEqual(state.issues, []);
       assert.equal(state.runModes["goal"], "owner");
       assert.equal(state.runModes["goal-direct"], "direct");
+      assert.equal(state.runModes["goal-loop"], "owner");
+      assert.equal(state.runModes["goal-loop-direct"], "direct");
       assert.equal(state.runModes["standard"], "direct");
       assert.equal(state.runModes["loop-direct"], "direct");
       assert.strictEqual(

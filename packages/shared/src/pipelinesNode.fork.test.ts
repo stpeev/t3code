@@ -79,6 +79,8 @@ describe("pipelinesStarterFiles", () => {
       "pipelines/standard-plan.yaml",
       "pipelines/goal.yaml",
       "pipelines/goal-direct.yaml",
+      "pipelines/goal-loop.yaml",
+      "pipelines/goal-loop-direct.yaml",
       "pipelines/epic.yaml",
       "pipelines/epic-story.yaml",
       "pipelines/loop.yaml",
