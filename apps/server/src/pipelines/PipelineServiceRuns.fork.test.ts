@@ -234,6 +234,10 @@ interface RigOptions {
   loopVerifyPrompt?: string;
   omitLoopSuffix?: boolean;
   omitLoopVerifyPrompt?: boolean;
+  stageVerifyPrompt?: string;
+  omitStageVerifyPrompt?: boolean;
+  /** Write the actual starter YAML and MD files instead of the synthetic definitions. */
+  useCanonicalPipelines?: boolean;
   /** Launch returns a null worktree path; the test provisions it later, like the real setup stage. */
   deferWorktreeProvisioning?: boolean;
 }
@@ -262,20 +266,33 @@ const withRig = <A, E, R>(body: (rig: Rig) => Effect.Effect<A, E, R>, options: R
       const { stateDir } = yield* ServerConfig.ServerConfig;
       capturedStateDir = stateDir;
       const path = yield* Path.Path;
-      yield* fs.writeFileString(
-        path.join(stateDir, PIPELINES_FILE_NAME),
-        toYaml({
-          stageSuffix: suffixes.stageSuffix,
-          autoStageSuffix: suffixes.autoStageSuffix,
-          ...(options.omitLoopSuffix === true
-            ? {}
-            : { loopSuffix: options.loopSuffix ?? suffixes.loopSuffix }),
-          ...(options.omitLoopVerifyPrompt === true
-            ? {}
-            : { loopVerifyPrompt: options.loopVerifyPrompt ?? suffixes.loopVerifyPrompt }),
-          pipelines: definitions.pipelines,
-        }),
-      );
+      if (options.useCanonicalPipelines === true) {
+        const [rootFile, ...includeFiles] = starterFiles;
+        if (rootFile === undefined) return yield* Effect.die("Canonical starter has no root file");
+        for (const file of [...includeFiles, rootFile]) {
+          const destination = path.join(stateDir, file.path);
+          yield* fs.makeDirectory(path.dirname(destination), { recursive: true });
+          yield* fs.writeFileString(destination, file.text);
+        }
+      } else {
+        yield* fs.writeFileString(
+          path.join(stateDir, PIPELINES_FILE_NAME),
+          toYaml({
+            stageSuffix: suffixes.stageSuffix,
+            autoStageSuffix: suffixes.autoStageSuffix,
+            ...(options.omitLoopSuffix === true
+              ? {}
+              : { loopSuffix: options.loopSuffix ?? suffixes.loopSuffix }),
+            ...(options.omitLoopVerifyPrompt === true
+              ? {}
+              : { loopVerifyPrompt: options.loopVerifyPrompt ?? suffixes.loopVerifyPrompt }),
+            ...(options.omitStageVerifyPrompt === true
+              ? {}
+              : { stageVerifyPrompt: options.stageVerifyPrompt ?? suffixes.stageVerifyPrompt }),
+            pipelines: definitions.pipelines,
+          }),
+        );
+      }
       if (options.runsFile !== undefined) {
         yield* fs.writeFileString(path.join(stateDir, PIPELINE_RUNS_FILE_NAME), options.runsFile);
       }
@@ -601,6 +618,27 @@ const driveCycle = (
     yield* rig.finishTurn(workerId, workerText);
     yield* rig.waitForRun((run) => run.status === "verifying" && run.cycle === cycle);
     yield* rig.finishTurn(rig.verifierId(cycle), verifierText);
+  });
+
+const waitForCanonicalStage = (rig: Rig, worker: ThreadId, stageId: string) =>
+  rig.service.subscribe.pipe(
+    Stream.map((snapshot) => snapshot.threads.find((state) => state.threadId === worker)?.stageId),
+    Stream.filter((current) => current === stageId),
+    Stream.runHead,
+    Effect.asVoid,
+  );
+
+/** Drives a canonical cycle whose only verification is the independent loop verifier. */
+const driveCanonicalCycle = (rig: Rig, cycle: number, pipelineName: string, workerId?: ThreadId) =>
+  Effect.gen(function* () {
+    const worker = workerId ?? rig.workerId(cycle, pipelineName);
+    yield* rig.waitForThreadState(worker);
+    yield* rig.finishTurn(worker, "PIPELINE: DONE");
+    yield* waitForCanonicalStage(rig, worker, "done");
+    yield* rig.finishTurn(worker, "PIPELINE: DONE");
+    yield* rig.waitForRun((run) => run.status === "verifying" && run.cycle === cycle);
+    yield* rig.finishTurn(rig.verifierId(cycle, pipelineName), "PIPELINE: VERIFIED");
+    return worker;
   });
 
 it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
@@ -1318,6 +1356,113 @@ it.layer(NodeServices.layer)("PipelineService loop runs", (it) => {
         );
         assert.equal(rig.sent.filter((send) => send.threadId === ownerId).length, 0);
       }),
+    ),
+  );
+
+  it.effect("canonical goal keeps stage verification beside the independent loop verifier", () =>
+    withRig(
+      (rig) =>
+        Effect.gen(function* () {
+          yield* rig.startRun({ pipelineId: goal, maxCycles: 1 });
+          yield* rig.waitForRun((run) => run.workerThreadId !== null);
+          const worker = rig.workerId(1, "Goal");
+          yield* rig.waitForThreadState(worker);
+          yield* rig.finishTurn(worker, "PIPELINE: DONE");
+
+          yield* rig.waitFor(() =>
+            rig.sent.some((input) => input.text.startsWith('Verify the "Work" stage')),
+          );
+          const stageVerification = rig.sent.find((input) =>
+            input.text.startsWith('Verify the "Work" stage'),
+          )!;
+          assert.include(
+            stageVerification.text,
+            "Acceptance criteria: Is the work assigned in the worker turn achieved: Fix the login bug?",
+          );
+          assert.include(stageVerification.text, ".pipeline-reports/work.verify.md");
+          assert.isFalse(stageVerification.text.endsWith("\n"));
+
+          yield* rig.finishTurn(worker, "PIPELINE: VERIFIED");
+          yield* waitForCanonicalStage(rig, worker, "done");
+          yield* rig.finishTurn(worker, "PIPELINE: DONE");
+          yield* rig.waitForRun(
+            (run) => run.status === "verifying" && run.verifierThreadId !== null,
+          );
+
+          const verifier = rig.verifierId(1, "Goal");
+          const independent = rig.launched.find(
+            (launch) => launch.input.title === verifierThreadTitle("Goal", 1, "Owner"),
+          )!;
+          assert.equal(independent.input.parentThreadId, worker);
+          yield* rig.finishTurn(verifier, "PIPELINE: VERIFIED");
+
+          const ended = yield* rig.waitForRun((run) => run.status === "done");
+          assert.equal(ended.totals.verified, 1);
+          assert.equal(rig.sent.filter((input) => input.text.startsWith('Verify the "')).length, 1);
+        }),
+      { useCanonicalPipelines: true },
+    ),
+  );
+
+  it.effect("canonical goal-loop runs owner cycles without stage verifier turns", () =>
+    withRig(
+      (rig) =>
+        Effect.gen(function* () {
+          yield* rig.startRun({ pipelineId: PipelineId.make("goal-loop"), maxCycles: 2 });
+          yield* rig.waitForRun((run) => run.workerThreadId !== null);
+          const first = yield* driveCanonicalCycle(rig, 1, "Goal loop");
+
+          yield* rig.waitForRun((run) => run.cycle === 2 && run.workerThreadId !== null);
+          const second = rig.workerId(2, "Goal loop");
+          assert.notEqual(second, first);
+          yield* driveCanonicalCycle(rig, 2, "Goal loop", second);
+
+          const ended = yield* rig.waitForRun((run) => run.status === "done");
+          assert.equal(ended.totals.verified, 2);
+          assert.equal(rig.sent.filter((input) => input.text.startsWith('Verify the "')).length, 0);
+          assert.deepEqual(
+            rig.launched
+              .filter((launch) => launch.input.title.includes(" · verify "))
+              .map((launch) => launch.input.parentThreadId),
+            [first, second],
+          );
+        }),
+      { useCanonicalPipelines: true },
+    ),
+  );
+
+  it.effect("canonical goal-loop-direct reuses its worker without stage verifier turns", () =>
+    withRig(
+      (rig) =>
+        Effect.gen(function* () {
+          yield* rig.startRun({ pipelineId: PipelineId.make("goal-loop-direct"), maxCycles: 2 });
+          yield* rig.waitForRun((run) => run.workerThreadId !== null);
+          const worker = yield* driveCanonicalCycle(rig, 1, "Goal loop direct");
+
+          yield* rig.waitForRun(
+            (run) => run.cycle === 2 && run.status === "running" && run.workerThreadId === worker,
+          );
+          assert.isTrue(
+            rig.sent.some(
+              (input) =>
+                input.threadId === worker &&
+                input.freshContext === true &&
+                input.text.includes("cycle 2 of 2"),
+            ),
+          );
+          yield* driveCanonicalCycle(rig, 2, "Goal loop direct", worker);
+
+          const ended = yield* rig.waitForRun((run) => run.status === "done");
+          assert.equal(ended.totals.verified, 2);
+          assert.equal(rig.sent.filter((input) => input.text.startsWith('Verify the "')).length, 0);
+          assert.deepEqual(
+            rig.launched
+              .filter((launch) => launch.input.title.includes(" · verify "))
+              .map((launch) => launch.input.parentThreadId),
+            [worker, worker],
+          );
+        }),
+      { useCanonicalPipelines: true },
     ),
   );
 
